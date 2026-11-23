@@ -245,7 +245,8 @@ Tout le courrier de `stackmonsters.fr` (dont **`contact@stackmonsters.fr`, l'adr
 dans `src/config.ts`) et de `mail.stackmonsters.fr` (dont `contact@mail.stackmonsters.fr`, l'ancienne) arrive chez Resend. DNS chez IONOS :
 - `mail.stackmonsters.fr` (envoi et réception) : **MX** `mail` → `inbound-smtp.eu-west-1.amazonaws.com` (priorité 10) ;
 - `stackmonsters.fr` (réception seule dans Resend, aucune boîte IONOS) : **MX** `@` → `receive-euw1.forge.rmta.net`
-  (priorité 9, les MX IONOS ont été retirés) et **TXT** `resend._domainkey` (DKIM). Le SPF IONOS reste en place.
+  (priorité 9, les MX IONOS ont été retirés) et **TXT** `resend._domainkey` (DKIM). Aucun SPF ni DMARC sur le
+  domaine au 28 novembre 2026 (relevé DNS public).
 - Les e-mails reçus sont visibles dans Resend → Emails → **Receiving**.
 - Transfert automatique : Resend appelle `POST /api/mail/entrant` (webhook, événement `email.received`). La route
   vérifie la signature Svix (`RESEND_WEBHOOK_SECRET`, `whsec_…`, 5 minutes de tolérance), relit le contenu et les
@@ -255,8 +256,22 @@ dans `src/config.ts`) et de `mail.stackmonsters.fr` (dont `contact@mail.stackmon
   recopiées jusqu'à 30 Mo ; au-delà, le message le signale.
 - Webhook à créer dans Resend (Webhooks → Add) vers `https://stackmonsters.fr/api/mail/entrant`, événement
   `email.received` ; son secret va dans la variable Vercel `RESEND_WEBHOOK_SECRET`.
-- Répondre depuis l'adresse de contact : dans Gmail, « Envoyer des e-mails en tant que » avec le SMTP de Resend
-  (`smtp.resend.com`, port 465, utilisateur `resend`, mot de passe : une clé d'API Resend dédiée à l'envoi).
+
+### Répondre depuis `contact@stackmonsters.fr` (#25, en attente des manipulations d'Eleazar)
+Aujourd'hui l'envoi n'est activé dans Resend que pour `mail.stackmonsters.fr`. Pour que les réponses manuelles
+depuis Gmail partent de `contact@stackmonsters.fr` (« Envoyer des e-mails en tant que » + SMTP Resend), il faut
+uniquement de la configuration, faite par Eleazar : aucun code, et l'application n'envoie rien de nouveau.
+Fiche pas à pas : [`docs/repondre-depuis-contact.md`](docs/repondre-depuis-contact.md) (Resend, IONOS, clé SMTP,
+Gmail, test). DNS à ajouter (valeurs de Resend prioritaires, rien à modifier ni supprimer, aucun SPF sur `@`) :
+
+| Type | Nom | Valeur | Priorité |
+|---|---|---|---|
+| MX | `send` | `feedback-smtp.eu-west-1.amazonses.com` | 10 |
+| TXT | `send` | `v=spf1 include:amazonses.com ~all` | |
+| TXT | `_dmarc` | `v=DMARC1; p=none;` | |
+
+Contrôle en lecture seule (DNS public) : `scripts/verifier_dns_contact.sh`. Validation finale : « Afficher
+l'original » d'un e-mail de test montre `spf=pass`, `dkim=pass` et `dmarc=pass` pour `contact@stackmonsters.fr`.
 
 ## Administration (propriétaire)
 Réglages → **Administration** (visible seulement pour `OWNER_EMAIL`, routes `/api/admin/*` en 403 pour les autres),
