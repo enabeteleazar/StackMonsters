@@ -4,10 +4,12 @@ import PiedPublic from './PiedPublic'
 type Props = {
   surConnexion: () => void
   serviceIndisponible: boolean
+  /** Information à montrer en arrivant (m2 : confirmation de la demande de suppression). */
+  information?: string | null
 }
 
 /** Page d'accueil des visiteurs sans session : accroche puis inscription. */
-export default function AccueilPublic({ surConnexion, serviceIndisponible }: Props) {
+export default function AccueilPublic({ surConnexion, serviceIndisponible, information = null }: Props) {
   return (
     <div className="accueil-public">
       <header className="accueil-public-entete">
@@ -45,6 +47,12 @@ export default function AccueilPublic({ surConnexion, serviceIndisponible }: Pro
           </div>
 
         </section>
+
+        {information && (
+          <p className="accueil-public-info" role="status">
+            {information}
+          </p>
+        )}
 
         {serviceIndisponible && (
           <p className="accueil-public-alerte" role="status">

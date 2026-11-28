@@ -184,6 +184,8 @@ html:has(.connexion),html:has(.connexion) body{height:100%;overflow:hidden;overs
 .accueil-public-hero.accueil-public-hero-seul{grid-template-columns:minmax(0,1fr)}
 .accueil-public-alerte{max-width:480px;margin:6px auto 0;padding:10px 14px;border:1px solid rgba(255,77,77,.25);
   border-radius:var(--r-md);background:rgba(255,77,77,.08);color:#ffb3b3;font-size:13px;text-align:center}
+.accueil-public-info{max-width:480px;margin:6px auto 0;padding:10px 14px;border:1px solid rgba(158,232,24,.35);
+  border-radius:var(--r-md);background:rgba(158,232,24,.08);color:var(--blanc);font-size:13px;line-height:1.4;text-align:center}
 .accueil-public-action{position:relative;z-index:2;text-align:center;flex:0 0 auto;margin-top:min(14px,1.6vh)}
 .accueil-public-cta{display:inline-flex;align-items:center;justify-content:center;gap:14px;width:100%;max-width:520px;
   min-height:min(64px,7.4vh);padding:8px 22px;border-radius:999px;background:var(--acide);color:#0A0C07;white-space:nowrap;

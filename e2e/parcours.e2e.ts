@@ -243,12 +243,17 @@ test('la suppression du compte exige l’adresse, se programme à 30 jours et s�
   await page.getByLabel(/Pour confirmer/).fill(adresse.toUpperCase())
   await confirmer.click()
   await expect(page.getByRole('button', { name: 'Entrez' })).toBeVisible()
+  // m2 : confirmation de la demande, avec la date d'effacement, sur l'accueil public.
+  await expect(page.getByRole('status')).toHaveText(
+    /^Demande enregistrée : ton compte sera supprimé le \d{2}\/\d{2}\/\d{4}\. Reconnecte-toi d’ici là pour annuler\.$/,
+  )
   // Rien ne reste du compte sur cet appareil : ni clé locale, ni copie hors ligne.
   expect(await page.evaluate((a) => Object.keys(localStorage).filter((k) => k.toLowerCase().includes(a)), adresse)).toEqual([])
   expect(await page.evaluate(() => caches.has('sm-prive'))).toBe(false)
 
   await autre.reload() // l'autre appareil perd aussi l'accès
   await expect(autre.getByRole('button', { name: 'Entrez' })).toBeVisible()
+  await expect(autre.getByText(/Demande enregistrée/)).toHaveCount(0)
 
   // Reconnexion pendant le délai : seul l'écran de la suppression programmée, avec la date.
   await saisirCodeDeConnexion(page, adresse)
