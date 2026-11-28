@@ -104,8 +104,9 @@ La sauvegarde est chiffrée avec une clé **publique** : le serveur peut chiffre
 
 ## Étape 5 — Healthchecks.io : l'alerte par e-mail (10 min)
 
-1. Créez un compte sur **healthchecks.io** avec votre adresse e-mail (offre *Hobbyist*, gratuite). Le canal e-mail vers
-   cette adresse est créé automatiquement : vérifiez-le dans **Integrations**.
+1. Créez un compte sur **healthchecks.io** avec votre adresse e-mail (offre *Hobbyist*, gratuite). Dans **Integrations**,
+   vérifiez qu'un canal **Email** vers votre adresse existe. Sinon, ajoutez-le (*Add Integration → Email*). Si l'e-mail
+   n'est pas proposé gratuitement, arrêtez-vous et prévenez Thomas.
 2. **Add Check**, nommé `StackMonsters — sauvegarde quotidienne` :
    *Schedule* → **Simple**, *Period* **1 day**, *Grace Time* **4 hours** → Save. Copiez l'URL de ping
    (`https://hc-ping.com/…`). 🔒 *URL quotidienne*. Elle n'est pas très sensible, mais quiconque la connaît pourrait
