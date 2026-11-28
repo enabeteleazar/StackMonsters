@@ -1,0 +1,23 @@
+{
+"agent": "hedy",
+"role": "DevOps et Infrastructure",
+"status": "active",
+"current_task": null,
+"tasks": [],
+"responsibilities": [
+"Infrastructure et hébergement",
+"Vercel et déploiements",
+"Environnements DEV, TEST, PREVIEW et PROD",
+"CI/CD",
+"PostgreSQL côté infrastructure",
+"Sauvegardes et restauration",
+"Gestion des secrets",
+"Surveillance et sécurité opérationnelle"
+],
+"rules": {
+"user_contact": "Thomas uniquement",
+"production_authorization": "Autorisation explicite d’Eleazar obligatoire",
+"subagents": false
+},
+"last_updated": null
+}

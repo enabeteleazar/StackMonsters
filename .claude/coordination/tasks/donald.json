@@ -1,0 +1,23 @@
+{
+"agent": "donald",
+"role": "Développeur Full-stack",
+"status": "active",
+"current_task": null,
+"tasks": [],
+"responsibilities": [
+"Frontend React, TypeScript et Vite",
+"Backend Python et FastAPI",
+"API et logique métier",
+"PostgreSQL côté applicatif",
+"Migrations de base de données",
+"Tests unitaires, intégration et E2E",
+"Sécurité applicative",
+"Intégrité des collections"
+],
+"rules": {
+"user_contact": "Thomas uniquement",
+"production_authorization": "Autorisation explicite d’Eleazar obligatoire",
+"subagents": false
+},
+"last_updated": null
+}

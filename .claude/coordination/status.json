@@ -1,0 +1,39 @@
+{
+  "project": "StackMonsters",
+  "team_status": "initializing",
+  "last_updated": null,
+  "coordinator": "thomas",
+  "agents": {
+    "thomas": {
+      "role": "Chef de projet",
+      "status": "idle",
+      "current_task": null,
+      "blocked": false
+    },
+    "donald": {
+      "role": "Développeur Full-stack",
+      "status": "idle",
+      "current_task": null,
+      "blocked": false
+    },
+    "hedy": {
+      "role": "DevOps et Infrastructure",
+      "status": "idle",
+      "current_task": null,
+      "blocked": false
+    },
+    "hugo": {
+      "role": "Growth et Communication",
+      "status": "idle",
+      "current_task": null,
+      "blocked": false
+    }
+  },
+  "pending_approvals": [],
+  "active_risks": [],
+  "notes": [
+    "Structure de coordination initialisée.",
+    "Les tâches restent à attribuer.",
+    "Les agents doivent vérifier leur configuration réelle dans Claude Code."
+  ]
+}
