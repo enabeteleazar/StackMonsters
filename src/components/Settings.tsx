@@ -356,7 +356,7 @@ export default function Settings({
               <li>tes échanges en cours sont annulés.</li>
             </ul>
             <p>
-              Tu as changé d’avis ? Reconnecte-toi avec ton adresse avant cette date : tu pourras annuler la
+              Si tu changes d’avis, reconnecte-toi avec ton adresse avant cette date : tu pourras annuler la
               suppression et retrouver ton compte (les échanges annulés le restent).
             </p>
             <p>

@@ -235,7 +235,7 @@ test('la suppression du compte exige l’adresse, se programme à 30 jours et s�
   // Le panneau annonce l'effacement définitif dans 30 jours, avec la date, et l'annulation possible.
   await page.getByRole('button', { name: 'Supprimer mon compte' }).click()
   await expect(page.getByText(/Effacé définitivement le \d{2}\/\d{2}\/\d{4}, dans 30 jours/)).toBeVisible()
-  await expect(page.getByText(/Reconnecte-toi avec ton adresse avant cette date/)).toBeVisible()
+  await expect(page.getByText(/Si tu changes d’avis, reconnecte-toi avec ton adresse avant cette date/)).toBeVisible()
   // Le bouton reste inactif tant que l'adresse saisie n'est pas celle du compte.
   const confirmer = page.getByRole('button', { name: 'Supprimer dans 30 jours' })
   await page.getByLabel(/Pour confirmer/).fill('mauvaise@example.com')
