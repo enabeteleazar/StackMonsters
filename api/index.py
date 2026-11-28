@@ -1653,11 +1653,15 @@ def _reperer_paires(cx: psycopg.Connection, user_id: int) -> None:
     )
 
 
-def _echange_du_compte(cx: psycopg.Connection, echange_id: int, user_id: int) -> dict:
-    """La mise en relation, si ce compte y prend part ; 404 sinon (sans dire si elle existe)."""
+def _echange_du_compte(cx: psycopg.Connection, echange_id: int, user_id: int, verrou: bool = False) -> dict:
+    """La mise en relation, si ce compte y prend part ; 404 sinon (sans dire si elle existe).
+
+    verrou : ligne de l'échange verrouillée jusqu'à la fin de la transaction (SELECT … FOR UPDATE) ; une requête
+    concurrente attend, puis relit l'état laissé par la première (#39)."""
     e = cx.execute(
         "SELECT e.*, w.nom, CASE WHEN " + PHOTO_WIKI_VISIBLE + " THEN w.maj END AS photo_wiki FROM echanges e JOIN wiki w ON w.ean = e.fiche "
-        "WHERE e.id = %s AND %s IN (e.chercheur, e.possesseur)", (echange_id, user_id),
+        "WHERE e.id = %s AND %s IN (e.chercheur, e.possesseur)" + (" FOR UPDATE OF e" if verrou else ""),
+        (echange_id, user_id),
     ).fetchone()
     if e is None:
         raise HTTPException(404, "échange inconnu")
@@ -1823,20 +1827,30 @@ def _ligne_de_collection(cx: psycopg.Connection, user_id: int, fiche: str) -> di
 @router.post("/echanges/{echange_id}/valider")
 def valider_echange(echange_id: int, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """« Valider l'échange » : l'échange a eu lieu. Quand les deux ont validé, -1 dans la collection du possesseur
-    et +1 dans celle du chercheur (la canette y est ajoutée si besoin et n'est plus recherchée)."""
+    et +1 dans celle du chercheur (la canette y est ajoutée si besoin et n'est plus recherchée).
+
+    Atomique (#39) : la ligne de l'échange est verrouillée, puis relue ; le transfert n'a lieu qu'une fois, lors du
+    passage à « terminee ». Un appel répété (double appui, nouvel envoi après une coupure) par un membre qui a déjà
+    validé ne change rien et renvoie l'état courant (200)."""
     with cx.transaction():
-        e = _echange_du_compte(cx, echange_id, u["id"])
+        e = _echange_du_compte(cx, echange_id, u["id"], verrou=True)
+        colonne = "valide_chercheur" if e["role"] == "chercheur" else "valide_possesseur"
+        if e[colonne] and e["statut"] in ("acceptee", "terminee"):
+            return _vue_echange(e)  # déjà validé par ce membre : idempotent, aucun effet
         if e["statut"] != "acceptee":
             raise HTTPException(409, "cet échange ne peut plus être validé")
-        colonne = "valide_chercheur" if e["role"] == "chercheur" else "valide_possesseur"
         e[colonne] = True
         if e["valide_chercheur"] and e["valide_possesseur"]:
-            donnee = _ligne_de_collection(cx, e["possesseur"], e["fiche"])
-            if donnee is None or donnee["nb"] < 2:
-                raise HTTPException(409, "la canette n'est plus en double chez l'autre collectionneur")
             now = maintenant()
-            cx.execute("UPDATE collection SET nb = nb - 1, maj = %s WHERE user_id = %s AND ean = %s",
-                       (now, e["possesseur"], donnee["ean"]))
+            donnee = _ligne_de_collection(cx, e["possesseur"], e["fiche"])
+            # Décrément conditionnel : jamais sous un exemplaire, même si la collection a changé entre-temps.
+            retire = donnee and cx.execute(
+                "UPDATE collection SET nb = nb - 1, maj = %s WHERE user_id = %s AND ean = %s AND nb >= 2 RETURNING nb",
+                (now, e["possesseur"], donnee["ean"]),
+            ).fetchone()
+            if not retire:
+                # Exception dans la transaction : rien n'est écrit (ni validation, ni transfert).
+                raise HTTPException(409, "la canette n'est plus en double chez l'autre collectionneur")
             recue = _ligne_de_collection(cx, e["chercheur"], e["fiche"])
             if recue:
                 cx.execute("UPDATE collection SET nb = nb + 1, maj = %s WHERE user_id = %s AND ean = %s",
@@ -1844,7 +1858,8 @@ def valider_echange(echange_id: int, u: dict = Depends(utilisateur), cx: psycopg
             else:
                 cx.execute(
                     "INSERT INTO collection (user_id, ean, nom, volume, etat, nb, notes, ajout, maj) "
-                    "SELECT %s, ean, nom, volume, '', 1, '', %s, %s FROM wiki WHERE ean = %s",
+                    "SELECT %s, ean, nom, volume, '', 1, '', %s, %s FROM wiki WHERE ean = %s "
+                    "ON CONFLICT (user_id, ean) DO UPDATE SET nb = collection.nb + 1, maj = EXCLUDED.maj",
                     (e["chercheur"], now, now, e["fiche"]),
                 )
             cx.execute("DELETE FROM recherches WHERE user_id = %s AND fiche = %s", (e["chercheur"], e["fiche"]))

@@ -41,6 +41,7 @@ Noter pour chaque ligne : relancé par la QA, ou repris d'un autre (qui, quand, 
 ## 3. Cas limites
 
 - Double scan rapide de la même canette : un seul exemplaire de plus par scan, jamais de doublon fantôme.
+- Deux validations d'échange simultanées (même membre ou les deux membres) : un seul transfert, jamais de quantité négative ni d'échange bloqué avec les deux validations (#39, voir § 4.8).
 - Réseau coupé pendant une synchronisation, puis rétabli : pas d'entrée en double dans la collection.
 - Même compte sur 2 appareils : modifications visibles des deux côtés ; déconnexion « cet appareil seulement ».
 - Champs vides et très longs : notes, motif de signalement, message (1 000 caractères), titre de message à tous (60), texte (1 000).
@@ -56,6 +57,7 @@ Noter pour chaque ligne : relancé par la QA, ou repris d'un autre (qui, quand, 
 5. Un message de chaque côté : **pastille** sur Échanges, pas de popup (normal).
 6. « Valider l'échange » d'un côté → popup « L'autre collectionneur a validé… » de l'autre → valider.
 7. Attendu : A X − 1, B X + 1, X sort des Recherchées de B. Rien ne bouge après une seule validation.
+8. Validation en double (#39) : avec A déjà validé, B appuie plusieurs fois très vite sur « Valider l'échange » (ou sur deux appareils en même temps) → un seul transfert (A X − 1, B X + 1), aucun message d'erreur, échange « terminé ». Si A n'a plus de double au moment de valider : refus « plus en double », rien ne bouge, l'échange reste ouvert. Automatisé : tests API `test_validations_simultanees_*` (requêtes réellement simultanées).
 
 Pièges :
 - Une paire de comptes n'est **jamais** remise en relation sur la même canette : changer de canette à chaque test.
