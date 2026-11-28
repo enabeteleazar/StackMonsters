@@ -2201,8 +2201,7 @@ def admin_annoncer(a: Annonce, u: dict = Depends(utilisateur), cx: psycopg.Conne
         # Le propriétaire a écrit le message : pas de popup pour lui.
         cx.execute("UPDATE users SET annonce_vue = %s WHERE id = %s", (annonce["id"], u["id"]))
         abonnements = cx.execute(
-            "SELECT a.endpoint, a.p256dh, a.auth FROM abonnements_push a JOIN users us ON us.id = a.user_id "
-            "WHERE us.bloque IS NULL AND us.suppression_prevue_le IS NULL",
+            "SELECT a.endpoint, a.p256dh, a.auth FROM abonnements_push a " + ABONNEMENTS_VISES,
         ).fetchall()
     cles = _cles_vapid()
     notifies, perimes = 0, []
@@ -2269,13 +2268,18 @@ def admin_push_test(u: dict = Depends(utilisateur), cx: psycopg.Connection = Dep
             "erreurs": erreurs, "expires": len(perimes)}
 
 
+# Appareils visés par un message à tous : ceux des comptes ni bloqués ni en attente de suppression (envoi et décompte).
+ABONNEMENTS_VISES = "JOIN users us ON us.id = a.user_id WHERE us.bloque IS NULL AND us.suppression_prevue_le IS NULL"
+
+
 @router.get("/admin/annonces")
 def admin_annonces(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Derniers messages envoyés, et nombre d'appareils abonnés aux notifications."""
     _reserve_au_proprietaire(u)
     with cx.transaction():
         annonces = cx.execute("SELECT id, titre, texte, cree, notifies FROM annonces ORDER BY id DESC LIMIT 20").fetchall()
-        n = cx.execute("SELECT COUNT(*) AS n FROM abonnements_push").fetchone()["n"]
+        # BUG-04 : mêmes appareils que ceux réellement visés par l'envoi (ni comptes bloqués, ni en attente).
+        n = cx.execute("SELECT COUNT(*) AS n FROM abonnements_push a " + ABONNEMENTS_VISES).fetchone()["n"]
     return {"annonces": annonces, "appareils": n, "push": _cles_vapid() is not None, "notif_test": _notif_test_active()}
 
 
