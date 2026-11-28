@@ -280,7 +280,7 @@ export default function ResultatScan(p: Props) {
               <h2>Canette inconnue&nbsp;!</h2>
               <p>
                 {codeValide
-                  ? 'Sois le premier pionnier à l’ajouter au Wiki Monster.'
+                  ? 'Sois le premier à l’ajouter au Wiki Monster.'
                   : 'Ce code-barres n’a pas pu être lu correctement. Vérifie-le dans le formulaire complet.'}
               </p>
             </div>
