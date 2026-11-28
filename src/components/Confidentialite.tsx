@@ -84,7 +84,7 @@ export default function Confidentialite() {
                 traitement.
               </p>
               <p>
-                Une fiche créée par un membre (ajout ou proposition) reste « à vérifier » jusqu’à la décision du
+                Une fiche créée par un membre (ajout ou proposition) reste « En cours de vérification » jusqu’à la décision du
                 responsable du Wiki, qui l’accepte ou la refuse. Ses décisions (date, motif) sont conservées avec la fiche ;
                 l’auteur de la proposition n’est pas enregistré.
               </p>
