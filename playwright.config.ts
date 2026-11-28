@@ -12,6 +12,8 @@ const JOURNAL_API = 'e2e-results/api.log'
 mkdirSync('e2e-results', { recursive: true })
 
 const python = process.env.E2E_PYTHON ?? 'python'
+// Build de l'appli pour les parcours PWA : dans e2e-results/ (ignoré par git et par la surveillance de Vite).
+const SORTIE_PWA = 'e2e-results/pwa'
 
 export default defineConfig({
   testDir: 'e2e',
@@ -54,6 +56,14 @@ export default defineConfig({
       command: 'pnpm exec vite --host 127.0.0.1 --port 5273 --strictPort',
       url: 'http://127.0.0.1:5273',
       reuseExistingServer: false,
+    },
+    {
+      // Appli construite comme en production (service worker actif, version sm-<hash>) pour les parcours PWA hors
+      // ligne (#38) : le serveur de développement n'enregistre pas le service worker. Même proxy /api que ci-dessus.
+      command: `pnpm exec vite build --outDir ${SORTIE_PWA} --emptyOutDir --logLevel warn && pnpm exec vite preview --outDir ${SORTIE_PWA} --host 127.0.0.1 --port 5274 --strictPort`,
+      url: 'http://127.0.0.1:5274',
+      reuseExistingServer: false,
+      timeout: 180_000,
     },
   ],
 })

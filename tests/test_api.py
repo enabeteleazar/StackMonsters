@@ -99,6 +99,21 @@ def test_chaque_utilisateur_ne_voit_que_sa_collection(env):
     assert c.get("/api/cans/2000000000015", headers=ha).json()["nom"] == "De A"
 
 
+def test_reponses_privees_jamais_partagees_entre_jetons(env):
+    """#38 : la liste (et toute réponse de l'API) n'est ni gardée en cache partagé ni réutilisable pour un autre jeton."""
+    c, codes = env
+    ha = connecter(c, codes, A)
+    c.put("/api/cans", json=canette(), headers=ha)
+    for r in (c.get("/api/cans", headers=ha), c.get("/api/echanges", headers=ha), c.get("/api/auth/moi", headers=ha),
+              c.get("/api/cans")):
+        assert r.headers["cache-control"] == "private, no-store", r.request.url
+        assert "Authorization" in [v.strip() for v in r.headers["vary"].split(",")], r.request.url
+    # Une route qui fixe sa propre politique la garde (photo : cache privé d'un jour, toujours lié au jeton).
+    c.put("/api/cans", json=canette(photo=PNG_1PX), headers=ha)
+    photo = c.get("/api/cans/2000000000015/photo", headers=ha)
+    assert photo.headers["cache-control"] == "private, max-age=86400" and photo.headers["vary"] == "Authorization"
+
+
 def test_email_insensible_a_la_casse(env):
     c, codes = env
     c.post("/api/auth/demande", json={"email": " Test-A@Example.com "})

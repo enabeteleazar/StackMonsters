@@ -37,6 +37,7 @@ Noter pour chaque ligne : relancé par la QA, ou repris d'un autre (qui, quand, 
 | P8 | Administration | bloquer / débloquer ; fiches signalées et proposées ; membres signalés ; message à tous (voir § 5) |
 | P9 | Contact | e-mail externe à contact@stackmonsters.fr → Gmail, objet « [Contact] … » |
 | P10 | PWA hors ligne | installation, plein écran, collection visible en mode avion, barre du bas stable d'une page à l'autre |
+| P11 | Cache hors ligne isolé par compte (#38) | même navigateur : A en ligne → « Se déconnecter » → B se connecte → mode avion → rechargement : collection de B seule, **aucune** canette ni photo de A ; session expirée ou révoquée (« Se déconnecter partout » depuis un autre appareil) → retour en ligne : écran d'accès, puis mode avion : rien de la collection ; reconnexion → collection revenue, visible à nouveau en mode avion. Automatisé : e2e « PWA hors ligne : cache privé isolé par compte » |
 
 ## 3. Cas limites
 

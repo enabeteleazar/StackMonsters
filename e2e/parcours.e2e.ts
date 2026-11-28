@@ -891,3 +891,117 @@ test('message d’accueil : désactivé par défaut, puis une seule fois pour un
     await expect(page.getByText('Message d’accueil enregistré, désactivé')).toBeVisible()
   }
 })
+
+// PWA hors ligne (#38) : appli construite comme en production, service worker actif (playwright.config.ts, port 5274).
+const PWA = 'http://127.0.0.1:5274'
+
+/** Attend que le service worker contrôle la page : sans lui, rien n'est gardé hors ligne. */
+async function activerServiceWorker(page: Page) {
+  await page.goto('/')
+  // Build de production : bandeau de consentement à la mesure d'audience (absent en développement).
+  await page.getByRole('complementary', { name: /Consentement/ }).getByRole('button', { name: 'Refuser' }).click()
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+  if (!(await page.evaluate(() => !!navigator.serviceWorker.controller))) await page.reload()
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+}
+
+/** Recharge en ligne et attend que la liste soit passée par le service worker (donc gardée hors ligne). */
+async function rechargerEnLigne(page: Page) {
+  const liste = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/cans' && r.ok())
+  await page.reload()
+  await liste
+}
+
+async function rechargerHorsLigne(page: Page) {
+  await page.context().setOffline(true)
+  await page.reload()
+}
+
+async function deconnecter(page: Page) {
+  await nav(page, 'Réglages').click()
+  await page.getByRole('button', { name: 'Se déconnecter', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Entrez' })).toBeVisible()
+}
+
+/** Empreintes de session des entrées du cache privé (paramètre ajouté par public/sw.js). */
+const sessionsEnCache = (page: Page) =>
+  page.evaluate(async () =>
+    (await (await caches.open('sm-prive')).keys()).map((r) => new URL(r.url).searchParams.get('sm-session')),
+  )
+
+const empreinteDuJeton = (page: Page) =>
+  page.evaluate(async () => {
+    const j = localStorage.getItem('canstack-jeton') ?? ''
+    const o = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(j)))
+    return Array.from(o, (x) => x.toString(16).padStart(2, '0')).join('')
+  })
+
+test.describe('PWA hors ligne : cache privé isolé par compte (#38)', () => {
+  test.use({ baseURL: PWA })
+
+  test('compte A puis déconnexion puis compte B : hors ligne, aucune donnée de A', async ({ page }) => {
+    const nomA = `Privée A ${unique()}`
+    const nomB = `Privée B ${unique()}`
+    await activerServiceWorker(page)
+    await connecter(page, email())
+    await ajouterParCode(page, ean13(), nomA)
+    await rechargerEnLigne(page)
+
+    // Le hors ligne fonctionne pour le compte connecté.
+    await rechargerHorsLigne(page)
+    await nav(page, 'Collection').click()
+    await expect(page.getByText(nomA)).toBeVisible()
+    await page.context().setOffline(false)
+
+    await deconnecter(page)
+    await expect.poll(() => sessionsEnCache(page)).toEqual([])
+
+    await connecter(page, email())
+    await ajouterParCode(page, ean13(), nomB)
+    await rechargerEnLigne(page)
+    await rechargerHorsLigne(page)
+    await nav(page, 'Collection').click()
+    await expect(page.getByText(nomB)).toBeVisible()
+    await expect(page.getByText(nomA)).toHaveCount(0)
+    // Seule la session de B a des données en cache.
+    expect(new Set(await sessionsEnCache(page))).toEqual(new Set([await empreinteDuJeton(page)]))
+    await page.context().setOffline(false)
+  })
+
+  test('session expirée puis reconnexion ; un autre jeton ne lit jamais le cache', async ({ page }) => {
+    const adresse = email()
+    const nom = `Expirée ${unique()}`
+    await activerServiceWorker(page)
+    await connecter(page, adresse)
+    await ajouterParCode(page, ean13(), nom)
+    await rechargerEnLigne(page)
+    expect(await sessionsEnCache(page)).not.toEqual([])
+
+    // Session révoquée côté serveur (comme une expiration) : au retour en ligne, 401, puis cache privé vidé.
+    const jetonA = await page.evaluate(() => localStorage.getItem('canstack-jeton') ?? '')
+    const revocation = await page.request.post('/api/auth/deconnexion', { headers: { Authorization: `Bearer ${jetonA}` } })
+    expect(revocation.status()).toBe(204)
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Entrez' })).toBeVisible()
+    await expect.poll(() => sessionsEnCache(page)).toEqual([])
+    await rechargerHorsLigne(page)
+    await expect(nav(page, 'Collection')).toHaveCount(0)
+    await expect(page.getByText(nom)).toHaveCount(0)
+    await page.context().setOffline(false)
+
+    // Reconnexion : la collection revient, et reste disponible hors ligne.
+    await connecter(page, adresse)
+    await rechargerEnLigne(page)
+    await rechargerHorsLigne(page)
+    await nav(page, 'Collection').click()
+    await expect(page.getByText(nom)).toBeVisible()
+    await page.context().setOffline(false)
+
+    // Isolation par la clé, indépendamment de toute purge : un autre jeton dans ce navigateur ne retrouve rien.
+    await page.evaluate(() => localStorage.setItem('canstack-jeton', 'jeton-d-une-autre-session'))
+    await rechargerHorsLigne(page)
+    await expect(nav(page, 'Collection')).toHaveCount(0)
+    await expect(page.getByText(nom)).toHaveCount(0)
+    await page.context().setOffline(false)
+  })
+})

@@ -84,7 +84,7 @@ export default function Acces({ surValider, surRetour, refuse }: Props) {
     setMessage('')
     try {
       const r = await api.verification(email, c)
-      jeton.ecrire(r.token)
+      await jeton.ouvrir(r.token)
       suivre('connection')
       surValider(r.email)
     } catch (err) {
