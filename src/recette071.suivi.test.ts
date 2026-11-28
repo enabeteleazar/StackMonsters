@@ -1,5 +1,5 @@
 // Recette 0.7.1 (SM-020), N8 : provenance des visites, cas limites non couverts par suivi.test.ts.
-// Fichier de campagne : ne modifie pas l'application. Un test en échec signale un écart à analyser.
+// Repris en non-régression (SM-023).
 import { describe, expect, it } from 'vitest'
 import { provenanceDe } from './suivi'
 
@@ -47,9 +47,22 @@ describe('N8 provenance : priorité utm_source > référent > navigateur', () =>
     expect(p(SAFARI, 'pas une url')).toBe('direct')
   })
 
-  it('valeurs courantes des liens partagés depuis les applis (constat, voir rapport)', () => {
+  it('valeurs courantes des liens partagés depuis les applis (BUG-05)', () => {
     // Liens copiés depuis Instagram et Facebook : utm_source=ig / ig_web_copy_link, fb / facebook.
     expect(p(SAFARI, '', '?utm_source=fb')).toBe('facebook')
     expect(p(SAFARI, '', '?utm_source=ig')).toBe('instagram')
+    for (const v of ['IG', ' ig ', 'ig_web_copy_link', 'ig-story', 'insta', 'Insta', 'instagram_bio'])
+      expect(p(SAFARI, 'https://www.tiktok.com/', `?utm_source=${encodeURIComponent(v)}`), v).toBe('instagram')
+    for (const v of ['fb', 'FB', 'fb_ad', 'fb-groupe', 'facebook'])
+      expect(p(SAFARI, 'https://www.tiktok.com/', `?utm_source=${v}`), v).toBe('facebook')
+    for (const v of ['tt', 'TT', 'tt_bio', 'tiktok']) expect(p(SAFARI, '', `?utm_source=${v}`), v).toBe('tiktok')
+    expect(p(SAFARI, 'https://ig.me/m/stackmonsters')).toBe('instagram')
+  })
+
+  it('alias sans faux positifs (BUG-05)', () => {
+    for (const v of ['big', 'pig', 'igloo', 'instance', 'fbi', 'fbx', 'ttl', 'butt', 'newsletter'])
+      expect(p(SAFARI, '', `?utm_source=${v}`), v).toBe('direct')
+    expect(p(SAFARI, 'https://big.com/')).toBe('other')
+    expect(p(SAFARI, 'https://tt.com/')).toBe('other')
   })
 })

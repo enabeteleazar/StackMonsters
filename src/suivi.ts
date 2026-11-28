@@ -84,9 +84,11 @@ function appareil(): 'mobile' | 'desktop' {
 /** Plateforme désignée par une valeur d'utm_source ou par l'hôte du site référent (en minuscules) ; null sinon. */
 function plateformeDe(t: string): string | null {
   if (!t) return null
-  if (/instagram/.test(t)) return 'instagram'
-  if (/facebook|^fb$|(^|\.)fb\.(com|me)$/.test(t)) return 'facebook'
-  if (/tiktok/.test(t)) return 'tiktok'
+  // Alias courants des liens partagés (BUG-05) : ig, ig_web_copy_link, insta ; fb, fb_… ; tt. Ancrés pour éviter les
+  // faux positifs (« big », « fbi », « ttl ») ; ig.me est le raccourci des liens Instagram.
+  if (/instagram|^(ig|insta)($|[_-])|(^|\.)ig\.me$/.test(t)) return 'instagram'
+  if (/facebook|^fb($|[_-])|(^|\.)fb\.(com|me)$/.test(t)) return 'facebook'
+  if (/tiktok|^tt($|[_-])/.test(t)) return 'tiktok'
   if (/twitter|^t\.co$|^x$|(^|\.)x\.com$/.test(t)) return 'twitter'
   return null
 }
