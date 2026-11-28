@@ -125,6 +125,96 @@ test('N7 : texte HTML du message d’accueil affiché tel quel, popup lisible sa
   }
 })
 
+// B2 (SM-023) : petit écran 320×568. La popup tient dans la hauteur visible, son corps défile, OK reste visible en bas.
+function texteDuMessageDAccueil(): { titre: string; texte: string } {
+  const blocs = [...readFileSync('docs/message-accueil.md', 'utf8').matchAll(/```\n([\s\S]*?)\n```/g)].map((m) => m[1])
+  expect(blocs.length, 'docs/message-accueil.md : titre et texte attendus').toBe(2)
+  return { titre: blocs[0], texte: blocs[1] }
+}
+async function popupDansLEcran(page: Page, popup: ReturnType<Page['getByRole']>) {
+  const vue = page.viewportSize()!
+  const cadre = (await popup.boundingBox())!
+  expect(cadre.y, 'haut de la popup hors écran').toBeGreaterThanOrEqual(0)
+  expect(cadre.y + cadre.height, 'bas de la popup hors écran').toBeLessThanOrEqual(vue.height + 0.5)
+  const ok = popup.getByRole('button', { name: 'OK' })
+  await expect(ok).toBeInViewport({ ratio: 1 })
+  // Le bouton OK est réellement atteignable : c'est lui, pas un autre élément, qui est sous le doigt.
+  const b = (await ok.boundingBox())!
+  const dessus = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, [
+    b.x + b.width / 2, b.y + b.height / 2,
+  ])
+  expect(dessus).toBe('OK')
+}
+
+test('B2 : message d’accueil réel à 320×568, popup dans l’écran, corps défilant, OK atteignable, « vu » envoyé une fois', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  const jp = await jetonPour(PROPRIETAIRE)
+  const message = texteDuMessageDAccueil()
+  const vus: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/accueil/vu')) vus.push(r.url())
+  })
+  try {
+    await accueil(jp, { ...message, actif: true })
+    await saisirCodeDeConnexion(page, email())
+    const popup = page.getByRole('dialog', { name: message.titre })
+    await expect(popup).toBeVisible()
+    await popupDansLEcran(page, popup)
+    await sansDebordement(page)
+    // Pas de bouton de notification dans l'accueil (m4).
+    await expect(popup.getByRole('button', { name: /notification/i })).toHaveCount(0)
+    // Le texte entier est présent et lisible en faisant défiler le corps jusqu'à la dernière ligne.
+    const corps = popup.locator('.annonce-corps')
+    expect(await corps.innerText()).toContain(message.texte.split('\n').at(-1)!)
+    await capture(page, 'b2-accueil-320x568-haut')
+    await corps.evaluate((e) => e.scrollTo(0, e.scrollHeight))
+    await expect(popup.getByText('L’équipe StackMonsters', { exact: false }).or(popup.getByText("L'équipe StackMonsters"))).toBeInViewport()
+    await popupDansLEcran(page, popup)
+    await page.screenshot({ path: `${PREUVES}/${test.info().project.name}-b2-accueil-320x568-bas.png` })
+    const ok = popup.getByRole('button', { name: 'OK' })
+    await ok.dblclick()
+    await expect(popup).toHaveCount(0)
+    await page.waitForTimeout(800)
+    expect(vus.length, '/accueil/vu envoyé une seule fois').toBe(1)
+    // Déjà vu : jamais remontré au rechargement.
+    await page.reload()
+    await expect(nav(page, 'Réglages')).toBeVisible()
+    await page.waitForTimeout(1200)
+    await expect(page.getByRole('dialog', { name: message.titre })).toHaveCount(0)
+  } finally {
+    await accueil(jp, { titre: '', texte: '', actif: false })
+  }
+})
+
+test('B2 : message à tous de 1000 caractères à 320×568 : même popup, OK atteignable, « vue » envoyée une fois', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  const jp = await jetonPour(PROPRIETAIRE)
+  const ja = await jetonPour(email()) // compte créé avant le message : il le verra
+  const titre = `Info ${unique()}`
+  const texte = ('Ligne de message à tous assez longue pour déborder. \n').repeat(30).slice(0, 1000)
+  expect((await appel('post', '/admin/annonces', jp, { titre, texte })).status()).toBe(201)
+  const vues: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && /\/annonce\/\d+\/vue$/.test(r.url())) vues.push(r.url())
+  })
+  await page.goto('/')
+  await page.evaluate((j) => localStorage.setItem('canstack-jeton', j), ja)
+  await page.goto('/')
+  const popup = page.getByRole('dialog', { name: titre })
+  await expect(popup).toBeVisible()
+  await popupDansLEcran(page, popup)
+  await sansDebordement(page)
+  await capture(page, 'b2-message-a-tous-320x568')
+  await popup.getByRole('button', { name: 'OK' }).dblclick()
+  await expect(popup).toHaveCount(0)
+  await page.waitForTimeout(800)
+  expect(vues.length, 'annonce/vue envoyée une seule fois').toBe(1)
+})
+
 test('N3 × N7 : accueil jamais montré sur l’écran de suppression, montré après annulation s’il n’a pas été vu', async ({ page }) => {
   const jp = await jetonPour(PROPRIETAIRE)
   const adresse = email()
