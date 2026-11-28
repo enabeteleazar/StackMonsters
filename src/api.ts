@@ -1,3 +1,4 @@
+import { rattacherCachePrive, viderCachePrive } from './cachePrive'
 import { API_URL, CLE_JETON } from './config'
 import type {
   Canette, EtatEchanges, FicheWiki, MessageEchange, MiseEnRelation, ModifFicheWiki, PropositionWiki, ReponseWiki,
@@ -41,8 +42,13 @@ function blobEnDataUrl(blob: Blob): Promise<string> {
 /** Remplace le jeton s'il a plus d'un jour ; sans effet hors ligne ou si le serveur le garde. */
 export async function renouvelerJeton(): Promise<void> {
   try {
+    const ancien = jeton.lire()
     const { token } = await api.renouveler()
-    if (token) jeton.ecrire(token)
+    if (token) {
+      jeton.ecrire(token)
+      // Même compte : ses données hors ligne suivent le nouveau jeton (#38).
+      await rattacherCachePrive(ancien, token)
+    }
   } catch {
     /* l'ancien jeton reste valable ; nouvel essai à la prochaine ouverture */
   }
@@ -63,14 +69,20 @@ export const jeton = {
       /* le jeton sera redemandé au prochain chargement */
     }
   },
+  /** Nouvelle session (connexion par code) : les données hors ligne d'une session précédente sont d'abord vidées. */
+  ouvrir: async (valeur: string) => {
+    await viderCachePrive()
+    jeton.ecrire(valeur)
+  },
   effacer: () => {
     try {
       localStorage.removeItem(CLE_JETON)
-      // Verrouiller vide aussi le cache hors ligne : la collection ne reste pas lisible.
-      if ('caches' in window) void caches.keys().then((ks) => ks.forEach((k) => caches.delete(k)))
     } catch {
       /* rien à effacer */
     }
+    // Verrouiller vide aussi les données privées hors ligne : la collection ne reste pas lisible (#38).
+    // La coquille de l'appli (sans donnée personnelle) reste en cache pour l'ouverture hors ligne.
+    void viderCachePrive()
   },
 }
 

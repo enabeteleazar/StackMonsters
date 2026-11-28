@@ -47,9 +47,10 @@ par JavaScript : une faille XSS ne pourrait plus le voler.
   le cookie (même date de connexion), puis efface `localStorage`.
 - PWA : le front ne voit plus le jeton ; il garde dans `localStorage` un simple indicateur « session
   ouverte » (aucun secret) pour démarrer hors ligne et choisir l'écran d'accueil. Le service worker
-  ne change pas : les requêtes `/api` de même origine emportent le cookie, et la liste mise en cache reste
-  lisible hors ligne ; la déconnexion continue de vider ce cache. `GET /api/auth/moi` reste la seule
-  vérification de session au démarrage.
+  doit alors changer de clé : aujourd'hui (#38) il range la liste et les photos sous l'empreinte du jeton
+  `Bearer` et ne garde rien sans lui ; avec le cookie, il faudra un identifiant de session non secret,
+  posé par le front (par exemple avec l'indicateur ci-dessus), et garder la purge à la déconnexion et au
+  changement de compte. `GET /api/auth/moi` reste la seule vérification de session au démarrage.
 - Sur iOS, une PWA installée a son propre stockage : la session y est déjà séparée de Safari, cookie ou
   non ; aucune différence pour l'utilisateur.
 

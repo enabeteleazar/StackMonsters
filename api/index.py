@@ -2673,6 +2673,22 @@ async def mail_entrant(request: Request) -> dict:
 app = FastAPI(title="StackMonsters", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
 
 
+@app.middleware("http")
+async def _cache_prive(request: Request, call_next):
+    """Réponses de l'API : jamais en cache partagé, ni réutilisées pour un autre jeton (#38).
+
+    Par défaut `Cache-Control: private, no-store` (les routes qui choisissent leur politique, comme les photos,
+    la gardent) et toujours `Vary: Authorization` : une réponse obtenue avec un jeton ne correspond jamais à une
+    requête portant un autre jeton (cache HTTP du navigateur, Cache API du service worker, intermédiaires).
+    """
+    reponse = await call_next(request)
+    reponse.headers.setdefault("Cache-Control", "private, no-store")
+    vary = [v.strip() for v in reponse.headers.get("Vary", "").split(",") if v.strip()]
+    if not any(v.lower() == "authorization" for v in vary):
+        reponse.headers["Vary"] = ", ".join([*vary, "Authorization"])
+    return reponse
+
+
 @app.exception_handler(RequestValidationError)
 async def _validation_lisible(_: Request, e: RequestValidationError) -> JSONResponse:
     """422 avec un message lisible (« volume attendu en ml… ») au lieu de la liste brute de Pydantic."""
