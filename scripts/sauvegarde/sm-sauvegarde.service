@@ -1,0 +1,42 @@
+# Sauvegarde quotidienne chiffrée de la base StackMonsters (SM-017). Installé par scripts/sauvegarde/installer.sh.
+# Déclenché par sm-sauvegarde.timer ; lancement manuel : sudo systemctl start sm-sauvegarde.service
+# Journal : journalctl -u sm-sauvegarde.service ; résumé : /var/lib/sm-sauvegarde/journal.tsv
+[Unit]
+Description=Sauvegarde chiffrée StackMonsters (pg_dump, age, Backblaze B2)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=sm-sauvegarde
+Group=sm-sauvegarde
+ExecStart=/opt/sm-sauvegarde/sauvegarde.sh
+# Tout code non nul (dont 70 : sauvegarde faite mais seuil de transfert dépassé) laisse l'unité en échec,
+# visible dans « systemctl --failed », en plus de l'alerte Healthchecks.
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=idle
+UMask=0077
+# Durcissement : le service ne lit que /etc/sm-sauvegarde et /opt, n'écrit que dans /var/lib/sm-sauvegarde.
+StateDirectory=sm-sauvegarde
+StateDirectoryMode=0700
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=-/srv
+NoNewPrivileges=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

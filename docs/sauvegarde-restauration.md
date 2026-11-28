@@ -4,6 +4,11 @@ Issues #16 (sauvegarde et restauration vérifiées) et #42 (prévenir la perte d
 Rédigé par Hedy le 28/11/2026, sans aucun accès à la production : tout ce qui concerne la prod est soit
 lu dans le dépôt et dans la liste des noms de variables Vercel, soit supposé d'après la documentation de Neon.
 
+> **Mise à jour du 28/11/2026 (SM-017).** Eleazar a validé l'option C et confirmé que la prod est en offre **Neon Free**.
+> La sauvegarde quotidienne chiffrée est **préparée et testée sans la prod** (§ 7). Sa mise en place par Eleazar est
+> décrite pas à pas dans [`docs/sauvegarde-mise-en-place.md`](sauvegarde-mise-en-place.md). Tant que cette fiche n'a pas été
+> suivie et que la première sauvegarde n'a pas été vérifiée, **aucune sauvegarde de la prod n'existe**.
+
 > **Règle.** Toute opération sur la production (lecture des données, `pg_dump`, création d'un rôle, réglage
 > Neon, restauration, changement de `DATABASE_URL`, déploiement) attend l'autorisation explicite d'Eleazar.
 > Ce document ne contient aucun secret et ne doit jamais en contenir.
@@ -52,7 +57,7 @@ Sources : neon.com/pricing, neon.com/docs/introduction/restore-window, neon.com/
   projet** : il ne protège ni d'une suppression du projet, ni d'un problème de compte, ni d'une erreur remarquée
   après la fin de la fenêtre.
 - Si la prod est en offre Free, une suppression accidentelle n'est rattrapable que pendant **6 heures**, et il
-  n'existe aucune autre copie.
+  n'existe aucune autre copie. **Confirmé par Eleazar le 28/11/2026 : la prod est en offre Free.**
 
 ### À vérifier par Eleazar (Hedy n'a pas accès aux consoles)
 
@@ -148,6 +153,12 @@ réseau et des étapes manuelles (§ 5.3).
 
 ### 5.1 Préalables (à faire par Eleazar ou avec son accord)
 
+> Depuis SM-017, ces préalables sont automatisés : rôle `sm_sauvegarde` (SQL exact dans
+> `scripts/sauvegarde/neon_role_lecture_seule.sql`), utilisateur `sm-sauvegarde`, chiffrement `age` et envoi quotidien. Suivre
+> [`docs/sauvegarde-mise-en-place.md`](sauvegarde-mise-en-place.md). Note : un rôle créé dans la **console** Neon est membre de
+> `neon_superuser`. Il faut donc le créer **en SQL**. Le droit `pg_read_all_data` n'est pas garanti chez Neon : le SQL
+> retenu accorde `SELECT` sur le schéma `public`, avec les droits par défaut pour les futures tables.
+
 1. Créer dans Neon un rôle **en lecture seule** dédié, par exemple `sm_sauvegarde`, avec `pg_read_all_data` sur la
    base. Les sauvegardes ne passent jamais par le propriétaire de la base.
 2. Utiliser l'hôte **direct** (sans `-pooler`). `pg_dump` passe mal par le pooler en mode transaction.
@@ -223,7 +234,8 @@ suppressions de compte demandées depuis.
 | D. Même copie par GitHub Actions planifié | pas de dépendance à ce serveur | 0 € dans le quota gratuit, mais **bloqué** tant que la facturation GitHub n'est pas réglée, et le secret de prod serait stocké chez GitHub |
 
 **Proposition de Hedy : C dès l'accord d'Eleazar (coût à peu près nul), puis A et B si la prod est ou passe en
-offre payante.** Tout cela demande un accès en lecture à la prod (rôle `sm_sauvegarde`), qu'Eleazar seul peut
+offre payante.** **Décision du 28/11/2026 : option C validée par Eleazar**, avec un stockage Backblaze B2 gratuit choisi par
+Thomas et une clé de déchiffrement conservée par Eleazar seul (§ 7). Tout cela demande un accès en lecture à la prod (rôle `sm_sauvegarde`), qu'Eleazar seul peut
 autoriser et créer. Une restauration de test mensuelle permet ensuite de présenter les sauvegardes comme vérifiées.
 
 ### 6.3 Protections applicatives manquantes (pour Donald ; rien n'est codé ici)
@@ -254,3 +266,113 @@ Pistes, par ordre d'intérêt :
 
 Ces protections limitent les pertes dues aux membres ou au propriétaire. Elles ne remplacent pas les sauvegardes,
 qui couvrent les pannes, les erreurs de migration et les pertes chez le fournisseur.
+
+## 7. Sauvegarde quotidienne chiffrée hors Neon (option C, SM-017)
+
+Préparée et testée le 28/11/2026 **sans accès à la production**. La mise en place par Eleazar est décrite dans
+[`docs/sauvegarde-mise-en-place.md`](sauvegarde-mise-en-place.md).
+
+### 7.1 Fonctionnement
+
+| Étape | Détail |
+|---|---|
+| Déclenchement | `sm-sauvegarde.timer` : chaque nuit à 02:00 UTC, plus un délai aléatoire de 0 à 30 min (`RandomizedDelaySec`). `Persistent=true` : une sauvegarde manquée (serveur éteint) part au démarrage suivant |
+| Exécution | `sm-sauvegarde.service` (`Type=oneshot`), utilisateur système `sm-sauvegarde`, scripts copiés dans `/opt/sm-sauvegarde` (propriété de root). Unité durcie : `ProtectSystem=strict`, `ProtectHome`, `/srv` inaccessible, aucune capacité, `NoNewPrivileges`, filtre d'appels système. Score `systemd-analyze security` : **1,7 (OK)** |
+| Connexion | rôle Neon `sm_sauvegarde` en **lecture seule** : `SELECT` sur le schéma `public` et droits par défaut pour les futures tables (`scripts/sauvegarde/neon_role_lecture_seule.sql`). Hôte direct (sans pooler), `sslmode=verify-full`, `channel_binding=require`. **Refus de sauvegarder** si le rôle a un attribut privilégié ou un droit d'écriture sur une table, ou s'il ne peut pas lire une table |
+| Garde-fous Neon Free | refus si la base dépasse **100 Mo** (`SM_TAILLE_BASE_MAX_MO`), alerte (code 70) si une sauvegarde transfère plus de **60 Mo** (`SM_TRANSFERT_ALERTE_MO`), soit 1,8 Go par mois sur les 5 Go du quota. Au-delà du quota, Neon suspend la base |
+| Copie | `pg_dump -Fc -Z6` sur un **instantané exporté** (`pg_export_snapshot`). L'empreinte `verifier.sql` (lignes, MD5 du contenu, objets, séquences, intégrité) est prise **dans le même instantané** : la restauration doit la reproduire exactement |
+| Vérification | sommaire lisible (`pg_restore --list`), présence des tables `users`, `collection`, `wiki`, `schema_migrations`, version du schéma, volume transféré mesuré localement |
+| Chiffrement | `age` avec la **clé publique** d'Eleazar (`/etc/sm-sauvegarde/destinataire.age`). Les fichiers en clair restent dans un dossier 700 et sont effacés (`shred`) dès la fin du chiffrement |
+| Envoi | `rclone` vers Backblaze B2 (`b2:<bucket>/stackmonsters/quotidiennes/`). Le manifeste `.sha256` part **en dernier** : il marque la sauvegarde comme complète. Le sha1 (ou la taille) de chaque fichier distant est contrôlé |
+| Rétention | **7 quotidiennes et 4 hebdomadaires**, par nombre et non par âge : une série d'échecs ne supprime jamais les dernières bonnes copies. La première sauvegarde de chaque semaine ISO est copiée dans `hebdomadaires/`. La rotation n'a lieu qu'après un envoi vérifié et ne supprime jamais la sauvegarde du jour. Côté B2, une règle de cycle de vie garde 7 jours les versions supprimées |
+| Second emplacement | les 2 dernières sauvegardes chiffrées restent aussi dans `/var/lib/sm-sauvegarde/local/` |
+| Journal | journald (`journalctl -u sm-sauvegarde.service`) et `/var/lib/sm-sauvegarde/journal.tsv` (date, nom, résultat, code, étape, taille, durée, avertissements) |
+| Alerte | Healthchecks.io : ping `/start`, puis succès ou `/<code>`, avec le journal de l'exécution (sans secret). Le check est en mode « dead man's switch » (période 1 jour, tolérance 4 h) : il alerte aussi si le serveur est éteint ou si le timer ne part pas |
+
+Fichiers à destination, par sauvegarde : `stackmonsters-AAAAMMJJTHHMMZ.dump.age`, `….empreinte.tsv.age` (les deux chiffrés) et
+`….sha256` (empreintes des fichiers chiffrés, empreinte du dump en clair, versions de Postgres et de `pg_dump`, version du
+schéma, volume transféré, instantané commun oui ou non). Le manifeste ne contient aucune donnée personnelle.
+
+Codes de sortie de `sauvegarde.sh` : 0 succès ; 10 configuration, outils ou rôle non sûr ; 11 sauvegarde déjà en cours ;
+20 base injoignable ou `pg_dump` trop ancien ; 25 base trop grosse ; 30 dump ou vérification ; 40 chiffrement ; 50 envoi ;
+60 rotation ; 70 sauvegarde faite mais seuil de transfert dépassé.
+
+### 7.2 Test de restauration mensuel : pourquoi Eleazar colle sa clé sur le serveur
+
+`sudo /opt/sm-sauvegarde/restaurer.sh --test` télécharge la dernière copie et contrôle les sha256 du manifeste. Il demande
+ensuite la clé secrète (saisie masquée) et déchiffre. La clé n'est passée à `age` que par un tube (`/dev/fd`) : elle n'est
+écrite ni sur disque ni sur une ligne de commande, et elle est effacée de la mémoire du script aussitôt après. Le script
+vérifie le sha256 du contenu déchiffré, restaure dans une **base Postgres temporaire et privée**, puis compare le résultat à
+l'empreinte prise au moment de la copie. Cette base n'a pas de port réseau : son socket Unix est dans un dossier 700 de
+`sm-sauvegarde`. Le script efface ensuite tout et envoie le ping du check mensuel. Le check Healthchecks attend ce ping au
+plus tard 7 jours après le 1er de chaque mois.
+
+Alternatives écartées :
+- test sur l'ordinateur d'Eleazar : il faudrait y installer Postgres, `rclone` et les scripts. C'est trop lourd pour un non-technicien ;
+- clé secrète stockée sur le serveur : un intrus, ou un agent, pourrait alors relire toutes les copies.
+
+Contrepartie : la clé passe quelques secondes dans la mémoire du serveur, et la base temporaire contient les vraies données
+pendant environ une minute. Un intrus déjà root à ce moment-là pourrait les lire.
+
+Le mode `--vers` (incident) restaure dans une base **neuve et vide**. L'adresse de la base est saisie de façon masquée, et
+le mot de passe passe par un fichier `pgpass` temporaire, jamais par une ligne de commande. Le script refuse l'hôte ou
+l'endpoint de production et toute base non vide, et il exige que l'on tape `RESTAURER`.
+
+**Compatibilité des versions.** Le 28/11/2026, les images officielles Postgres 17.12 et 18.7 posent sur chaque colonne une
+option `pg_attver`, que le serveur 18.6 d'Ubuntu refuse. Le test l'a montré : une copie prise sur 17.12 échoue à la
+restauration dans la 18.6 alors qu'elle se restaure dans la 17.12 ou la 18.7. Dans ce cas **seulement**, `--test` recrée la
+base temporaire et ignore ces options, qui n'ont pas d'effet sur les données. Il l'annonce dans sa sortie, et la
+comparaison complète reste exigée. `--vers` ne retire jamais rien. `verifier.sql` calcule désormais ses MD5 avec
+`COLLATE "C"`, en UTC et avec un format de date fixe, pour comparer des bases dont le classement ou les réglages diffèrent.
+
+### 7.3 Tests du 28/11/2026, sans la prod (`scripts/sauvegarde/tests/test_bout_en_bout.sh`)
+
+Environnement jetable, supprimé en fin de test :
+- **« prod » fictive** : `postgres:17` (17.12), avec la base `neondb` migrée en schéma 22 par les migrations du dépôt et
+  remplie de données fictives (50 membres, 250 canettes, 500 fiches ; 12 Mo). Le rôle est créé avec le SQL **exact** de la fiche ;
+- **« serveur »** : `ubuntu:26.04` démarré avec systemd, avec les paquets de la fiche (age 1.2.1, rclone 1.60.1,
+  postgresql-client-18 et postgresql-18 en 18.6). Installation par `installer.sh`, comme Eleazar la fera ;
+- **stockage** : un dossier local derrière un « remote » rclone nommé `b2`, la même syntaxe que Backblaze ;
+- **alerte** : un faux Healthchecks local, qui enregistre chaque ping.
+
+**Résultat : 54 contrôles OK, 0 KO.**
+
+| Domaine | Contrôles et résultats |
+|---|---|
+| Installation | SQL du rôle → `sm_sauvegarde \| f \| f \| 0`. Secrets : 5 fichiers `sm-sauvegarde` en 600, dossier `root:sm-sauvegarde` en 750. Un autre utilisateur ne lit pas les secrets et ne modifie pas les scripts. Le mot de passe n'apparaît dans aucun réglage ni journal |
+| Vrai service systemd | timer activé, prochain départ dans la fenêtre 02:00-02:30 UTC. `systemctl start` → `success 0` en 3 s, sous `sm-sauvegarde`. `systemd-analyze security` : 1,7 (OK) |
+| 35 jours simulés | 35 sauvegardes sur 35 réussies, entre 2,3 et 4,2 s chacune (médiane 3,1 s). Dump de 1,8 Mo et transfert de 2 Mo pour une base de 12 Mo. Une annonce est ajoutée chaque jour, et une table créée au jour 17 (migration simulée) est bien sauvegardée grâce aux droits par défaut |
+| Rotation | il reste exactement les 7 dernières quotidiennes (29/12 au 04/01) et 4 hebdomadaires (14/12, 21/12, 28/12, 04/01 : le premier jour de chacune des 4 dernières semaines ISO, à travers la semaine 53 et le changement d'année), soit 21 + 12 fichiers. 2 copies locales |
+| Journal et alertes | 36 lignes SUCCES, 36 pings `/start` et 36 pings de succès (35 jours, plus le vrai service) |
+| Confidentialité | 0 fichier en clair, ni sur le serveur ni à destination. Les 22 fichiers `.age` ont un en-tête valide. Aucune trace de « exemple.test » à destination. 11 manifestes sur 11 en instantané commun |
+| Restauration (clé de test) | dernière quotidienne : **74 contrôles identiques**, en 25,6 s au total, dont 1 s de restauration (passage en mode compatibilité 17.12 → 18.6). Plus ancienne hebdomadaire : 72 contrôles identiques (avant la migration simulée). Ping mensuel reçu. `--liste` : 11 sauvegardes |
+| Restauration vers une base neuve | restaurée en 2 s ; mot de passe absent de la sortie. Refus : base non vide, base de production, confirmation absente (code 36) |
+| Échecs de sauvegarde | base injoignable → **code 20** en 7 s, avec alerte `/20` et le journal, rien supprimé. Envoi impossible → **code 50**, alerte `/50`, rien supprimé, aucun fichier en clair laissé. Rôle propriétaire → **code 10** (« n'est pas en lecture seule »). Base trop grosse → **code 25**. Verrou → **code 11**. Seuil de transfert → **code 70**, avec la sauvegarde faite et l'alerte envoyée. Reprise normale ensuite (code 0, toujours 7 quotidiennes) |
+| Échecs de restauration | octets altérés → **code 31** (sha256, avant tout déchiffrement). Fichier corrompu avec manifeste recalculé → **code 32** (authentification age). Dump tronqué puis rechiffré → **code 33**. Mauvaise clé, ou clé publique collée à sa place → **code 32**. Après remise des fichiers d'origine, de nouveau 0. 5 échecs signalés sur 5 au ping mensuel. Rien n'est laissé sur le disque |
+| Désinstallation | `desinstaller.sh --tout` retire le timer, les scripts, les secrets, les copies et l'utilisateur |
+
+Non testé ici, faute d'accès : Backblaze B2 réel (envoi, sha1 distant, règle de cycle de vie), Healthchecks.io réel (e-mail),
+Neon réel (rôle créé dans le SQL Editor, TLS `verify-full`, `pg_export_snapshot`, version et taille réelles).
+
+### 7.4 Risques et points ouverts
+
+| Risque | Niveau | Mesure |
+|---|---|---|
+| **Quota de transfert Neon Free (5 Go/mois, application comprise)** : un dépassement suspend la prod | élevé si la base grossit | refus au-delà de 100 Mo, alerte au-delà de 60 Mo transférés. À contrôler dans l'onglet Usage après une semaine. Si besoin : une sauvegarde tous les 2 jours, ou l'offre Launch |
+| Quota de 10 Go chez B2 | faible | au plus 11 copies, plus environ 7 versions supprimées gardées 7 jours, soit environ 18 dumps. Avec 100 Mo par dump au maximum : environ 1,8 Go |
+| **Perte de la clé age** | critique | les copies deviennent illisibles pour toujours. La fiche demande deux copies (gestionnaire de mots de passe et copie hors ligne). Le test mensuel prouve chaque mois que la clé est disponible |
+| Versions de `pg_dump` et de Postgres | moyen | `pg_dump` 18 lit les serveurs jusqu'à 18. Refus (code 20) si le serveur est plus récent, avertissement si une version mineure est en retard. Le mode compatibilité `pg_attver` sert au test mensuel. Tenir le serveur à jour (`apt upgrade`) |
+| **Agents dans le groupe `docker`** (équivalent root) | moyen | les droits 600 protègent d'une lecture accidentelle, pas d'un contournement volontaire. Les copies restent illisibles sans la clé d'Eleazar. Pour fermer le risque : Docker sans root, ou agents sous un autre utilisateur (décision d'Eleazar) |
+| Intrus root sur le serveur | moyen | il pourrait supprimer les copies B2 (la clé a le droit de suppression), mais B2 les garde 7 jours (règle de cycle de vie). Il pourrait aussi déposer une fausse copie, puisque le chiffrement age n'authentifie pas l'émetteur. Durcissement possible : *Object Lock* sur le bucket |
+| Healthchecks « free for hobby use » | faible | il suffit de garder un usage modeste (2 checks) ; sinon passer à une offre payante ou changer d'outil |
+| RGPD | à traiter | un compte supprimé reste jusqu'à 35 jours dans les copies (§ 6.1). À mentionner dans la politique de confidentialité |
+| rclone 1.60.1 (paquet Ubuntu, 2022) | faible | le module B2 est stable. À surveiller s'il produit une erreur d'API |
+
+À vérifier après la mise en place réelle, par Hedy, sur le feu vert de Thomas :
+1. le journal de la première sauvegarde : version de Postgres, taille, volume transféré, `instantane_commun=oui` (sinon,
+   `pg_export_snapshot` n'est pas disponible chez Neon) ;
+2. le test `--test` d'Eleazar : SUCCÈS, et le mode compatibilité indiqué ou non ;
+3. l'onglet Usage de Neon (transfert) au bout de 7 jours, puis à la fin du mois ;
+4. chez B2 : présence des fichiers, rotation au 8e jour, première hebdomadaire, règle de cycle de vie active ;
+5. Healthchecks : un vrai e-mail d'alerte (par exemple en suspendant le timer un jour, avec accord) ;
+6. une comparaison `verifier.sql` prod contre restauration, en lecture seule, si Eleazar l'autorise.

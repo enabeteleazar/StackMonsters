@@ -8,19 +8,26 @@
 \pset fieldsep '\t'
 \pset footer off
 BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+-- Représentation texte stable (empreintes MD5) quel que soit le réglage du serveur ou de la session.
+SET LOCAL TimeZone = 'UTC';
+SET LOCAL DateStyle = 'ISO, YMD';
+SET LOCAL IntervalStyle = 'postgres';
+SET LOCAL extra_float_digits = 1;
+SET LOCAL bytea_output = 'hex';
 
 -- Version du schéma.
 SELECT 'schema.version', COALESCE(MAX(version), 0)::text FROM schema_migrations
 UNION ALL SELECT 'schema.migrations_enregistrees', count(*)::text FROM schema_migrations;
 
--- Nombre de lignes et empreinte du contenu de chaque table (ordre stable).
+-- Nombre de lignes et empreinte du contenu de chaque table (ordre stable, indépendant du classement de la base :
+-- COLLATE "C", pour comparer une base Neon à une base restaurée avec un autre classement).
 SELECT 'lignes.' || c.relname,
        (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM public.%I', c.relname), false, true, '')))[1]::text
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public' AND c.relkind = 'r' ORDER BY 1;
 SELECT 'contenu.' || c.relname,
        (xpath('/row/n/text()', query_to_xml(format(
-           'SELECT md5(COALESCE(string_agg(t::text, ''|'' ORDER BY t::text), '''')) AS n FROM public.%I t', c.relname),
+           'SELECT md5(COALESCE(string_agg(t::text, ''|'' ORDER BY t::text COLLATE "C"), '''')) AS n FROM public.%I t', c.relname),
            false, true, '')))[1]::text
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public' AND c.relkind = 'r' ORDER BY 1;

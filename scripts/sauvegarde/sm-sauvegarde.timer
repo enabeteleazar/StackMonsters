@@ -1,0 +1,14 @@
+# Déclenche sm-sauvegarde.service chaque nuit entre 02:00 et 02:30 UTC (03:00-03:30 à Paris en hiver,
+# 04:00-04:30 en été). Persistent : si le serveur était éteint à l'heure prévue, la sauvegarde part au démarrage.
+[Unit]
+Description=Sauvegarde chiffrée StackMonsters, chaque nuit
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 UTC
+RandomizedDelaySec=30min
+FixedRandomDelay=no
+AccuracySec=1min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
