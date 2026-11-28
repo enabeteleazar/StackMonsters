@@ -38,8 +38,8 @@ function messageIndisponible(err: unknown): string {
 }
 
 type Props = {
-  /** Appelé après connexion : le parent recharge la collection. */
-  surValider: (email: string) => void
+  /** Appelé après connexion : le parent recharge la collection (ou montre l'écran de suppression programmée). */
+  surValider: (email: string, suppressionPrevueLe: string | null) => void
   surRetour: () => void
   /** Vrai quand une session existante a été rejetée (expirée, révoquée). */
   refuse: boolean
@@ -86,7 +86,7 @@ export default function Acces({ surValider, surRetour, refuse }: Props) {
       const r = await api.verification(email, c)
       await jeton.ouvrir(r.token)
       suivre('connection')
-      surValider(r.email)
+      surValider(r.email, r.suppression_prevue_le ?? null)
     } catch (err) {
       // 401 à cette étape : le code saisi est refusé (et non l'accès au site).
       setMessage(err instanceof NonAutorise ? 'Code invalide ou expiré.' : messageIndisponible(err))

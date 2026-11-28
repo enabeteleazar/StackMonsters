@@ -14,6 +14,7 @@ import Echanges from './components/Echanges'
 import ResultatScan from './components/ResultatScan'
 import { viderPhotos } from './components/PhotoWiki'
 import Settings from './components/Settings'
+import SuppressionProgrammee from './components/SuppressionProgrammee'
 import Administration from './components/Administration'
 import Annonce from './components/Annonce'
 import PopupEchange from './components/PopupEchange'
@@ -31,7 +32,8 @@ type Vue = 'accueil' | 'collec' | 'wiki' | 'reglages' | 'stats' | 'echanges' | '
 const RELECTURE_ECHANGES_MS = 60_000
 /** Message d'accueil (#34) : au-delà, les autres popups s'affichent sans attendre. */
 const DELAI_ACCUEIL_MS = 3000
-type EtatAcces = 'verification' | 'accueil' | 'connexion' | 'prive'
+// 'suppression' : compte en attente de suppression (#3), seul l'écran d'annulation est proposé.
+type EtatAcces = 'verification' | 'accueil' | 'connexion' | 'prive' | 'suppression'
 
 export default function App() {
   const [canettes, setCanettes] = useState<Canette[]>([])
@@ -48,6 +50,8 @@ export default function App() {
     jeton.lire() ? 'verification' : 'accueil',
   )
   const [refuse, setRefuse] = useState(false)
+  // Date de l'effacement définitif d'un compte en attente de suppression (#3), renvoyée par le serveur.
+  const [suppressionPrevueLe, setSuppressionPrevueLe] = useState<string | null>(null)
   // Invitation à installer l'appli : une seule fois par appareil, juste après la première connexion.
   const [invitation, setInvitation] = useState(false)
   const [serviceIndisponible, setServiceIndisponible] = useState(false)
@@ -81,6 +85,7 @@ export default function App() {
     setRefuse(sessionExistante)
     setNomUtilisateur('')
     setEmailUtilisateur('')
+    setSuppressionPrevueLe(null)
     setEtatAcces('accueil')
   }, [])
 
@@ -126,9 +131,18 @@ export default function App() {
     }
   }, [verrouiller])
 
-  const apresConnexion = useCallback((email: string) => {
+  const apresConnexion = useCallback((email: string, prevueLe: string | null = null) => {
     setEmailUtilisateur(email)
     setNomUtilisateur(email.split('@', 1)[0])
+    setRefuse(false)
+    setServiceIndisponible(false)
+    if (prevueLe) {
+      // Reconnexion (ou réinscription) pendant le délai de grâce : rien d'autre n'est chargé.
+      setSuppressionPrevueLe(prevueLe)
+      setEtatAcces('suppression')
+      return
+    }
+    setSuppressionPrevueLe(null)
     setVue('accueil')
     setCamera(false)
     setEan(null)
@@ -150,6 +164,11 @@ export default function App() {
         void renouvelerJeton()
         setEmailUtilisateur(utilisateur.email)
         setNomUtilisateur(utilisateur.email.split('@', 1)[0])
+        if (utilisateur.suppression_prevue_le) {
+          setSuppressionPrevueLe(utilisateur.suppression_prevue_le)
+          setEtatAcces('suppression')
+          return
+        }
         const collection = await api.liste()
         if (!active) return
         setCanettes(collection)
@@ -330,6 +349,23 @@ export default function App() {
       <AccueilPublic
         surConnexion={ouvrirConnexion}
         serviceIndisponible={serviceIndisponible}
+      />
+    )
+  }
+
+  if (etatAcces === 'suppression' && suppressionPrevueLe) {
+    return (
+      <SuppressionProgrammee
+        email={emailUtilisateur}
+        prevueLe={suppressionPrevueLe}
+        surAnnulee={() => {
+          apresConnexion(emailUtilisateur)
+          toast('Suppression annulée : ton compte est de nouveau actif')
+        }}
+        surDeconnexion={() => {
+          jeton.effacer()
+          verrouiller()
+        }}
       />
     )
   }

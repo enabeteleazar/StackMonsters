@@ -10,6 +10,12 @@
       "includeFiles": "{package.json,convert.py}"
     }
   },
+  "crons": [
+    {
+      "path": "/api/cron/purge-comptes",
+      "schedule": "0 3 * * *"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

@@ -37,6 +37,7 @@ Noter pour chaque ligne : relancé par la QA, ou repris d'un autre (qui, quand, 
 | P8 | Administration | bloquer / débloquer ; fiches signalées et proposées ; membres signalés ; message à tous (voir § 5) |
 | P9 | Contact | e-mail externe à contact@stackmonsters.fr → Gmail, objet « [Contact] … » |
 | P10 | PWA hors ligne | installation, plein écran, collection visible en mode avion, barre du bas stable d'une page à l'autre |
+| P12 | Suppression du compte, délai de 30 jours (#3) | Réglages → « Supprimer mon compte » : le panneau annonce l'effacement le JJ/MM/AAAA (dans 30 jours) et l'annulation possible ; adresse à recopier → « Supprimer dans 30 jours » → écran d'accès, l'autre appareil aussi (rechargement) ; un 2e compte ne voit plus ses doubles ni ses recherches, et la conversation en cours avec lui a disparu ; reconnexion → seul l'écran « Ton compte sera supprimé le … » ; « Me déconnecter » ; reconnexion → « Annuler la suppression » → collection revenue ; Administration → Comptes : « Suppression programmée le … » tant que la demande court. Automatisé : e2e « la suppression du compte exige l'adresse, se programme à 30 jours… » et tests API |
 | P11 | Cache hors ligne isolé par compte (#38) | même navigateur : A en ligne → « Se déconnecter » → B se connecte → mode avion → rechargement : collection de B seule, **aucune** canette ni photo de A ; session expirée ou révoquée (« Se déconnecter partout » depuis un autre appareil) → retour en ligne : écran d'accès, puis mode avion : rien de la collection ; reconnexion → collection revenue, visible à nouveau en mode avion. Automatisé : e2e « PWA hors ligne : cache privé isolé par compte » |
 
 ## 3. Cas limites
@@ -48,6 +49,7 @@ Noter pour chaque ligne : relancé par la QA, ou repris d'un autre (qui, quand, 
 - Champs vides et très longs : notes, motif de signalement, message (1 000 caractères), titre de message à tous (60), texte (1 000).
 - Accès à la collection, aux échanges ou aux messages d'un autre membre : refus **côté serveur** (404 pour un échange qui n'est pas le sien, 401 sans connexion, 403 pour l'Administration hors propriétaire).
 - API sans connexion : 401/403, jamais 5xx.
+- Compte en attente de suppression (#3) : toute route autre que `auth/moi`, `auth/annuler-suppression`, `auth/deconnexion(-partout)` et `auth/renouveler` répond **403** ; réinscription avec la même adresse = même écran, jamais de second compte. Purge : seulement au-delà de 30 jours, relancée sans effet ; `GET /api/cron/purge-comptes` sans `Authorization: Bearer <CRON_SECRET>` → 401. Ne jamais tester la purge en prod : bases de test uniquement (`scripts/purger_comptes.py`).
 
 ## 4. Échange de bout en bout (2 comptes, 2 appareils)
 

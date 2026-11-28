@@ -198,4 +198,6 @@ export type CompteAdmin = {
   proprietaire: boolean
   /** Dernière activité approximative ; null sans session ouverte. */
   activite: number | null
+  /** Suppression demandée par le membre (#3) : date de l'effacement définitif (ISO 8601) ; null sinon. */
+  suppression_prevue_le?: string | null
 }

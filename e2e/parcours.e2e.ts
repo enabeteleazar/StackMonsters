@@ -20,7 +20,8 @@ const codes = (adresse: string) =>
     (m) => m[1],
   )
 
-async function connecter(page: Page, adresse: string) {
+/** Connexion par code, jusqu'au clic sur « Se connecter » (sans présumer de l'écran qui suit). */
+async function saisirCodeDeConnexion(page: Page, adresse: string) {
   const avant = codes(adresse).length
   await page.goto('/')
   await page.getByRole('button', { name: 'Entrez' }).click()
@@ -30,12 +31,20 @@ async function connecter(page: Page, adresse: string) {
   await expect.poll(() => codes(adresse).length).toBeGreaterThan(avant)
   await page.fill('#f-code', codes(adresse).at(-1)!)
   await page.getByRole('button', { name: 'Se connecter' }).click()
-  await expect(nav(page, 'Réglages')).toBeVisible()
-  // Invitation à installer l'appli (première connexion sur cet appareil) : refermée pour la suite du parcours.
+}
+
+/** Invitation à installer l'appli (première connexion sur cet appareil) : refermée pour la suite du parcours. */
+async function fermerInvitation(page: Page) {
   // Elle attend la réponse du message d'accueil (#34) : on lui laisse un court instant pour apparaître.
   const invitation = page.getByRole('dialog', { name: /Installe StackMonsters/ })
   await invitation.waitFor({ timeout: 1500 }).catch(() => {})
   if (await invitation.isVisible()) await invitation.getByRole('button', { name: /Compris|Plus tard/ }).click()
+}
+
+async function connecter(page: Page, adresse: string) {
+  await saisirCodeDeConnexion(page, adresse)
+  await expect(nav(page, 'Réglages')).toBeVisible()
+  await fermerInvitation(page)
 }
 
 const nav = (page: Page, nom: string) => page.locator('nav.nav-bas').getByRole('button', { name: nom })
@@ -200,9 +209,12 @@ test('vider sa collection : réservé au propriétaire, garde le compte et le Wi
   await expect(page.locator('.wiki-grille').getByText(nom)).toBeVisible() // la fiche du Wiki reste
 })
 
-test('la suppression du compte exige l’adresse et efface la collection', async ({ page, browser }) => {
+test('la suppression du compte exige l’adresse, se programme à 30 jours et s’annule en se reconnectant', async ({
+  page,
+  browser,
+}) => {
   const adresse = email()
-  const nom = `À effacer ${unique()}`
+  const nom = `À garder ${unique()}`
   await connecter(page, adresse)
   await ajouterParCode(page, ean13(), nom)
   await nav(page, 'Réglages').click()
@@ -210,32 +222,53 @@ test('la suppression du compte exige l’adresse et efface la collection', async
   const autre = await nouvellePage(browser)
   await connecter(autre, adresse)
 
-  // Une clé locale liée au compte (popups déjà vues) : elle doit disparaître avec lui.
+  // Une clé locale liée au compte (popups déjà vues) et une copie hors ligne : elles doivent disparaître avec lui.
   await page.evaluate((a) => localStorage.setItem(`sm-notifs-vues:${a}`, '["n-1-signalee"]'), adresse)
+  await page.evaluate(async () => (await caches.open('sm-prive')).put('/api/cans?sm-session=x', new Response('[]')))
 
   // Annuler ne supprime rien.
   await page.getByRole('button', { name: 'Supprimer mon compte' }).click()
   await expect(page.getByText('ta collection : canettes, quantités, états, notes et photos')).toBeVisible()
   await page.getByRole('button', { name: 'Annuler' }).click()
-  await expect(page.getByRole('button', { name: 'Supprimer définitivement' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Supprimer dans 30 jours' })).toHaveCount(0)
 
-  // Le bouton reste inactif tant que l'adresse saisie n'est pas celle du compte.
+  // Le panneau annonce l'effacement définitif dans 30 jours, avec la date, et l'annulation possible.
   await page.getByRole('button', { name: 'Supprimer mon compte' }).click()
-  const confirmer = page.getByRole('button', { name: 'Supprimer définitivement' })
+  await expect(page.getByText(/Effacé définitivement le \d{2}\/\d{2}\/\d{4}, dans 30 jours/)).toBeVisible()
+  await expect(page.getByText(/Reconnecte-toi avec ton adresse avant cette date/)).toBeVisible()
+  // Le bouton reste inactif tant que l'adresse saisie n'est pas celle du compte.
+  const confirmer = page.getByRole('button', { name: 'Supprimer dans 30 jours' })
   await page.getByLabel(/Pour confirmer/).fill('mauvaise@example.com')
   await expect(confirmer).toBeDisabled()
   await page.getByLabel(/Pour confirmer/).fill(adresse.toUpperCase())
   await confirmer.click()
   await expect(page.getByRole('button', { name: 'Entrez' })).toBeVisible()
-  // Rien ne reste du compte sur cet appareil.
+  // Rien ne reste du compte sur cet appareil : ni clé locale, ni copie hors ligne.
   expect(await page.evaluate((a) => Object.keys(localStorage).filter((k) => k.toLowerCase().includes(a)), adresse)).toEqual([])
+  expect(await page.evaluate(() => caches.has('sm-prive'))).toBe(false)
 
   await autre.reload() // l'autre appareil perd aussi l'accès
   await expect(autre.getByRole('button', { name: 'Entrez' })).toBeVisible()
 
-  await connecter(page, adresse)
+  // Reconnexion pendant le délai : seul l'écran de la suppression programmée, avec la date.
+  await saisirCodeDeConnexion(page, adresse)
+  await expect(page.getByRole('heading', { name: /Ton compte sera supprimé le \d{2}\/\d{2}\/\d{4}/ })).toBeVisible()
+  await expect(nav(page, 'Réglages')).toHaveCount(0)
+  await page.reload() // la session reste sur cet écran
+  await expect(page.getByRole('heading', { name: /Ton compte sera supprimé le/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Me déconnecter' }).click()
+  await expect(page.getByRole('button', { name: 'Entrez' })).toBeVisible()
+
+  // Nouvelle reconnexion, puis annulation : le compte et sa collection reviennent tels quels.
+  await saisirCodeDeConnexion(page, adresse)
+  await page.getByRole('button', { name: 'Annuler la suppression' }).click()
+  await expect(nav(page, 'Réglages')).toBeVisible()
+  await expect(page.getByText('Suppression annulée : ton compte est de nouveau actif')).toBeVisible()
+  await fermerInvitation(page)
   await nav(page, 'Collection').click()
-  await expect(page.getByText(nom)).toHaveCount(0)
+  await expect(page.getByText(nom)).toBeVisible()
+  await page.reload()
+  await expect(nav(page, 'Réglages')).toBeVisible() // plus d'écran de suppression
 })
 
 test('déconnexion : cet appareil seulement', async ({ page, browser }) => {
@@ -730,7 +763,7 @@ test('un membre visé par un signalement en cours ne peut pas supprimer son comp
   await nav(page, 'Réglages').click()
   await page.getByRole('button', { name: 'Supprimer mon compte' }).click()
   await page.getByLabel(/Pour confirmer/).fill(adresse)
-  await page.getByRole('button', { name: 'Supprimer définitivement' }).click()
+  await page.getByRole('button', { name: 'Supprimer dans 30 jours' }).click()
   await expect(page.getByRole('alert')).toContainText('Un signalement te concernant est en cours d’examen'.replace('’', "'"))
   await expect(page.getByRole('alert')).toContainText('contact@stackmonsters.fr')
   await page.reload()

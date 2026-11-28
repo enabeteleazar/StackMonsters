@@ -7,6 +7,7 @@ import { moteurNatif } from '../scanner'
 import { activerNotifications, desactiverNotifications, notificationsActives, notificationsPossibles } from '../notifications'
 import LienInstagram from './LienInstagram'
 import { oublierDonneesLocales } from '../notificationsVues'
+import { dateSuppressionSiDemandee, DELAI_SUPPRESSION_JOURS } from '../suppression'
 
 type Props = {
   emailUtilisateur: string
@@ -58,14 +59,16 @@ export default function Settings({
     setErreurCompte(null)
     setSuppressionEnCours(true)
     try {
+      // Suppression programmée dans 30 jours (#3) : toutes les sessions sont révoquées côté serveur ; cet appareil
+      // oublie ses données locales et vide sa copie hors ligne (jeton.effacer → viderCachePrive, #38).
       await api.supprimerCompte(saisieSuppression)
-      oublierDonneesLocales(emailUtilisateur) // rien ne reste du compte sur cet appareil
+      oublierDonneesLocales(emailUtilisateur)
       quitter()
     } catch (e) {
       if (e instanceof NonAutorise) surVerrouiller()
       // Signalement en cours d'examen (#3) : le serveur explique pourquoi et à qui écrire.
       else if (e instanceof ErreurAPI && e.status === 409) setErreurCompte(e.detail)
-      else setErreurCompte('Suppression impossible, réessaie avec le réseau. Ton compte n’a pas été supprimé.')
+      else setErreurCompte('Demande impossible, réessaie avec le réseau. Ton compte n’a pas été supprimé.')
     } finally {
       setSuppressionEnCours(false)
     }
@@ -332,13 +335,26 @@ export default function Settings({
             <h3 id="titre-suppression">
               <Trash2 size={18} /> Supprimer ton compte ?
             </h3>
-            <p>Effacé définitivement, sans retour possible :</p>
+            <p>
+              Effacé définitivement le <b>{dateSuppressionSiDemandee()}</b>, dans {DELAI_SUPPRESSION_JOURS} jours, sans
+              retour possible ensuite :
+            </p>
             <ul>
               <li>ta collection : canettes, quantités, états, notes et photos ;</li>
               <li>ton compte et ton adresse e-mail ;</li>
-              <li>tes sessions : tu seras déconnecté de tous tes appareils ;</li>
-              <li>la copie hors ligne gardée sur cet appareil.</li>
+              <li>tes échanges et tes messages.</li>
             </ul>
+            <p>Dès maintenant :</p>
+            <ul>
+              <li>ton compte est désactivé et tu es déconnecté de tous tes appareils ;</li>
+              <li>la copie hors ligne gardée sur cet appareil est effacée ;</li>
+              <li>les autres membres ne voient plus ta collection, tes doubles ni tes recherches ;</li>
+              <li>tes échanges en cours sont annulés.</li>
+            </ul>
+            <p>
+              Tu as changé d’avis ? Reconnecte-toi avec ton adresse avant cette date : tu pourras annuler la
+              suppression et retrouver ton compte (les échanges annulés le restent).
+            </p>
             <p>
               Reste dans le Wiki, sans aucun lien avec toi : les fiches que tu as créées ou complétées, les photos
               devenues celles d’une fiche, tes propositions et tes signalements. Ils n’ont jamais été rattachés à ton
@@ -369,7 +385,7 @@ export default function Settings({
                 disabled={!adresseConfirmee || suppressionEnCours}
               >
                 <Trash2 size={18} />
-                {suppressionEnCours ? 'Suppression…' : 'Supprimer définitivement'}
+                {suppressionEnCours ? 'Patiente…' : `Supprimer dans ${DELAI_SUPPRESSION_JOURS} jours`}
               </button>
             </div>
           </form>
