@@ -11,13 +11,14 @@ type Props = {
 
 /** Popup du message du propriétaire à tous, affichée une fois par compte à l'ouverture de l'appli. */
 export default function Annonce({ annonce, accueil = false, surFermeture }: Props) {
-  // Proposer les notifications sur un appareil qui peut les recevoir et ne les a pas encore activées.
+  // Proposer les notifications sur un appareil qui peut les recevoir et ne les a pas encore activées. Jamais dans
+  // l'accueil (m4) : « les prochains » n'y a pas de sens, et le bouton allongeait la popup sur petit écran.
   const [proposer, setProposer] = useState(false)
   useEffect(() => {
-    if (notificationsPossibles() && Notification.permission === 'default') {
+    if (!accueil && notificationsPossibles() && Notification.permission === 'default') {
       notificationsActives().then((a) => setProposer(!a)).catch(() => {})
     }
-  }, [])
+  }, [accueil])
   // Une seule fermeture : un double appui n'envoie pas deux fois « vu » au serveur (B2).
   const fermee = useRef(false)
   const fermer = () => {
