@@ -2169,6 +2169,85 @@ def _conversation_ouverte(c, codes, nb=2):
     return ha, hb, n["id"]
 
 
+def _simultanes(c, appels):
+    """Lance les appels (méthode, url, en-têtes) en même temps, chacun dans son fil ; renvoie les réponses."""
+    depart = threading.Barrier(len(appels))
+    reponses = [None] * len(appels)
+
+    def lancer(i, url, headers):
+        depart.wait()
+        reponses[i] = c.post(url, headers=headers)
+
+    fils = [threading.Thread(target=lancer, args=(i, url, h)) for i, (url, h) in enumerate(appels)]
+    for fil in fils:
+        fil.start()
+    for fil in fils:
+        fil.join()
+    return reponses
+
+
+def _etat_transfert(c, ha, hb, eid):
+    with ix.base() as cx:
+        e = cx.execute("SELECT statut, valide_chercheur, valide_possesseur FROM echanges WHERE id = %s", (eid,)).fetchone()
+        lignes = cx.execute(
+            "SELECT u.email, c.nb FROM collection c JOIN users u ON u.id = c.user_id "
+            "WHERE c.ean = '2000000000015' AND u.email IN (%s, %s)", (A, B),
+        ).fetchall()
+    return e, {x["email"]: x["nb"] for x in lignes}
+
+
+@pytest.mark.parametrize("appels", [2, 8])
+def test_validations_simultanees_du_chercheur_un_seul_transfert(env, appels):
+    """#39 : le possesseur a déjà validé ; le chercheur envoie plusieurs validations au même instant."""
+    c, codes = env
+    ha, hb, eid = _conversation_ouverte(c, codes, nb=3)
+    assert c.post(f"/api/echanges/{eid}/valider", headers=ha).json()["statut"] == "acceptee"
+    reponses = _simultanes(c, [(f"/api/echanges/{eid}/valider", hb)] * appels)
+    assert [r.status_code for r in reponses] == [200] * appels
+    assert all(r.json()["statut"] == "terminee" for r in reponses)
+    e, nb = _etat_transfert(c, ha, hb, eid)
+    assert (e["statut"], e["valide_chercheur"], e["valide_possesseur"]) == ("terminee", True, True)
+    assert nb == {A: 2, B: 1}  # un seul exemplaire transféré
+    assert fiche(c, hb, "2000000000015")["je_cherche"] is False
+
+
+def test_validations_simultanees_des_deux_membres_un_seul_transfert(env):
+    """#39 : aucun n'a encore validé, les deux valident au même instant (et en double) : un transfert, jamais zéro."""
+    c, codes = env
+    ha, hb, eid = _conversation_ouverte(c, codes, nb=2)
+    url = f"/api/echanges/{eid}/valider"
+    reponses = _simultanes(c, [(url, ha), (url, hb), (url, ha), (url, hb)])
+    assert [r.status_code for r in reponses] == [200] * 4
+    e, nb = _etat_transfert(c, ha, hb, eid)
+    assert e["statut"] == "terminee"
+    assert nb == {A: 1, B: 1}  # le possesseur garde un exemplaire, jamais moins
+
+
+def test_validations_simultanees_chercheur_qui_a_deja_la_canette(env):
+    """#39 : le chercheur a ajouté la canette entre-temps : +1 une seule fois, sans doublon de ligne."""
+    c, codes = env
+    ha, hb, eid = _conversation_ouverte(c, codes, nb=2)
+    c.put("/api/cans", json=canette(nom="Mango", nb=1), headers=hb)
+    assert c.post(f"/api/echanges/{eid}/valider", headers=ha).status_code == 200
+    reponses = _simultanes(c, [(f"/api/echanges/{eid}/valider", hb)] * 4)
+    assert [r.status_code for r in reponses] == [200] * 4
+    _, nb = _etat_transfert(c, ha, hb, eid)
+    assert nb == {A: 1, B: 2}
+
+
+def test_validation_refusee_si_le_double_a_disparu_rien_n_est_ecrit(env):
+    """#39 : le possesseur n'a plus de double au moment du transfert : 409, ni validation ni transfert enregistrés."""
+    c, codes = env
+    ha, hb, eid = _conversation_ouverte(c, codes, nb=2)
+    assert c.post(f"/api/echanges/{eid}/valider", headers=hb).status_code == 200
+    c.put("/api/cans", json=canette(nom="Mango", nb=1), headers=ha)
+    reponses = _simultanes(c, [(f"/api/echanges/{eid}/valider", ha)] * 3)
+    assert [r.status_code for r in reponses] == [409] * 3
+    e, nb = _etat_transfert(c, ha, hb, eid)
+    assert (e["statut"], e["valide_chercheur"], e["valide_possesseur"]) == ("acceptee", True, False)
+    assert nb == {A: 1}
+
+
 def test_valider_l_echange_fait_moins_un_et_plus_un(env):
     c, codes = env
     ha, hb, eid = _conversation_ouverte(c, codes, nb=3)
@@ -2187,7 +2266,12 @@ def test_valider_l_echange_fait_moins_un_et_plus_un(env):
     recue = c.get("/api/cans/2000000000015", headers=hb).json()
     assert recue["nb"] == 1 and recue["nom"] == "Mango"
     assert fiche(c, hb, "2000000000015")["je_cherche"] is False
-    assert c.post(f"/api/echanges/{eid}/valider", headers=hb).status_code == 409  # une seule fois
+    # Appel répété : idempotent (#39), rien ne bouge une seconde fois.
+    r = c.post(f"/api/echanges/{eid}/valider", headers=hb)
+    assert r.status_code == 200 and r.json()["statut"] == "terminee"
+    assert c.post(f"/api/echanges/{eid}/valider", headers=ha).json()["statut"] == "terminee"
+    assert c.get("/api/cans/2000000000015", headers=ha).json()["nb"] == 2
+    assert c.get("/api/cans/2000000000015", headers=hb).json()["nb"] == 1
     # La conversation reste, pour se remercier.
     assert _echanges(c, hb)["conversations"][0]["statut"] == "terminee"
     assert c.post(f"/api/echanges/{eid}/messages", json={"texte": "Merci !"}, headers=hb).status_code == 200
