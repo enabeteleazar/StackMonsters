@@ -549,6 +549,16 @@ nav.nav-bas button.nav-scan[aria-current="true"] svg{color:#0A0C07}
   background:var(--graphite);border:1px solid var(--ligne);border-radius:var(--r-md);padding:14px;font-size:14px}
 .consentement div{display:flex;gap:10px;margin-top:10px}
 .consentement .btn{flex:1}
+/* m1 : sur l'accueil public (pas de barre de navigation), le bandeau se cale en bas, par-dessus le pied de page, et
+   le pied réserve au moins sa hauteur : « Entrez » reste visible et cliquable au-dessus. Sans :has(), comportement
+   précédent. Sur petit écran, bandeau plus compact (les boutons gardent 44 px). */
+body:has(.accueil-public) .consentement{bottom:calc(12px + env(safe-area-inset-bottom))}
+body:has(.consentement) .accueil-public-pied{min-height:calc(var(--consentement-h,0px) + 20px + env(safe-area-inset-bottom))}
+@media (max-width:420px){
+  .consentement{padding:10px 12px;font-size:13px;line-height:1.4}
+  .consentement div{margin-top:8px}
+  .consentement .btn{min-height:44px;padding-top:8px;padding-bottom:8px}
+}
 /* Invitation à installer l'appli (après la première connexion), dans l'univers de l'accueil public. */
 .invitation-fond{position:fixed;inset:0;z-index:90;display:grid;place-items:end center;padding:16px 16px calc(16px + env(safe-area-inset-bottom));
   background:rgba(0,0,0,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
