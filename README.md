@@ -63,7 +63,7 @@ purgées après 24 h). Au-delà : réponse `429` avec `Retry-After` (secondes av
 | Demandes de code par adresse e-mail | 5 | 1 h |
 | Essais par code | 5 | durée du code (10 min) |
 | Demandes de code par IP | 20 / 60 (`SM_DEMANDES_MAX_IP`, `SM_DEMANDES_MAX_IP_JOUR`) | 1 h / 24 h |
-| Vérifications de code par IP | 60 | 1 h |
+| Vérifications de code par IP | 60 (`SM_VERIFICATIONS_MAX_IP`) | 1 h |
 | Nouveaux comptes par IP | 5 (`SM_COMPTES_MAX_IP_JOUR`) | 24 h |
 | Nouveaux comptes, tous visiteurs | 30 (`SM_COMPTES_MAX_HEURE`) | 1 h |
 | Demandes de code, tous visiteurs | 300 (`SM_DEMANDES_MAX_HEURE`) | 1 h |

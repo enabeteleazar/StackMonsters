@@ -64,6 +64,7 @@ export default defineConfig({
         SM_DEMANDES_MAX_HEURE: '1000',
         SM_DEMANDES_MAX_IP: '1000',
         SM_DEMANDES_MAX_IP_JOUR: '1000',
+        SM_VERIFICATIONS_MAX_IP: '1000',
       },
     },
     {

@@ -104,7 +104,7 @@ INACTIVITE_SESSION, DUREE_MAX_SESSION = 30 * 86400, 90 * 86400
 ROTATION_SESSION, GRACE_ROTATION = 86400, 600
 PROLONGATION_MIN = 3600  # une session n'est réécrite en base qu'une fois par heure d'usage au plus
 FENETRE_DEMANDES = 3600
-DEMANDES_MAX_IP, VERIFICATIONS_MAX_IP = 20, 60
+DEMANDES_MAX_IP, VERIFICATIONS_MAX_IP = 20, 60  # par IP et par heure ; SM_DEMANDES_MAX_IP, SM_VERIFICATIONS_MAX_IP
 # Limites complémentaires (issue #2). Voir « Limites anti-abus » dans le README pour les seuils et le déblocage.
 FENETRE_JOUR = 86400
 DEMANDES_MAX_IP_JOUR = 60  # demandes de code par IP sur 24 h ; SM_DEMANDES_MAX_IP(_JOUR) pour l'heure et le jour
@@ -1065,7 +1065,7 @@ def verification(v: Verification, request: Request) -> dict:
     email, now = v.email.strip().lower(), int(time.time())
     with base() as cx:
         # Avant de consommer un essai : une IP bloquée ne peut pas épuiser les essais d'un autre compte.
-        _limiter_ip(cx, request, "verification", VERIFICATIONS_MAX_IP, now)
+        _limiter_ip(cx, request, "verification", _seuil("SM_VERIFICATIONS_MAX_IP", VERIFICATIONS_MAX_IP), now)
         # Vérification et incrément en une seule requête : des appels simultanés ne dépassent pas la limite.
         c = cx.execute(
             "UPDATE codes SET essais = essais + 1 WHERE essais < %s AND id = ("

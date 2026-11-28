@@ -40,8 +40,8 @@ test.beforeAll(async () => {
 })
 test.afterAll(async () => api.dispose())
 
-// Préparation par l'API : une adresse IP de documentation par compte (X-Real-IP), sinon la limite de 60 vérifications
-// de code par heure et par IP (non réglable) est atteinte par la suite complète, tout venant de 127.0.0.1 (429).
+// Préparation par l'API : une adresse IP de documentation par compte (X-Real-IP). La limite de 60 vérifications de code
+// par heure et par IP est aussi relevée par SM_VERIFICATIONS_MAX_IP dans la config (tout vient de 127.0.0.1).
 let ip = 0
 async function jetonPour(adresse: string): Promise<string> {
   const avant = codes(adresse).length

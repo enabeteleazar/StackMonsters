@@ -241,6 +241,19 @@ def test_limite_ip_ne_consomme_pas_les_essais_du_compte(env, monkeypatch):
     assert r.status_code == 200
 
 
+def test_limite_verifications_par_ip_reglable_par_variable(env, monkeypatch):
+    """SM_VERIFICATIONS_MAX_IP (confort de test, SM-023) : comme les autres seuils ; absente ou invalide, 60."""
+    c, _ = env
+    corps = {"email": A, "code": "000000"}
+    monkeypatch.delenv("SM_VERIFICATIONS_MAX_IP", raising=False)
+    assert ix._seuil("SM_VERIFICATIONS_MAX_IP", ix.VERIFICATIONS_MAX_IP) == 60
+    monkeypatch.setenv("SM_VERIFICATIONS_MAX_IP", "pas-un-nombre")
+    assert ix._seuil("SM_VERIFICATIONS_MAX_IP", ix.VERIFICATIONS_MAX_IP) == 60
+    monkeypatch.setenv("SM_VERIFICATIONS_MAX_IP", "2")
+    entetes = {"X-Forwarded-For": "198.51.100.77"}
+    assert [c.post("/api/auth/verification", json=corps, headers=entetes).status_code for _ in range(3)] == [401, 401, 429]
+
+
 def test_limite_ip_repart_apres_la_fenetre(env, monkeypatch):
     c, _ = env
     monkeypatch.setattr(ix, "VERIFICATIONS_MAX_IP", 1)
