@@ -70,7 +70,11 @@ def _statut(prefixe: str) -> str:
 PHOTO_WIKI_VISIBLE = "(w.photo IS NOT NULL AND w.moderation <> 'refusee')"
 # Compte en attente de suppression (#3, délai de grâce) : invisible des autres membres. Ses recherches ne comptent
 # plus, ses doubles non plus, et aucun échange avec lui (même terminé) ni ses messages ne s'affichent.
-RECHERCHE_ACTIVE = "NOT EXISTS (SELECT 1 FROM users ru WHERE ru.id = r.user_id AND ru.suppression_prevue_le IS NOT NULL)"
+# Compte bloqué par le propriétaire (BUG-06) : traité de même pour les doubles, les recherches et les mises en relation
+# (il ne peut plus se connecter) ; ses conversations déjà ouvertes restent lisibles. Débloqué, tout redevient visible.
+RECHERCHE_ACTIVE = (
+    "NOT EXISTS (SELECT 1 FROM users ru WHERE ru.id = r.user_id AND (ru.suppression_prevue_le IS NOT NULL OR ru.bloque IS NOT NULL))"
+)
 DEUX_COMPTES_ACTIFS = (
     "NOT EXISTS (SELECT 1 FROM users ux WHERE ux.id IN (e.chercheur, e.possesseur) AND ux.suppression_prevue_le IS NOT NULL)"
 )
@@ -1461,7 +1465,7 @@ COLONNES_FICHE = (
     # Échanges : nombre de collectionneurs qui en ont des doubles (2 exemplaires ou plus, code principal ou
     # secondaire) avec le partage activé dans leurs Réglages, et nombre de ceux qui la cherchent.
     "(SELECT COUNT(DISTINCT c.user_id) FROM collection c WHERE c.nb >= 2 "
-    "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL FROM users u WHERE u.id = c.user_id) AND (c.ean = wiki.ean OR "
+    "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL FROM users u WHERE u.id = c.user_id) AND (c.ean = wiki.ean OR "
     "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = wiki.ean))) AS doubles, "
     "(SELECT COUNT(*) FROM recherches r WHERE r.fiche = wiki.ean AND " + RECHERCHE_ACTIVE + ") AS recherches"
 )
@@ -1594,7 +1598,7 @@ def wiki_recherche(
         params.append(u["id"])
     if doubles:  # au moins un collectionneur en a des doubles, partage activé
         conditions.append("EXISTS (SELECT 1 FROM collection c WHERE c.nb >= 2 "
-                          "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL FROM users u WHERE u.id = c.user_id) AND (c.ean = wiki.ean OR "
+                          "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL FROM users u WHERE u.id = c.user_id) AND (c.ean = wiki.ean OR "
                           "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = wiki.ean)))")
     if signalees and proprio:
         conditions.append("EXISTS (SELECT 1 FROM wiki_signalements s WHERE s.fiche = wiki.ean AND s.traite IS NULL)")
@@ -1716,8 +1720,8 @@ _EN_RELATION_VALIDE = (
     "EXISTS (SELECT 1 FROM recherches r WHERE r.user_id = e.chercheur AND r.fiche = e.fiche) "
     "AND EXISTS (SELECT 1 FROM collection c WHERE c.user_id = e.possesseur AND c.nb >= 2 AND (c.ean = e.fiche OR "
     "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = e.fiche))) "
-    "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL FROM users u WHERE u.id = e.chercheur) "
-    "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL FROM users u WHERE u.id = e.possesseur) "
+    "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL FROM users u WHERE u.id = e.chercheur) "
+    "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL FROM users u WHERE u.id = e.possesseur) "
     "AND NOT EXISTS (SELECT 1 FROM signalements_membres s WHERE "
     "(s.auteur = e.chercheur AND s.signale = e.possesseur) OR (s.auteur = e.possesseur AND s.signale = e.chercheur)) "
     # Fiche refusée par le propriétaire (#9) : les mises en relation pas encore acceptées sont masquées ; les
@@ -1736,10 +1740,10 @@ def _reperer_paires(cx: psycopg.Connection, user_id: int) -> None:
         "INSERT INTO echanges (fiche, chercheur, possesseur, statut, cree, maj) "
         "SELECT DISTINCT r.fiche, r.user_id, c.user_id, 'signalee', %s, %s FROM recherches r "
         "JOIN wiki w ON w.ean = r.fiche AND w.moderation <> 'refusee' "  # aucune mise en relation sur une fiche refusée
-        "JOIN users ur ON ur.id = r.user_id AND ur.partage_doubles AND ur.suppression_prevue_le IS NULL "
+        "JOIN users ur ON ur.id = r.user_id AND ur.partage_doubles AND ur.suppression_prevue_le IS NULL AND ur.bloque IS NULL "
         "JOIN collection c ON c.nb >= 2 AND c.user_id <> r.user_id AND (c.ean = r.fiche OR "
         "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = r.fiche)) "
-        "JOIN users uc ON uc.id = c.user_id AND uc.partage_doubles AND uc.suppression_prevue_le IS NULL "
+        "JOIN users uc ON uc.id = c.user_id AND uc.partage_doubles AND uc.suppression_prevue_le IS NULL AND uc.bloque IS NULL "
         "WHERE r.user_id = %s AND NOT EXISTS (SELECT 1 FROM signalements_membres s WHERE "
         "(s.auteur = r.user_id AND s.signale = c.user_id) OR (s.auteur = c.user_id AND s.signale = r.user_id)) "
         "ON CONFLICT DO NOTHING",

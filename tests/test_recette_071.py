@@ -542,7 +542,7 @@ def test_n7_n2_accueil_et_annonce_pour_un_nouveau_compte(env, monkeypatch, accue
 
 # ---------------------------------------------------------------- Existant (recherche de régressions)
 
-def test_existant_compte_bloque_ne_devrait_plus_etre_propose_aux_echanges(env, monkeypatch):
+def test_bug06_compte_bloque_ni_propose_ni_compte(env, monkeypatch):
     """Constat hors nouveautés : un compte bloqué (Administration) garde ses doubles proposés aux autres membres,
     comme un compte en attente de suppression ne l'est plus. Attendu : traité comme un compte en attente."""
     c, codes = env
@@ -555,3 +555,19 @@ def test_existant_compte_bloque_ne_devrait_plus_etre_propose_aux_echanges(env, m
     c.post(f"/api/wiki/{MANGO}/recherche", headers=hb)
     assert fiche(c, hb, MANGO)["doubles"] == 0, "doubles d'un compte bloqué comptés sur la fiche"
     assert _echanges(c, hb)["notifications"] == [], "mise en relation proposée avec un compte bloqué"
+    assert _rechercher(c, hb, doubles="true")["fiches"] == [], "filtre « doubles » : compte bloqué compté"
+    # Recherche d'un compte bloqué : non comptée.
+    c.post(f"/api/admin/comptes/{aid}/blocage", json={"bloque": False}, headers=hc)
+    ha = connecter(c, codes, A)  # le blocage a fermé ses sessions
+    c.delete(f"/api/cans/{MANGO}", headers=hb)
+    c.post(f"/api/wiki/{MANGO}/recherche", headers=hb)
+    bid = {x["email"]: x["id"] for x in c.get("/api/admin/comptes", headers=hc).json()}[B]
+    assert fiche(c, ha, MANGO)["recherches"] == 1
+    c.post(f"/api/admin/comptes/{bid}/blocage", json={"bloque": True}, headers=hc)
+    assert fiche(c, ha, MANGO)["recherches"] == 0, "recherche d'un compte bloqué comptée"
+    # Débloqué : de nouveau visible (rien n'a été effacé).
+    c.post(f"/api/admin/comptes/{bid}/blocage", json={"bloque": False}, headers=hc)
+    hb = connecter(c, codes, B)
+    assert fiche(c, hb, MANGO)["doubles"] == 1 and fiche(c, ha, MANGO)["recherches"] == 1
+    assert len(_echanges(c, hb)["notifications"]) == 1
+    assert [f["ean"] for f in _rechercher(c, hb, doubles="true")["fiches"]] == [MANGO]
