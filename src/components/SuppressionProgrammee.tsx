@@ -64,8 +64,8 @@ export default function SuppressionProgrammee({ email, prevueLe, surAnnulee, sur
         <div className="connexion-carte">
           <p className="connexion-info">
             Tu as demandé la suppression du compte <b>{email}</b>. D’ici là, il est désactivé : les autres membres ne
-            voient plus ta collection, tes doubles ni tes recherches. À cette date, ton compte et ta collection seront
-            effacés définitivement.
+            voient plus ta collection, tes doubles ni tes recherches. À cette date, ton compte, ta collection, tes
+            échanges et tes messages seront effacés définitivement.
           </p>
           <p className="connexion-info">
             Tu as changé d’avis ? Annule la suppression : tu retrouves ton compte et ta collection tels quels (les
