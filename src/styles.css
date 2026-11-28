@@ -553,7 +553,7 @@ nav.nav-bas button.nav-scan[aria-current="true"] svg{color:#0A0C07}
 .consentement div{display:flex;gap:10px;margin-top:10px}
 .consentement .btn{flex:1}
 /* m1 : sur l'accueil public (pas de barre de navigation), le bandeau se cale en bas, par-dessus le pied de page, et
-   le pied réserve au moins sa hauteur : « Entrez » reste visible et cliquable au-dessus. Sans :has(), comportement
+   le pied réserve au moins sa hauteur : le bouton d’entrée reste visible et cliquable au-dessus. Sans :has(), comportement
    précédent. Sur petit écran, bandeau plus compact (les boutons gardent 44 px). */
 body:has(.accueil-public) .consentement{bottom:calc(12px + env(safe-area-inset-bottom))}
 body:has(.consentement) .accueil-public-pied{min-height:calc(var(--consentement-h,0px) + 20px + env(safe-area-inset-bottom))}

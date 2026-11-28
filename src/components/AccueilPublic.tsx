@@ -64,7 +64,7 @@ export default function AccueilPublic({ surConnexion, serviceIndisponible, infor
           <button className="accueil-public-cta" onClick={surConnexion}>
             <UserRound size={26} strokeWidth={1.8} />
             <span className="accueil-public-cta-separateur" aria-hidden="true" />
-            Entrez
+            C’est parti
             <ArrowRight size={24} />
           </button>
         </div>

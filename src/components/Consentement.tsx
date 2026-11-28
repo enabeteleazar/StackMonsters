@@ -18,7 +18,7 @@ export default function Consentement() {
     return () => window.removeEventListener(EVENEMENT_CONSENTEMENT, maj)
   }, [choix])
 
-  // m1 : hauteur du bandeau publiée en variable CSS, pour que l'accueil public garde « Entrez » visible au-dessus.
+  // m1 : hauteur du bandeau publiée en variable CSS, pour que l'accueil public garde le bouton d’entrée visible au-dessus.
   const bandeau = useRef<HTMLElement>(null)
   const visible = import.meta.env.PROD && choix !== 'oui' && choix !== 'non'
   useEffect(() => {

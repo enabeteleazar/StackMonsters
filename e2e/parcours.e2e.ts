@@ -24,7 +24,7 @@ const codes = (adresse: string) =>
 async function saisirCodeDeConnexion(page: Page, adresse: string) {
   const avant = codes(adresse).length
   await page.goto('/')
-  await page.getByRole('button', { name: 'Entrez' }).click()
+  await page.getByRole('button', { name: 'C’est parti' }).click()
   await page.fill('#f-email', adresse)
   await page.getByRole('button', { name: 'Recevoir le code' }).click()
   await page.waitForSelector('#f-code')
@@ -242,7 +242,7 @@ test('la suppression du compte exige l’adresse, se programme à 30 jours et s�
   await expect(confirmer).toBeDisabled()
   await page.getByLabel(/Pour confirmer/).fill(adresse.toUpperCase())
   await confirmer.click()
-  await expect(page.getByRole('button', { name: 'Entrez' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
   // m2 : confirmation de la demande, avec la date d'effacement, sur l'accueil public.
   await expect(page.getByRole('status')).toHaveText(
     /^Demande enregistrée : ton compte sera supprimé le \d{2}\/\d{2}\/\d{4}\. Reconnecte-toi d’ici là pour annuler\.$/,
@@ -252,7 +252,7 @@ test('la suppression du compte exige l’adresse, se programme à 30 jours et s�
   expect(await page.evaluate(() => caches.has('sm-prive'))).toBe(false)
 
   await autre.reload() // l'autre appareil perd aussi l'accès
-  await expect(autre.getByRole('button', { name: 'Entrez' })).toBeVisible()
+  await expect(autre.getByRole('button', { name: 'C’est parti' })).toBeVisible()
   await expect(autre.getByText(/Demande enregistrée/)).toHaveCount(0)
 
   // Reconnexion pendant le délai : seul l'écran de la suppression programmée, avec la date.
@@ -263,7 +263,7 @@ test('la suppression du compte exige l’adresse, se programme à 30 jours et s�
   await expect(page.getByRole('heading', { name: /Ton compte sera supprimé le/ })).toBeVisible()
   expect((await page.getByRole('button', { name: 'Me déconnecter' }).boundingBox())!.height).toBeGreaterThanOrEqual(44) // m7
   await page.getByRole('button', { name: 'Me déconnecter' }).click()
-  await expect(page.getByRole('button', { name: 'Entrez' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
 
   // Nouvelle reconnexion, puis annulation : le compte et sa collection reviennent tels quels.
   await saisirCodeDeConnexion(page, adresse)
@@ -285,7 +285,7 @@ test('déconnexion : cet appareil seulement', async ({ page, browser }) => {
 
   await nav(page, 'Réglages').click()
   await page.getByRole('button', { name: 'Se déconnecter', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Entrez' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
   await autre.reload()
   await expect(nav(autre, 'Réglages')).toBeVisible() // les autres appareils restent connectés
 })
@@ -318,7 +318,7 @@ test('l’invitation à installer l’appli s’affiche une seule fois, après l
   const adresse = email()
   const avant = codes(adresse).length
   await page.goto('/')
-  await page.getByRole('button', { name: 'Entrez' }).click()
+  await page.getByRole('button', { name: 'C’est parti' }).click()
   await page.fill('#f-email', adresse)
   await page.getByRole('button', { name: 'Recevoir le code' }).click()
   await expect.poll(() => codes(adresse).length).toBeGreaterThan(avant)
@@ -339,7 +339,7 @@ test('l’invitation à installer l’appli s’affiche une seule fois, après l
   const iphone = await (await browser.newContext({ ...devices['iPhone 13'], baseURL: test.info().project.use.baseURL })).newPage()
   const avantIphone = codes(adresse).length
   await iphone.goto('/')
-  await iphone.getByRole('button', { name: 'Entrez' }).click()
+  await iphone.getByRole('button', { name: 'C’est parti' }).click()
   await iphone.fill('#f-email', adresse)
   await iphone.getByRole('button', { name: 'Recevoir le code' }).click()
   await expect.poll(() => codes(adresse).length).toBeGreaterThan(avantIphone)
@@ -416,7 +416,7 @@ test('la politique de confidentialité est accessible sans compte', async ({ pag
   // Le nom figure deux fois (responsable du traitement, mentions légales) : on vérifie le premier.
   await expect(page.getByText('NABET Eleazar').first()).toBeVisible()
   await page.getByRole('button', { name: 'Retour' }).click()
-  await expect(page.getByRole('button', { name: 'Entrez' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
 })
 
 test('scan : canette inconnue, puis présente dans le Wiki, puis déjà possédée', async ({ page, browser }) => {
@@ -796,7 +796,7 @@ test('administration : bloquer un compte, puis message à tous en popup', async 
   await carte.getByRole('button', { name: 'Bloquer' }).click()
   await expect(carte.getByText('Bloqué', { exact: true })).toBeVisible()
   await autre.reload()
-  await expect(autre.getByRole('button', { name: 'Entrez' })).toBeVisible() // déconnecté
+  await expect(autre.getByRole('button', { name: 'C’est parti' })).toBeVisible() // déconnecté
   page.once('dialog', (d) => d.accept())
   await carte.getByRole('button', { name: 'Débloquer' }).click()
   await expect(carte.getByText('Bloqué', { exact: true })).toHaveCount(0)
@@ -961,7 +961,7 @@ async function rechargerHorsLigne(page: Page) {
 async function deconnecter(page: Page) {
   await nav(page, 'Réglages').click()
   await page.getByRole('button', { name: 'Se déconnecter', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Entrez' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
 }
 
 /** Empreintes de session des entrées du cache privé (paramètre ajouté par public/sw.js). */
@@ -1023,7 +1023,7 @@ test.describe('PWA hors ligne : cache privé isolé par compte (#38)', () => {
     const revocation = await page.request.post('/api/auth/deconnexion', { headers: { Authorization: `Bearer ${jetonA}` } })
     expect(revocation.status()).toBe(204)
     await page.reload()
-    await expect(page.getByRole('button', { name: 'Entrez' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
     await expect.poll(() => sessionsEnCache(page)).toEqual([])
     await rechargerHorsLigne(page)
     await expect(nav(page, 'Collection')).toHaveCount(0)

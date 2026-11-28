@@ -55,7 +55,7 @@ cours d'examen, l'effacement attend la fin de l'examen (le compte reste désacti
 **J'ai supprimé mon compte par erreur.** (0.7.1)
 Reconnecte-toi avec la même adresse (code par e-mail) avant la date annoncée : l'appli affiche « Ton compte sera
 supprimé le JJ/MM/AAAA » ; choisis « Annuler la suppression ». Tu retrouves ton compte et ta collection tels
-quels ; seuls les échanges en cours au moment de la demande restent annulés. Repasser par « Entrez » avec la même
+quels ; seuls les échanges en cours au moment de la demande restent annulés. Repasser par « C’est parti » avec la même
 adresse, même pour créer un nouveau compte, mène au même écran. Après la date, le compte est effacé et rien ne peut être récupéré (pas de
 sauvegarde).
 

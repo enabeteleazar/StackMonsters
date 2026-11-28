@@ -91,7 +91,7 @@ async function fermerInvitation(page: Page) {
 async function saisirCodeDeConnexion(page: Page, adresse: string) {
   const avant = codes(adresse).length
   await page.goto('/')
-  await page.getByRole('button', { name: 'Entrez' }).click()
+  await page.getByRole('button', { name: 'C’est parti' }).click()
   await page.fill('#f-email', adresse)
   await page.getByRole('button', { name: 'Recevoir le code' }).click()
   await page.waitForSelector('#f-code')
@@ -259,7 +259,7 @@ test('N3 × échanges : la suppression fait disparaître la conversation chez l�
   await capture(pageA, 'n3-panneau-suppression')
   await pageA.getByLabel(/Pour confirmer/).fill(a)
   await pageA.getByRole('button', { name: 'Supprimer dans 30 jours' }).click()
-  await expect(pageA.getByRole('button', { name: 'Entrez' })).toBeVisible()
+  await expect(pageA.getByRole('button', { name: 'C’est parti' })).toBeVisible()
 
   await pageB.reload()
   await fermerInvitation(pageB)
@@ -299,7 +299,7 @@ test('N3 × N1 : après la demande de suppression, rien de la collection hors li
   await page.getByRole('button', { name: 'Supprimer mon compte' }).click()
   await page.getByLabel(/Pour confirmer/).fill(adresse)
   await page.getByRole('button', { name: 'Supprimer dans 30 jours' }).click()
-  await expect(page.getByRole('button', { name: 'Entrez' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
   await page.context().setOffline(true)
   await page.reload()
   await expect(nav(page, 'Collection')).toHaveCount(0)
