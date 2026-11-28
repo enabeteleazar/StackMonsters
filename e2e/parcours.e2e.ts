@@ -261,6 +261,7 @@ test('la suppression du compte exige l’adresse, se programme à 30 jours et s�
   await expect(nav(page, 'Réglages')).toHaveCount(0)
   await page.reload() // la session reste sur cet écran
   await expect(page.getByRole('heading', { name: /Ton compte sera supprimé le/ })).toBeVisible()
+  expect((await page.getByRole('button', { name: 'Me déconnecter' }).boundingBox())!.height).toBeGreaterThanOrEqual(44) // m7
   await page.getByRole('button', { name: 'Me déconnecter' }).click()
   await expect(page.getByRole('button', { name: 'Entrez' })).toBeVisible()
 
@@ -369,6 +370,8 @@ test('échanges : les doubles d’un membre sont partagés d’office, un autre 
   // Bloc Échanges de la fiche du Wiki : uniquement « Je la cherche », aucun compteur.
   const blocEchanges = autre.getByRole('region', { name: 'Échanges' })
   await expect(blocEchanges.getByRole('button')).toHaveText(['Je la cherche'])
+  // m7 : cible tactile d'au moins 44 px de haut.
+  expect((await blocEchanges.getByRole('button').boundingBox())!.height).toBeGreaterThanOrEqual(44)
   await expect(blocEchanges.getByText(/collectionneur|Personne/)).toHaveCount(0)
   await expect(autre.locator('.fiche-wiki').getByText('Possédée', { exact: true })).toHaveCount(0) // l'autre membre ne l'a pas
   await autre.getByRole('button', { name: 'Je la cherche' }).click()

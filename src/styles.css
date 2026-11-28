@@ -498,9 +498,10 @@ body:has(nav.nav-bas) #racine{min-height:100vh}
 .connexion-code{font-family:var(--mono)!important;font-size:26px!important;letter-spacing:.5em;text-align:center}
 .connexion-cta{max-width:none}
 .connexion-cta:disabled{opacity:.6;cursor:wait}
-.connexion-lien{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px;color:var(--alu);
+.connexion-lien{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 10px;min-height:44px;color:var(--alu);
   font-size:13px;text-decoration:underline;text-underline-offset:3px}
 .connexion-lien:hover{color:var(--acide)}
+/* m7 : liens-boutons (« Me déconnecter », « Changer d’adresse », « Retour ») : cible tactile de 44 px de haut. */
 .connexion-retour{min-height:44px;margin:18px auto 0;text-decoration:none;font:600 12px var(--display);text-transform:uppercase;letter-spacing:.1em}
 /* Pied de page : phrase d'accroche avec le lien Instagram. */
 .pied-instagram{display:flex;flex-direction:column;align-items:center;gap:10px;margin:22px auto 0;
@@ -1078,7 +1079,7 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
 .fiche-echanges .etiquette{font:600 11px var(--display);text-transform:uppercase;letter-spacing:.09em;color:var(--acide)}
 .fiche-echanges p{display:flex;align-items:center;gap:10px;margin:0;font-size:15px}
 .fiche-echanges p svg{flex:0 0 auto;color:var(--acide)}
-.fiche-echanges .btn{justify-self:start;gap:8px}
+.fiche-echanges .btn{justify-self:start;gap:8px;min-height:44px} /* m7 : cible tactile de 44 px */
 .fiche-echanges .fiche-echanges-note{color:var(--alu);font-size:13.5px}
 /* Badges des cartes du Wiki : « je la cherche » et nombre de doubles proposés. */
 .wiki-cherche{position:absolute;bottom:6px;left:6px;z-index:2;width:24px;height:24px;display:grid;place-items:center;
