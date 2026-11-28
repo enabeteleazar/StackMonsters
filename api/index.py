@@ -1911,11 +1911,15 @@ def envoyer_message(
 SIGNALEMENTS_MEMBRES_MAX_JOUR = 10
 
 
-def _ligne_de_collection(cx: psycopg.Connection, user_id: int, fiche: str) -> dict | None:
-    """La canette de ce compte pour cette fiche (code principal ou secondaire)."""
+def _ligne_de_collection(cx: psycopg.Connection, user_id: int, fiche: str, en_double: bool = False) -> dict | None:
+    """La canette de ce compte pour cette fiche (code principal ou secondaire), le code principal d'abord.
+
+    en_double (côté possesseur, BUG-03) : d'abord une ligne à 2 exemplaires ou plus, quel que soit son code, comme la
+    règle de mise en relation (_EN_RELATION_VALIDE) : un double rangé sous un code secondaire est bien cédé."""
+    ordre = "(nb >= 2) DESC, (ean = %s) DESC, ean" if en_double else "(ean = %s) DESC, ean"
     return cx.execute(
         "SELECT ean, nb FROM collection WHERE user_id = %s AND (ean = %s OR ean IN "
-        "(SELECT k.ean FROM wiki_codes k WHERE k.fiche = %s)) ORDER BY (ean = %s) DESC LIMIT 1",
+        f"(SELECT k.ean FROM wiki_codes k WHERE k.fiche = %s)) ORDER BY {ordre} LIMIT 1",
         (user_id, fiche, fiche, fiche),
     ).fetchone()
 
@@ -1938,7 +1942,7 @@ def valider_echange(echange_id: int, u: dict = Depends(utilisateur), cx: psycopg
         e[colonne] = True
         if e["valide_chercheur"] and e["valide_possesseur"]:
             now = maintenant()
-            donnee = _ligne_de_collection(cx, e["possesseur"], e["fiche"])
+            donnee = _ligne_de_collection(cx, e["possesseur"], e["fiche"], en_double=True)
             # Décrément conditionnel : jamais sous un exemplaire, même si la collection a changé entre-temps.
             retire = donnee and cx.execute(
                 "UPDATE collection SET nb = nb - 1, maj = %s WHERE user_id = %s AND ean = %s AND nb >= 2 RETURNING nb",
