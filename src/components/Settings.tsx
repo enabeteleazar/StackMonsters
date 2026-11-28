@@ -18,7 +18,7 @@ type Props = {
   /** Nombre de canettes de la collection (pour la confirmation du vidage). */
   nbCanettes: number
   surCollectionVidee: (retirees: number) => void
-  /** Après un changement de réglage qui touche la collection (partage des doublons) : la recharger. */
+  /** Après un changement de réglage qui touche la collection (partage des doubles) : la recharger. */
   surPreferencesChangees: () => Promise<void>
   /** Suppression demandée (m2) : date d'effacement (JJ/MM/AAAA), annoncée sur l'accueil public après la déconnexion. */
   surSuppressionDemandee?: (date: string) => void
@@ -99,7 +99,7 @@ export default function Settings({
     }
   }
 
-  // Partage des doublons (réglage du compte) : null tant que le serveur n'a pas répondu.
+  // Partage des doubles (réglage du compte) : null tant que le serveur n'a pas répondu.
   const [partage, setPartage] = useState<boolean | null>(null)
   const [partageOccupe, setPartageOccupe] = useState(false)
   useEffect(() => {
@@ -234,7 +234,7 @@ export default function Settings({
             onClick={() => void basculerPartage()}
           >
             <Repeat2 size={18} />
-            Partage des doublons
+            Partage des doubles
             <span className="reglages-bascule-etat">{partage === null ? '…' : partage ? 'Activé' : 'Désactivé'}</span>
           </button>
           {/* Notifications système : sur iPhone, seulement dans l'appli installée (sinon le bouton n'apparaît pas). */}

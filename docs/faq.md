@@ -19,7 +19,7 @@ popup te prévient : tu touches « Échange », il accepte, puis vous discutez d
 
 **Mes doubles sont visibles par tout le monde ?** (0.7.0)
 Personne ne voit ta collection. Seul un membre qui cherche une canette que tu as en double est prévenu, et il ne
-voit ni ton nom ni ton adresse : juste « un collectionneur ». Tu peux couper le partage de tes doublons dans les
+voit ni ton nom ni ton adresse : juste « un collectionneur ». Tu peux couper le partage de tes doubles dans les
 Réglages, mais tu ne pourras alors plus faire d'échanges.
 
 **Comment ma collection se met à jour après un échange ?** (0.7.0)

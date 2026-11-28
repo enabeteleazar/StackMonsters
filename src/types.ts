@@ -8,7 +8,7 @@ export type Canette = {
   region: string
   /** Variante de la référence (Standard, Zero Sugar, Shot…), venue du Wiki. */
   variante?: string
-  /** Réglage du compte : faux quand le partage des doublons est désactivé (rien n'est alors compté). */
+  /** Réglage du compte : faux quand le partage des doubles est désactivé (rien n'est alors compté). */
   partage_doubles?: boolean
   /** Nombre de collectionneurs qui cherchent cette canette (aucun nom). */
   recherches?: number
@@ -66,7 +66,7 @@ export type FicheWiki = {
   /** Pour le compte connecté : il la cherche / il l'a dans sa collection. */
   je_cherche?: boolean
   je_possede?: boolean
-  /** Réglage « Partage des doublons » du compte connecté : faux, le bloc Échanges de la fiche est masqué. */
+  /** Réglage « Partage des doubles » du compte connecté : faux, le bloc Échanges de la fiche est masqué. */
   partage_doubles?: boolean
   /** Propriétaire seulement : champs hors des valeurs contrôlées, à corriger (fiches d'avant la normalisation). */
   a_reprendre?: string[]

@@ -91,7 +91,7 @@ export default function Confidentialite() {
               <p>
                 Échanges : les canettes que tu possèdes en au moins 2 exemplaires comptent comme doubles, et tu peux
                 noter celles que tu cherches. Les fiches n’en montrent que des nombres (« 2 collectionneurs l’ont en
-                double »), jamais qui. L’interrupteur « Partage des doublons » des Réglages, activé par défaut, décide
+                double »), jamais qui. L’interrupteur « Partage des doubles » des Réglages, activé par défaut, décide
                 pour toute ta collection : coupé, aucun de tes doubles n’est compté. Ces données sont effacées avec ton
                 compte ; une canette ajoutée à ta collection n’est plus « recherchée ».
               </p>
@@ -103,7 +103,7 @@ export default function Confidentialite() {
                 montrée. « Annuler » arrête la mise en relation sans prévenir l’autre. Ces échanges et messages sont
                 masqués dès que l’un de vous deux demande la suppression de son compte (les échanges en cours sont
                 annulés), puis effacés avec ce compte au moins 30 jours plus tard ; ils ne sont plus proposés si le partage des
-                doublons est coupé.
+                doubles est coupé.
               </p>
               <p>
                 « Valider l’échange » : quand vous avez validé tous les deux, la canette est retirée de la collection

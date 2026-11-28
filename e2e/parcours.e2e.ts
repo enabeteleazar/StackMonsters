@@ -184,7 +184,7 @@ test('vider sa collection : réservé au propriétaire, garde le compte et le Wi
   const membre = await nouvellePage(browser)
   await connecter(membre, email())
   await nav(membre, 'Réglages').click()
-  await expect(membre.getByRole('switch', { name: /Partage des doublons/ })).toBeVisible()
+  await expect(membre.getByRole('switch', { name: /Partage des doubles/ })).toBeVisible()
   await expect(membre.getByRole('button', { name: /Vider ma collection|Collection déjà vide/ })).toHaveCount(0)
 
   const nom = `A vider ${unique()}`
@@ -290,13 +290,13 @@ test('déconnexion : cet appareil seulement', async ({ page, browser }) => {
   await expect(nav(autre, 'Réglages')).toBeVisible() // les autres appareils restent connectés
 })
 
-test('réglages : le partage des doublons se coupe et se rallume', async ({ page }) => {
+test('réglages : le partage des doubles se coupe et se rallume', async ({ page }) => {
   const nom = `Partage ${unique()}`
   await connecter(page, email())
   await ajouterParCode(page, ean13(), nom)
   await nav(page, 'Réglages').click()
   await expect(page.getByRole('button', { name: 'Déconnecter tous les appareils' })).toHaveCount(0)
-  const bascule = page.getByRole('switch', { name: /Partage des doublons/ })
+  const bascule = page.getByRole('switch', { name: /Partage des doubles/ })
   await expect(bascule).toHaveAttribute('aria-checked', 'true')
   await bascule.click()
   await expect(bascule).toHaveAttribute('aria-checked', 'false')
@@ -309,9 +309,9 @@ test('réglages : le partage des doublons se coupe et se rallume', async ({ page
   await page.getByRole('button', { name: 'Fermer' }).first().click()
   await page.reload()
   await nav(page, 'Réglages').click()
-  await expect(page.getByRole('switch', { name: /Partage des doublons/ })).toHaveAttribute('aria-checked', 'false')
-  await page.getByRole('switch', { name: /Partage des doublons/ }).click()
-  await expect(page.getByRole('switch', { name: /Partage des doublons/ })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('switch', { name: /Partage des doubles/ })).toHaveAttribute('aria-checked', 'false')
+  await page.getByRole('switch', { name: /Partage des doubles/ }).click()
+  await expect(page.getByRole('switch', { name: /Partage des doubles/ })).toHaveAttribute('aria-checked', 'true')
 })
 
 test('l’invitation à installer l’appli s’affiche une seule fois, après la première connexion', async ({ page, browser }) => {
@@ -354,8 +354,8 @@ test('échanges : les doubles d’un membre sont partagés d’office, un autre 
   const code = ean13()
   await connecter(page, email())
   await ajouterParCode(page, code, nom)
-  await saisirCode(page, code) // déjà possédée : doublon ajouté d'office, 2 exemplaires
-  await expect(page.getByText(`Doublon ajouté · ${nom} × 2`)).toBeVisible()
+  await saisirCode(page, code) // déjà possédée : double ajouté d'office, 2 exemplaires
+  await expect(page.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
   await nav(page, 'Collection').click()
   await page.getByRole('button', { name: nom }).click()
   // Aucun bouton par canette : le double est partagé d'office (Réglages, activé par défaut).
@@ -437,9 +437,9 @@ test('scan : canette inconnue, puis présente dans le Wiki, puis déjà posséd�
   await autre.getByRole('button', { name: 'Vide', exact: true }).click()
   await expect(autre.getByText('Ajoutée à ta collection · Vide')).toBeVisible()
 
-  // Nouveau scan : le doublon s'ajoute tout seul, une notification le dit.
+  // Nouveau scan : le double s'ajoute tout seul, une notification le dit.
   await saisirCode(autre, code)
-  await expect(autre.getByText(`Doublon ajouté · ${nom} × 2`)).toBeVisible()
+  await expect(autre.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
   await expect(autre.getByRole('dialog', { name: 'Résultat du scan' })).toHaveCount(0)
   await nav(autre, 'Collection').click()
   await autre.getByRole('button', { name: nom }).click()
@@ -501,7 +501,7 @@ test('un scan donne son vrai code-barres à une fiche du Wiki qui n’en avait p
   await expect(autre.locator('.bandeau-info .ean')).toHaveCount(0) // codes réservés au propriétaire
   await autre.getByRole('button', { name: 'Fermer' }).click()
   await saisirCode(autre, reel)
-  await expect(autre.getByText(/^Doublon ajouté · .* × 2$/)).toBeVisible()
+  await expect(autre.getByText(/^Double ajouté · .* × 2$/)).toBeVisible()
   // Le premier collectionneur a suivi : sa canette porte maintenant le vrai code.
   await nav(page, 'Collection').click()
   await page.reload()
@@ -533,7 +533,7 @@ test('un second code-barres rejoint une fiche qui a déjà un vrai code', async 
   // Un nouveau scan du second code retrouve la canette déjà possédée.
   await autre.getByRole('button', { name: 'Fermer' }).click()
   await saisirCode(autre, second)
-  await expect(autre.getByText(/^Doublon ajouté · .* × 2$/)).toBeVisible()
+  await expect(autre.getByText(/^Double ajouté · .* × 2$/)).toBeVisible()
 })
 
 test('collection : recherche, panneau Filtres et pastilles, comme le Wiki', async ({ page }) => {
@@ -567,7 +567,7 @@ test('échanges : mise en relation, double accord, puis messagerie', async ({ pa
   await connecter(page, email()) // possesseur
   await ajouterParCode(page, code, nom)
   await saisirCode(page, code) // 2 exemplaires
-  await expect(page.getByText(`Doublon ajouté · ${nom} × 2`)).toBeVisible()
+  await expect(page.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
 
   const autre = await nouvellePage(browser) // chercheur
   await connecter(autre, email())
@@ -643,7 +643,7 @@ test('fiche en cours de vérification : mention pour les membres, refus qui masq
   await connecter(possesseur, email())
   await ajouterParCode(possesseur, code, nom)
   await saisirCode(possesseur, code) // 2 exemplaires
-  await expect(possesseur.getByText(`Doublon ajouté · ${nom} × 2`)).toBeVisible()
+  await expect(possesseur.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
 
   // Un autre membre voit la mention sur la carte et sur la fiche, et peut quand même la chercher.
   const chercheur = await nouvellePage(browser)
@@ -690,7 +690,7 @@ test('échanges : signaler un membre ferme la conversation, le propriétaire l�
   await connecter(page, email())
   await ajouterParCode(page, code, nom)
   await saisirCode(page, code)
-  await expect(page.getByText(`Doublon ajouté · ${nom} × 2`)).toBeVisible()
+  await expect(page.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
 
   const autre = await nouvellePage(browser)
   await connecter(autre, email())
@@ -741,7 +741,7 @@ test('un membre visé par un signalement en cours ne peut pas supprimer son comp
   await connecter(page, adresse) // le membre qui sera signalé
   await ajouterParCode(page, code, nom)
   await saisirCode(page, code)
-  await expect(page.getByText(`Doublon ajouté · ${nom} × 2`)).toBeVisible()
+  await expect(page.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
 
   const autre = await nouvellePage(browser)
   await connecter(autre, email())
