@@ -101,7 +101,8 @@ export default function Confidentialite() {
                 savoir qui tu es. Si vous choisissez tous les deux « Échange », une messagerie s’ouvre entre vous :
                 vos messages sont conservés et visibles de vous deux seulement, et ton adresse e-mail n’est jamais
                 montrée. « Annuler » arrête la mise en relation sans prévenir l’autre. Ces échanges et messages sont
-                effacés quand l’un de vous deux supprime son compte, et ne sont plus proposés si le partage des
+                masqués dès que l’un de vous deux demande la suppression de son compte (les échanges en cours sont
+                annulés), puis effacés avec ce compte 30 jours plus tard ; ils ne sont plus proposés si le partage des
                 doublons est coupé.
               </p>
               <p>
@@ -121,14 +122,18 @@ export default function Confidentialite() {
               </p>
               <p>
                 Modération des comptes : le responsable peut bloquer un compte (plus aucune connexion possible) ou le
-                supprimer, par exemple après des signalements ; la suppression efface les mêmes données que si tu le
-                faisais toi-même.
+                supprimer, par exemple après des signalements ; la suppression par le responsable est immédiate et
+                efface les mêmes données que celle que tu demandes toi-même.
               </p>
             </Bloc>
 
             <Bloc titre="Combien de temps ?">
               <ul>
-                <li>Compte et collection : jusqu’à la suppression du compte.</li>
+                <li>
+                  Compte et collection : jusqu’à la suppression du compte. Quand tu la demandes, ils sont conservés
+                  30 jours (compte désactivé, invisible des autres membres) pour que tu puisses annuler, puis effacés
+                  définitivement.
+                </li>
                 <li>Sessions : 30 jours sans utilisation, 90 jours au plus après la connexion, ou jusqu’à la déconnexion.</li>
                 <li>Codes de connexion : une heure environ ; compteurs de limitation (empreintes, jamais l’IP en clair) : 24 heures au plus.</li>
                 <li>Empreintes d’IP des connexions uniques : 13 mois.</li>
@@ -171,9 +176,11 @@ export default function Confidentialite() {
               </p>
               <p>
                 Dans Réglages, tu peux changer ton choix sur la mesure d’audience et supprimer ton compte (tu peux aussi
-                écrire à <Contact />) ; la suppression efface immédiatement ton compte, ta collection (notes et photos comprises) et tes
-                sessions sur tous tes appareils ; les contributions au Wiki, qui n’ont jamais été liées à ton compte,
-                restent anonymes. Exception : tant qu’un signalement te concernant est en cours d’examen, la
+                écrire à <Contact />). La demande désactive aussitôt ton compte et ferme tes sessions sur tous tes
+                appareils ; ton compte, ta collection (notes et photos comprises), tes échanges et tes messages sont
+                conservés 30 jours, invisibles des autres membres, puis effacés définitivement. D’ici là, tu peux
+                annuler en te reconnectant avec ton adresse. Les contributions au Wiki, qui n’ont jamais été liées à
+                ton compte, restent anonymes. Exception : tant qu’un signalement te concernant est en cours d’examen, la
                 suppression depuis les Réglages est refusée et se fait en écrivant à <Contact />, pour que le
                 signalement et la conversation concernée puissent d’abord être examinés (la suppression les
                 effacerait) ; ta demande est alors traitée après l’examen. Pour obtenir

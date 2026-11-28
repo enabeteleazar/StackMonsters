@@ -7,6 +7,7 @@ import type { CompteAdmin, FicheWiki as Fiche } from '../types'
 import FicheWiki from './FicheWiki'
 import PhotoWiki from './PhotoWiki'
 import SignalementsMembres from './SignalementsMembres'
+import { dateSuppression } from '../suppression'
 
 type Props = {
   surRetour: () => void
@@ -130,7 +131,7 @@ function Comptes({ echec, surMessage }: { echec: (e: unknown) => void; surMessag
 
   const supprimer = (c: CompteAdmin) => {
     const saisie = prompt(
-      `Supprimer définitivement ${c.email} ? Sa collection, ses échanges et ses messages seront effacés ; ` +
+      `Supprimer définitivement ${c.email}, tout de suite et sans délai de grâce ? Sa collection, ses échanges et ses messages seront effacés ; ` +
         'le Wiki reste. Sans blocage, il pourra recréer un compte. Recopie l’adresse pour confirmer :',
     )
     if (saisie === null) return
@@ -168,6 +169,9 @@ function Comptes({ echec, surMessage }: { echec: (e: unknown) => void; surMessag
                   <b>{c.email}</b>
                   {c.proprietaire && <span className="admin-pastille">Propriétaire</span>}
                   {c.bloque && <span className="admin-pastille danger">Bloqué</span>}
+                  {c.suppression_prevue_le && (
+                    <span className="admin-pastille danger">Suppression programmée le {dateSuppression(c.suppression_prevue_le)}</span>
+                  )}
                   {!!c.signalements && (
                     <span className="admin-pastille danger">
                       {c.signalements} signalement{c.signalements > 1 ? 's' : ''}

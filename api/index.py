@@ -68,6 +68,12 @@ def _statut(prefixe: str) -> str:
 # Photo du Wiki montrée hors du Wiki (collection, échanges) : jamais celle d'une fiche refusée (#32), qui a pu
 # l'être à cause de sa photo.
 PHOTO_WIKI_VISIBLE = "(w.photo IS NOT NULL AND w.moderation <> 'refusee')"
+# Compte en attente de suppression (#3, délai de grâce) : invisible des autres membres. Ses recherches ne comptent
+# plus, ses doubles non plus, et aucun échange avec lui (même terminé) ni ses messages ne s'affichent.
+RECHERCHE_ACTIVE = "NOT EXISTS (SELECT 1 FROM users ru WHERE ru.id = r.user_id AND ru.suppression_prevue_le IS NOT NULL)"
+DEUX_COMPTES_ACTIFS = (
+    "NOT EXISTS (SELECT 1 FROM users ux WHERE ux.id IN (e.chercheur, e.possesseur) AND ux.suppression_prevue_le IS NOT NULL)"
+)
 COLONNES_COLLECTION = (
     "c.ean, COALESCE(NULLIF(w.nom, ''), c.nom) AS nom, "
     "COALESCE(NULLIF(w.volume, ''), c.volume) AS volume, c.etat, c.nb, c.notes, c.ajout, "
@@ -78,7 +84,7 @@ COLONNES_COLLECTION = (
     "COALESCE(w.flavor, '') AS flavor, COALESCE(" + _statut("w.") + ", '') AS status, COALESCE(w.region, '') AS region, "
     "COALESCE(w.variante, '') AS variante, "
     "(SELECT u.partage_doubles FROM users u WHERE u.id = c.user_id) AS partage_doubles, "
-    "(SELECT COUNT(*) FROM recherches r WHERE r.fiche = w.ean) AS recherches"
+    "(SELECT COUNT(*) FROM recherches r WHERE r.fiche = w.ean AND " + RECHERCHE_ACTIVE + ") AS recherches"
 )
 # Fiche du Wiki d'une ligne de collection : par son code, par la fiche dont c'est un code secondaire,
 # ou par celle qui a remplacé ce code (wiki_exclus.vers).
@@ -500,6 +506,15 @@ CREATE TABLE IF NOT EXISTS accueil (
     actif BOOLEAN NOT NULL DEFAULT false,
     maj TEXT);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS accueil_vu BOOLEAN NOT NULL DEFAULT true;
+"""),
+    # Suppression du compte par le membre (#3, SM-019) : délai de grâce de 30 jours. suppression_prevue_le est la
+    # date de l'effacement définitif ; NULL (toutes les lignes existantes) : compte actif. Additive, sans réécriture
+    # des lignes ; l'API précédente l'ignore. Retour arrière (les demandes en cours seraient perdues, les comptes
+    # redeviendraient actifs) : DROP INDEX users_suppression_prevue; ALTER TABLE users DROP COLUMN suppression_prevue_le;
+    (23, """
+ALTER TABLE users ADD COLUMN IF NOT EXISTS suppression_prevue_le TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS users_suppression_prevue ON users (suppression_prevue_le)
+    WHERE suppression_prevue_le IS NOT NULL;
 """),
 ]
 # « wiki » est le catalogue partagé : une fiche par EAN, sans propriétaire ni donnée de collection
@@ -955,13 +970,20 @@ def connexion(authorization: str | None = Header(default=None)) -> Iterator[psyc
         yield cx
 
 
+# Routes ouvertes à un compte en attente de suppression (#3) : savoir qu'il l'est, annuler, se déconnecter.
+ROUTES_PENDANT_LA_SUPPRESSION = frozenset({"moi", "annuler_suppression", "deconnexion", "deconnexion_partout", "renouveler"})
+SUPPRESSION_PROGRAMMEE = "suppression du compte programmée"
+
+
 def utilisateur(
-    authorization: str | None = Header(default=None), cx: psycopg.Connection = Depends(connexion),
+    request: Request, authorization: str | None = Header(default=None), cx: psycopg.Connection = Depends(connexion),
 ) -> dict:
     h, now = _hash_session(_jeton(authorization)), int(time.time())
+    # Un compte dont la date d'effacement est passée n'a plus de session valable (la purge suit).
     u = cx.execute(
-        "SELECT u.id, u.email, s.expire, s.cree, s.emis, s.remplacee FROM sessions s "
-        "JOIN users u ON u.id = s.user_id WHERE s.hash = %s AND s.expire > %s AND u.bloque IS NULL", (h, now),
+        "SELECT u.id, u.email, u.suppression_prevue_le, s.expire, s.cree, s.emis, s.remplacee FROM sessions s "
+        "JOIN users u ON u.id = s.user_id WHERE s.hash = %s AND s.expire > %s AND u.bloque IS NULL "
+        "AND (u.suppression_prevue_le IS NULL OR u.suppression_prevue_le > now())", (h, now),
     ).fetchone()
     if u and u["remplacee"] is None:
         # Expiration glissante : chaque usage repousse l'échéance, sans dépasser le plafond depuis la connexion.
@@ -970,8 +992,12 @@ def utilisateur(
             cx.execute("UPDATE sessions SET expire = %s WHERE hash = %s", (echeance, h))
     cx.commit()  # les routes ouvrent ensuite leur propre transaction
     if u:
+        # Compte en attente de suppression : tout le reste est refusé côté serveur (403), quel que soit le client.
+        route = getattr(request.scope.get("endpoint"), "__name__", "")
+        if u["suppression_prevue_le"] is not None and route not in ROUTES_PENDANT_LA_SUPPRESSION:
+            raise HTTPException(403, SUPPRESSION_PROGRAMMEE)
         return {"id": u["id"], "email": u["email"], "hash": h, "cree": u["cree"], "emis": u["emis"],
-                "remplacee": u["remplacee"]}
+                "remplacee": u["remplacee"], "suppression_prevue_le": u["suppression_prevue_le"]}
     raise HTTPException(401, "connexion requise")
 
 
@@ -1050,6 +1076,12 @@ def verification(v: Verification, request: Request) -> dict:
             raise HTTPException(401, "code invalide ou expiré")
         if cx.execute("SELECT 1 FROM users WHERE email = %s AND bloque IS NOT NULL", (email,)).fetchone():
             raise HTTPException(403, "compte bloqué")
+        # Délai de grâce écoulé, purge pas encore passée : l'effacement a lieu maintenant, puis la connexion crée un
+        # nouveau compte vide. Pendant le délai, la ligne existe : c'est une reconnexion (jamais de doublon).
+        expire = cx.execute("SELECT id FROM users WHERE email = %s AND suppression_prevue_le <= now() FOR UPDATE",
+                            (email,)).fetchone()
+        if expire:
+            _effacer_compte(cx, expire["id"], email)
         if not cx.execute("SELECT 1 FROM users WHERE email = %s", (email,)).fetchone():
             # Création de compte : limitée seulement ici, une fois le code validé. Seul le titulaire de
             # l'adresse apprend qu'elle n'avait pas de compte ; le code reste utilisable jusqu'à expiration.
@@ -1079,7 +1111,8 @@ def verification(v: Verification, request: Request) -> dict:
                 (_empreinte_ip(adresse), now),
             )
         token = _ouvrir_session(cx, u["id"], now, now)
-    return {"token": token, "email": email}
+        prevue = cx.execute("SELECT suppression_prevue_le FROM users WHERE id = %s", (u["id"],)).fetchone()
+    return {"token": token, "email": email, "suppression_prevue_le": _date_iso(prevue["suppression_prevue_le"])}
 
 
 # --- routes protégées : la collection de l'utilisateur connecté -----------------
@@ -1091,7 +1124,8 @@ router = APIRouter(dependencies=[Depends(utilisateur)])
 def moi(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     with cx.transaction():
         r = cx.execute("SELECT partage_doubles FROM users WHERE id = %s", (u["id"],)).fetchone()
-    return {"email": u["email"], "partage_doubles": r["partage_doubles"]}
+    return {"email": u["email"], "partage_doubles": r["partage_doubles"],
+            "suppression_prevue_le": _date_iso(u["suppression_prevue_le"])}
 
 
 @router.patch("/auth/partage-doubles")
@@ -1140,14 +1174,48 @@ SUPPRESSION_SIGNALEMENT = (
 )
 
 
-@router.delete("/auth/compte", status_code=204)
+DELAI_SUPPRESSION_JOURS = 30
+
+
+def _date_iso(d) -> str | None:
+    return d.isoformat() if d is not None else None
+
+
+def _effacer_compte(cx: psycopg.Connection, user_id: int, email: str) -> None:
+    """Effacement définitif, dans la transaction de l'appelant : le compte, sa collection (photos et notes
+    comprises), ses sessions, ses recherches, ses échanges et messages (ON DELETE CASCADE), et ses codes.
+
+    Le Wiki, anonyme, est conservé : ses fiches n'ont aucun lien avec le compte."""
+    cx.execute("DELETE FROM codes WHERE email = %s", (email,))
+    cx.execute("DELETE FROM users WHERE id = %s", (user_id,))
+
+
+def purger_comptes(cx: psycopg.Connection) -> int:
+    """Efface les comptes dont le délai de grâce est écoulé ; un compte par transaction. Idempotent : relancé, il ne
+    trouve plus rien ; deux lancements simultanés ne se gênent pas (SKIP LOCKED). Jamais le compte propriétaire."""
+    effaces = 0
+    while True:
+        with cx.transaction():
+            r = cx.execute(
+                "SELECT id, email FROM users WHERE suppression_prevue_le <= now() AND email <> %s "
+                "ORDER BY suppression_prevue_le, id LIMIT 1 FOR UPDATE SKIP LOCKED",
+                (os.environ.get("OWNER_EMAIL", "").strip().lower(),),  # "" : aucune adresse ne correspond
+            ).fetchone()
+            if r is None:
+                return effaces
+            _effacer_compte(cx, r["id"], r["email"])
+            effaces += 1
+
+
+@router.delete("/auth/compte")
 def supprimer_compte(
     s: Suppression, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion),
-) -> None:
-    """Efface le compte, sa collection (photos et notes comprises), ses sessions et ses codes.
+) -> dict:
+    """Programme l'effacement du compte dans 30 jours (#3, délai de grâce). Rien n'est effacé maintenant :
 
-    Le Wiki, anonyme, est conservé : ses fiches n'ont aucun lien avec le compte. Les sessions et la collection
-    partent par ON DELETE CASCADE.
+    le compte est désactivé (403 partout sauf pour annuler ou se déconnecter), toutes ses sessions sont révoquées,
+    ses échanges en cours sont annulés, et les autres membres ne voient plus rien de lui. En se reconnectant d'ici
+    là, le membre peut annuler. Au-delà, purger_comptes() fait l'effacement définitif (Vercel Cron, quotidien).
     """
     if _est_proprietaire(u["email"]):  # il récupérerait la collection historique à sa prochaine connexion
         raise HTTPException(403, "le compte propriétaire ne peut pas être supprimé")
@@ -1159,8 +1227,29 @@ def supprimer_compte(
         if cx.execute("SELECT 1 FROM signalements_membres WHERE signale = %s AND traite IS NULL LIMIT 1",
                       (u["id"],)).fetchone():
             raise HTTPException(409, SUPPRESSION_SIGNALEMENT)
+        r = cx.execute(
+            "UPDATE users SET suppression_prevue_le = COALESCE(suppression_prevue_le, now() + make_interval(days => %s)) "
+            "WHERE id = %s RETURNING suppression_prevue_le", (DELAI_SUPPRESSION_JOURS, u["id"]),
+        ).fetchone()
+        cx.execute("DELETE FROM sessions WHERE user_id = %s", (u["id"],))
         cx.execute("DELETE FROM codes WHERE email = %s", (u["email"],))
-        cx.execute("DELETE FROM users WHERE id = %s", (u["id"],))
+        # Échanges non terminés : annulés (statut existant), l'autre membre n'attend plus de réponse. Ils le restent
+        # si la suppression est annulée. Les échanges terminés ou fermés et les messages restent, masqués.
+        cx.execute(
+            "UPDATE echanges SET statut = 'annulee', maj = %s WHERE %s IN (chercheur, possesseur) "
+            "AND statut IN ('signalee', 'demandee', 'acceptee')", (maintenant(), u["id"]),
+        )
+    return {"suppression_prevue_le": _date_iso(r["suppression_prevue_le"])}
+
+
+@router.post("/auth/annuler-suppression")
+def annuler_suppression(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
+    """Le membre revenu pendant le délai garde son compte : tout redevient comme avant (sauf les échanges annulés
+    lors de la demande). Sans effet si aucune suppression n'est programmée."""
+    with cx.transaction():
+        cx.execute("UPDATE users SET suppression_prevue_le = NULL WHERE id = %s AND suppression_prevue_le > now()",
+                   (u["id"],))
+    return {"suppression_prevue_le": None}
 
 
 @router.get("/health")
@@ -1367,9 +1456,9 @@ COLONNES_FICHE = (
     # Échanges : nombre de collectionneurs qui en ont des doubles (2 exemplaires ou plus, code principal ou
     # secondaire) avec le partage activé dans leurs Réglages, et nombre de ceux qui la cherchent.
     "(SELECT COUNT(DISTINCT c.user_id) FROM collection c WHERE c.nb >= 2 "
-    "AND (SELECT u.partage_doubles FROM users u WHERE u.id = c.user_id) AND (c.ean = wiki.ean OR "
+    "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL FROM users u WHERE u.id = c.user_id) AND (c.ean = wiki.ean OR "
     "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = wiki.ean))) AS doubles, "
-    "(SELECT COUNT(*) FROM recherches r WHERE r.fiche = wiki.ean) AS recherches"
+    "(SELECT COUNT(*) FROM recherches r WHERE r.fiche = wiki.ean AND " + RECHERCHE_ACTIVE + ") AS recherches"
 )
 
 
@@ -1500,7 +1589,7 @@ def wiki_recherche(
         params.append(u["id"])
     if doubles:  # au moins un collectionneur en a des doubles, partage activé
         conditions.append("EXISTS (SELECT 1 FROM collection c WHERE c.nb >= 2 "
-                          "AND (SELECT u.partage_doubles FROM users u WHERE u.id = c.user_id) AND (c.ean = wiki.ean OR "
+                          "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL FROM users u WHERE u.id = c.user_id) AND (c.ean = wiki.ean OR "
                           "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = wiki.ean)))")
     if signalees and proprio:
         conditions.append("EXISTS (SELECT 1 FROM wiki_signalements s WHERE s.fiche = wiki.ean AND s.traite IS NULL)")
@@ -1622,8 +1711,8 @@ _EN_RELATION_VALIDE = (
     "EXISTS (SELECT 1 FROM recherches r WHERE r.user_id = e.chercheur AND r.fiche = e.fiche) "
     "AND EXISTS (SELECT 1 FROM collection c WHERE c.user_id = e.possesseur AND c.nb >= 2 AND (c.ean = e.fiche OR "
     "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = e.fiche))) "
-    "AND (SELECT u.partage_doubles FROM users u WHERE u.id = e.chercheur) "
-    "AND (SELECT u.partage_doubles FROM users u WHERE u.id = e.possesseur) "
+    "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL FROM users u WHERE u.id = e.chercheur) "
+    "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL FROM users u WHERE u.id = e.possesseur) "
     "AND NOT EXISTS (SELECT 1 FROM signalements_membres s WHERE "
     "(s.auteur = e.chercheur AND s.signale = e.possesseur) OR (s.auteur = e.possesseur AND s.signale = e.chercheur)) "
     # Fiche refusée par le propriétaire (#9) : les mises en relation pas encore acceptées sont masquées ; les
@@ -1642,10 +1731,10 @@ def _reperer_paires(cx: psycopg.Connection, user_id: int) -> None:
         "INSERT INTO echanges (fiche, chercheur, possesseur, statut, cree, maj) "
         "SELECT DISTINCT r.fiche, r.user_id, c.user_id, 'signalee', %s, %s FROM recherches r "
         "JOIN wiki w ON w.ean = r.fiche AND w.moderation <> 'refusee' "  # aucune mise en relation sur une fiche refusée
-        "JOIN users ur ON ur.id = r.user_id AND ur.partage_doubles "
+        "JOIN users ur ON ur.id = r.user_id AND ur.partage_doubles AND ur.suppression_prevue_le IS NULL "
         "JOIN collection c ON c.nb >= 2 AND c.user_id <> r.user_id AND (c.ean = r.fiche OR "
         "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = r.fiche)) "
-        "JOIN users uc ON uc.id = c.user_id AND uc.partage_doubles "
+        "JOIN users uc ON uc.id = c.user_id AND uc.partage_doubles AND uc.suppression_prevue_le IS NULL "
         "WHERE r.user_id = %s AND NOT EXISTS (SELECT 1 FROM signalements_membres s WHERE "
         "(s.auteur = r.user_id AND s.signale = c.user_id) OR (s.auteur = c.user_id AND s.signale = r.user_id)) "
         "ON CONFLICT DO NOTHING",
@@ -1660,7 +1749,8 @@ def _echange_du_compte(cx: psycopg.Connection, echange_id: int, user_id: int, ve
     concurrente attend, puis relit l'état laissé par la première (#39)."""
     e = cx.execute(
         "SELECT e.*, w.nom, CASE WHEN " + PHOTO_WIKI_VISIBLE + " THEN w.maj END AS photo_wiki FROM echanges e JOIN wiki w ON w.ean = e.fiche "
-        "WHERE e.id = %s AND %s IN (e.chercheur, e.possesseur)" + (" FOR UPDATE OF e" if verrou else ""),
+        "WHERE e.id = %s AND %s IN (e.chercheur, e.possesseur) AND " + DEUX_COMPTES_ACTIFS
+        + (" FOR UPDATE OF e" if verrou else ""),
         (echange_id, user_id),
     ).fetchone()
     if e is None:
@@ -1702,7 +1792,8 @@ def echanges(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(co
             "(SELECT m.texte FROM messages m WHERE m.echange = e.id ORDER BY m.id DESC LIMIT 1) AS dernier, "
             f"({_EN_RELATION_VALIDE}) AS valide "
             "FROM echanges e JOIN wiki w ON w.ean = e.fiche "
-            "WHERE %s IN (e.chercheur, e.possesseur) AND e.statut <> 'annulee' ORDER BY e.maj DESC, e.id DESC",
+            "WHERE %s IN (e.chercheur, e.possesseur) AND e.statut <> 'annulee' AND " + DEUX_COMPTES_ACTIFS +
+            " ORDER BY e.maj DESC, e.id DESC",
             (uid, uid, uid),
         ).fetchall()
     notifications, conversations, fiches_vues = [], [], set()
@@ -1977,7 +2068,7 @@ def admin_comptes(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depen
     _reserve_au_proprietaire(u)
     with cx.transaction():
         lignes = cx.execute(
-            "SELECT u.id, u.email, u.cree, u.bloque, "
+            "SELECT u.id, u.email, u.cree, u.bloque, u.suppression_prevue_le, "
             "(SELECT MAX(s.expire) FROM sessions s WHERE s.user_id = u.id) AS echeance, "
             "(SELECT COUNT(*) FROM collection c WHERE c.user_id = u.id) AS canettes, "
             "(SELECT COUNT(*) FROM signalements_membres m WHERE m.signale = u.id) AS signalements "
@@ -1986,6 +2077,7 @@ def admin_comptes(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depen
     return [{
         "id": r["id"], "email": r["email"], "cree": r["cree"], "bloque": r["bloque"], "canettes": r["canettes"],
         "signalements": r["signalements"], "proprietaire": _est_proprietaire(r["email"]),
+        "suppression_prevue_le": _date_iso(r["suppression_prevue_le"]),
         # Une session glisse de 30 jours à chaque usage : son échéance moins 30 jours ≈ dernière activité.
         "activite": r["echeance"] - INACTIVITE_SESSION if r["echeance"] else None,
     } for r in lignes]
@@ -2027,8 +2119,7 @@ def admin_supprimer(
         r = _compte_gere(cx, compte_id)
         if s.confirmation.strip().lower() != r["email"]:
             raise HTTPException(422, "confirmation différente de l'adresse du compte")
-        cx.execute("DELETE FROM codes WHERE email = %s", (r["email"],))
-        cx.execute("DELETE FROM users WHERE id = %s", (compte_id,))
+        _effacer_compte(cx, compte_id, r["email"])  # immédiat, sans délai de grâce
 
 
 def _cles_vapid() -> tuple[str, str] | None:
@@ -2098,7 +2189,7 @@ def admin_annoncer(a: Annonce, u: dict = Depends(utilisateur), cx: psycopg.Conne
         cx.execute("UPDATE users SET annonce_vue = %s WHERE id = %s", (annonce["id"], u["id"]))
         abonnements = cx.execute(
             "SELECT a.endpoint, a.p256dh, a.auth FROM abonnements_push a JOIN users us ON us.id = a.user_id "
-            "WHERE us.bloque IS NULL",
+            "WHERE us.bloque IS NULL AND us.suppression_prevue_le IS NULL",
         ).fetchall()
     cles = _cles_vapid()
     notifies, perimes = 0, []
@@ -2226,7 +2317,7 @@ def admin_accueil(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depen
     _reserve_au_proprietaire(u)
     with cx.transaction():
         r = cx.execute("SELECT titre, texte, actif, maj FROM accueil").fetchone()
-        attente = cx.execute("SELECT COUNT(*) AS n FROM users WHERE NOT accueil_vu AND bloque IS NULL").fetchone()["n"]
+        attente = cx.execute("SELECT COUNT(*) AS n FROM users WHERE NOT accueil_vu AND bloque IS NULL AND suppression_prevue_le IS NULL").fetchone()["n"]
     return {**(r or {**ACCUEIL_PROVISOIRE, "actif": False, "maj": None}), "comptes_en_attente": attente}
 
 
@@ -2685,6 +2776,27 @@ async def mail_entrant(request: Request) -> dict:
     return {"transfere": email_id}
 
 
+# --- tâches planifiées (Vercel Cron) ---------------------------------------------------
+
+taches = APIRouter(prefix="/cron")
+
+
+@taches.get("/purge-comptes")
+def cron_purge_comptes(authorization: str | None = Header(default=None)) -> dict:
+    """Effacement définitif des comptes dont le délai de grâce est écoulé (#3). Appelée chaque jour par Vercel Cron
+    (vercel.json), qui envoie « Authorization: Bearer <CRON_SECRET> » ; à la main : même en-tête. Idempotente."""
+    secret = os.environ.get("CRON_SECRET", "")
+    if not secret:
+        raise HTTPException(503, "CRON_SECRET non configuré")
+    if not hmac.compare_digest((authorization or "").encode(), f"Bearer {secret}".encode()):
+        raise HTTPException(401, "non autorisé")
+    with base() as cx:
+        effaces = purger_comptes(cx)
+    if effaces:
+        logger.warning("Purge des comptes : %d compte(s) effacé(s) après le délai de grâce", effaces)
+    return {"effaces": effaces}
+
+
 app = FastAPI(title="StackMonsters", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
 
 
@@ -2710,6 +2822,6 @@ async def _validation_lisible(_: Request, e: RequestValidationError) -> JSONResp
     messages = [str(err.get("msg", "")).removeprefix("Value error, ") for err in e.errors()]
     return JSONResponse(status_code=422, content={"detail": " ; ".join(m for m in messages if m) or "données invalides"})
 
-for r in (auth, router, courrier):  # avec et sans le préfixe /api (selon ce que Vercel transmet)
+for r in (auth, router, courrier, taches):  # avec et sans le préfixe /api (selon ce que Vercel transmet)
     app.include_router(r)
     app.include_router(r, prefix="/api")

@@ -188,11 +188,12 @@ export const api = {
   demande: (email: string) =>
     requete<{ ok: boolean }>('/auth/demande', { method: 'POST', body: JSON.stringify({ email }) }),
   verification: (email: string, code: string) =>
-    requete<{ token: string; email: string }>('/auth/verification', {
+    requete<{ token: string; email: string; suppression_prevue_le?: string | null }>('/auth/verification', {
       method: 'POST',
       body: JSON.stringify({ email, code }),
     }),
-  moi: () => requete<{ email: string; partage_doubles?: boolean }>('/auth/moi'),
+  /** suppression_prevue_le : compte en attente de suppression (#3), seul l'écran d'annulation est disponible. */
+  moi: () => requete<{ email: string; partage_doubles?: boolean; suppression_prevue_le?: string | null }>('/auth/moi'),
   /** Réglage du compte : partager ou non ses doublons (interrupteur général). */
   reglerPartageDoubles: (actif: boolean) =>
     requete<{ partage_doubles: boolean }>('/auth/partage-doubles', { method: 'PATCH', body: JSON.stringify({ echange: actif }) }),
@@ -201,9 +202,15 @@ export const api = {
   deconnexionPartout: () => requete<void>('/auth/deconnexion-partout', { method: 'POST' }),
   /** Rotation du jeton (au plus une fois par jour) : null si le jeton actuel reste valable. */
   renouveler: () => requete<{ token: string | null }>('/auth/renouveler', { method: 'POST' }),
-  /** « confirmation » : l'adresse du compte, saisie par l'utilisateur ; vérifiée aussi par le serveur. */
+  /** « confirmation » : l'adresse du compte, saisie par l'utilisateur ; vérifiée aussi par le serveur.
+   * Programme l'effacement dans 30 jours (#3) et révoque toutes les sessions. */
   supprimerCompte: (confirmation: string) =>
-    requete<void>('/auth/compte', { method: 'DELETE', body: JSON.stringify({ confirmation }) }),
+    requete<{ suppression_prevue_le: string } | undefined>('/auth/compte', {
+      method: 'DELETE',
+      body: JSON.stringify({ confirmation }),
+    }),
+  /** Pendant le délai de grâce : annule la suppression programmée, le compte redevient actif. */
+  annulerSuppression: () => requete<{ suppression_prevue_le: null }>('/auth/annuler-suppression', { method: 'POST' }),
   stats: () =>
     requete<{ utilisateurs: number; references: number; connexions_uniques: number }>('/stats'),
   sante: () => requete<{ status: string; version: string; references: number }>('/health'),

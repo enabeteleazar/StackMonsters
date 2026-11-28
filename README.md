@@ -96,9 +96,45 @@ l'adresse du compte. L'API (`DELETE /api/auth/compte`, corps `{"confirmation": "
 aussi cette adresse (422 sinon) et refuse le compte `OWNER_EMAIL` (403). Un membre visé par un signalement
 **non traité** (Administration → Membres) reçoit 409 avec un message qui l'invite à écrire à l'adresse de contact :
 la suppression effacerait le signalement et la conversation avant l'examen (décision d'Eleazar, 23/11 ; politique
-de confidentialité à jour). Une fois le signalement traité, la suppression redevient possible. Effacés immédiatement, dans une
-transaction : le compte, la collection (notes et photos comprises), toutes les sessions (tous les appareils)
-et les codes de connexion en cours ; le front vide ensuite la copie hors ligne de l'appareil.
+de confidentialité à jour). Une fois le signalement traité, la suppression redevient possible.
+
+**Délai de grâce de 30 jours** (#3, SM-019, décision d'Eleazar du 28/11 : la prod n'a pas de sauvegarde, une
+suppression par erreur serait irrattrapable ; migration 23, `users.suppression_prevue_le TIMESTAMPTZ NULL`).
+La demande (200, `{"suppression_prevue_le": "<ISO 8601>"}`) n'efface rien : dans une transaction, elle fixe la
+date d'effacement à maintenant + 30 jours (une nouvelle demande ne la repousse pas), révoque toutes les sessions
+(tous les appareils), efface les codes en cours et passe les échanges non terminés (`signalee`, `demandee`,
+`acceptee`) à `annulee` ; le front vide ensuite la copie hors ligne de l'appareil (#38). Pendant le délai :
+- les autres membres ne voient plus rien du compte : ni ses doubles (compteur et filtre « doubles »), ni ses
+  recherches, ni aucun échange avec lui, même terminé ou fermé, ni ses messages (404), et aucune nouvelle mise en
+  relation ; il ne reçoit plus les messages à tous ;
+- le membre se reconnecte normalement par code (une « réinscription » avec la même adresse est la même
+  reconnexion : la ligne `users` existe, aucun doublon). `POST /api/auth/verification` et `GET /api/auth/moi`
+  renvoient `suppression_prevue_le` ; le front n'affiche alors que l'écran « Ton compte sera supprimé le
+  JJ/MM/AAAA » (« Annuler la suppression », « Me déconnecter »). Côté serveur, toute autre route répond **403**
+  `suppression du compte programmée` ; seules restent ouvertes `GET /api/auth/moi`,
+  `POST /api/auth/annuler-suppression`, `/api/auth/deconnexion`, `/api/auth/deconnexion-partout` et
+  `/api/auth/renouveler` ;
+- `POST /api/auth/annuler-suppression` remet `suppression_prevue_le` à NULL : tout redevient visible, sauf les
+  échanges annulés lors de la demande, qui le restent.
+
+**Purge définitive** (`purger_comptes()` dans `api/index.py`) : les comptes dont la date est passée sont effacés,
+un par transaction, exactement comme avant : le compte, la collection (notes et photos comprises), les sessions,
+recherches, échanges, messages et abonnements (ON DELETE CASCADE) et les codes de connexion. Idempotente (relancée,
+elle ne trouve plus rien ; `FOR UPDATE SKIP LOCKED` si deux lancements se croisent), jamais pour `OWNER_EMAIL`.
+Une connexion après la date mais avant la purge efface d'abord l'ancien compte, puis en crée un neuf ; une session
+ouverte pendant le délai cesse de valoir à la date.
+- **Vercel Cron**, quotidien à 03:00 UTC (`crons` dans `vercel.json`) : `GET /api/cron/purge-comptes`, protégé par
+  `Authorization: Bearer <CRON_SECRET>` (en-tête envoyé par Vercel quand la variable existe) ; 401 sans le bon
+  en-tête, 503 si `CRON_SECRET` n'est pas configurée (rien n'est effacé). Réponse : `{"effaces": n}`. Vercel ne
+  lance les crons que sur le déploiement de **production**.
+- **Lancement manuel** : la même route avec l'en-tête (`curl -H "Authorization: Bearer $CRON_SECRET" …`), ou, sur
+  une base locale ou de test, `DATABASE_URL=… .venv/bin/python scripts/purger_comptes.py` (`--liste` : compte
+  seulement). Le script passe par le garde-fou `scripts/garde_prod.py` et refuse la base de production.
+- **Variable à créer en Production à la sortie** : `CRON_SECRET` (chaîne aléatoire d'au moins 16 caractères,
+  par exemple `openssl rand -hex 32`), par Hedy avec l'accord d'Eleazar. Facultative en Preview (cron inactif ;
+  utile seulement pour tester la route à la main).
+
+La suppression par le propriétaire (Administration → Comptes) reste **immédiate**, sans délai de grâce.
 Le Wiki n'est pas touché : ses fiches, photos données, propositions et signalements n'ont jamais été liés
 à un compte (aucun auteur enregistré), ils restent donc, anonymes. Ne sont pas non plus liés au compte : les
 compteurs anti-abus (empreintes d'IP, 24 h) et les empreintes d'IP des connexions uniques (13 mois).
@@ -280,7 +316,9 @@ migration 20 :
   30 jours), canettes, signalements reçus. **Bloquer** (`POST …/{id}/blocage`, colonne `users.bloque`) : sessions
   et abonnements aux notifications effacés, plus aucun code de connexion envoyé (même réponse qu'avant, rien n'est
   révélé) et un code déjà reçu est refusé (403 « compte bloqué ») ; **Débloquer** rétablit l'accès.
-  **Supprimer** (`DELETE …/{id}`, adresse à recopier) : comme la suppression par le membre lui-même. Le compte
+  **Supprimer** (`DELETE …/{id}`, adresse à recopier) : efface les mêmes données que la purge d'une suppression
+  demandée par le membre, mais **immédiatement**, sans délai de grâce. Un compte dont le membre a demandé la
+  suppression porte la mention « Suppression programmée le JJ/MM/AAAA » (`suppression_prevue_le`). Le compte
   propriétaire ne peut être ni bloqué ni supprimé.
 - **Fiches** : fiches signalées et fiches proposées (« à vérifier »), ouvertes dans la fiche du Wiki avec les outils
   de modération habituels.
@@ -350,7 +388,8 @@ v0.4.1, qui ne savait plus créer de session ; la migration 13 rend ces colonnes
    affiche les commandes sans rien modifier ; `SANS_REDEPLOIEMENT=1` change seulement la variable
    (jour de release, avant `vercel --prod`). En local, le même réglage se fait dans `.env.local`.
 3. Variables d'environnement (voir `.env.example`) : `SESSION_SECRET`, `RESEND_API_KEY`,
-   `MAIL_FROM`, `OWNER_EMAIL`. Supprime `API_TOKEN`, devenu inutile.
+   `MAIL_FROM`, `OWNER_EMAIL`, `CRON_SECRET` (purge quotidienne des comptes supprimés, voir « Suppression du
+   compte »). Supprime `API_TOKEN`, devenu inutile.
    La page de maintenance n'affiche ni date ni compte à rebours : `VITE_MAINTENANCE_START_DATE` et
    `VITE_MAINTENANCE_TARGET_DATE` ne servent plus.
 4. Compte **Resend** pour l'envoi des codes. Configure `MAIL_FROM` avec une adresse d'un

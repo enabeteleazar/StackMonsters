@@ -26,9 +26,11 @@ Réglages, mais tu ne pourras alors plus faire d'échanges.
 Quand vous avez validé l'échange tous les deux, la canette part de la collection de l'un (−1) et arrive dans
 celle de l'autre (+1), automatiquement. Rien ne change tant qu'un seul a validé.
 
-**Ma conversation a disparu.** (0.7.1)
-Une conversation peut disparaître si l'autre membre a supprimé son compte : ses messages sont effacés avec lui.
-Ta collection n'est pas touchée.
+**Ma conversation a disparu.** (0.7.1 ; délai de 30 jours : version suivante, #3)
+Une conversation peut disparaître si l'autre membre a demandé la suppression de son compte : elle est masquée
+tout de suite (une mise en relation ou une conversation en cours est annulée), puis effacée avec son compte
+30 jours plus tard. S'il annule sa suppression d'ici là, un échange déjà terminé réapparaît ; un échange annulé
+le reste. Ta collection n'est pas touchée.
 
 **Une conversation est fermée, je ne peux plus écrire.** (0.7.0)
 L'un de vous deux a signalé l'autre : la conversation reste lisible, mais plus personne n'y écrit, et l'équipe
@@ -41,10 +43,20 @@ Il n'apparaît pas pour une canette qui est déjà dans ta collection.
 
 ## Compte
 
-**Comment je supprime mon compte ?** (0.7.1)
-Réglages → « Supprimer mon compte », puis recopie ton adresse pour confirmer. Ton compte, ta collection et tes
-sessions sur tous tes appareils sont effacés immédiatement. Tu peux aussi écrire à contact@stackmonsters.fr.
-(En 0.7.0, le bouton n'existe pas : écrire à contact@stackmonsters.fr.)
+**Comment je supprime mon compte ?** (0.7.1 ; délai de 30 jours : version suivante, #3)
+Réglages → « Supprimer mon compte », puis recopie ton adresse pour confirmer (« Supprimer dans 30 jours »). Ton
+compte est désactivé tout de suite : tu es déconnecté de tous tes appareils, la copie hors ligne de l'appareil
+est effacée, les autres membres ne voient plus ta collection, tes doubles ni tes recherches, et tes échanges en
+cours sont annulés. L'effacement définitif (compte, collection, échanges, messages) a lieu 30 jours plus tard ;
+la date est affichée avant de confirmer. Tu peux aussi écrire à contact@stackmonsters.fr.
+(En 0.7.0, le bouton n'existe pas : écrire à contact@stackmonsters.fr. En 0.7.1, l'effacement est immédiat.)
+
+**J'ai supprimé mon compte par erreur.** (version suivante, #3)
+Reconnecte-toi avec la même adresse (code par e-mail) avant la date annoncée : l'appli affiche « Ton compte sera
+supprimé le JJ/MM/AAAA » ; choisis « Annuler la suppression ». Tu retrouves ton compte et ta collection tels
+quels ; seuls les échanges en cours au moment de la demande restent annulés. « Créer un compte » avec la même
+adresse mène au même écran. Après la date, le compte est effacé et rien ne peut être récupéré (pas de
+sauvegarde).
 
 **La suppression de mon compte est refusée.** (0.7.1)
 L'appli affiche : « Un signalement te concernant est en cours d'examen : écris à contact@stackmonsters.fr pour
@@ -84,7 +96,8 @@ visé par un signalement non traité, pour qui l'appli refuse la suppression (0.
    donnée). Jamais dans une issue GitHub.
 2. **Examen** : Eleazar traite le signalement dans l'Administration (« Marquer comme traité », ou blocage).
 3. **Suppression** : une fois le signalement traité, le membre peut supprimer son compte lui-même depuis les
-   Réglages ; sinon Eleazar le supprime depuis Administration → Comptes. Confirmer au membre par e-mail.
+   Réglages (effacement 30 jours plus tard, annulable) ; sinon Eleazar le supprime depuis Administration →
+   Comptes (immédiat, sans délai de grâce). Confirmer au membre par e-mail.
 4. **Relance** : si la demande est ouverte depuis plus de **3 semaines**, la QA prévient le chef de projet pour
    qu'elle soit close avant la fin du mois.
 
