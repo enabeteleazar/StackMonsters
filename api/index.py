@@ -1192,12 +1192,17 @@ def _effacer_compte(cx: psycopg.Connection, user_id: int, email: str) -> None:
 
 def purger_comptes(cx: psycopg.Connection) -> int:
     """Efface les comptes dont le délai de grâce est écoulé ; un compte par transaction. Idempotent : relancé, il ne
-    trouve plus rien ; deux lancements simultanés ne se gênent pas (SKIP LOCKED). Jamais le compte propriétaire."""
+    trouve plus rien ; deux lancements simultanés ne se gênent pas (SKIP LOCKED). Jamais le compte propriétaire.
+
+    BUG-01 (recette 0.7.1, décision option a) : l'effacement d'un compte est reporté tant qu'un signalement qu'il a
+    écrit n'est pas traité, sinon la cascade effacerait le signalement et sa conversation avant l'examen. Le compte
+    reste désactivé ; la purge suivante le reprend une fois le signalement traité."""
     effaces = 0
     while True:
         with cx.transaction():
             r = cx.execute(
                 "SELECT id, email FROM users WHERE suppression_prevue_le <= now() AND email <> %s "
+                "AND NOT EXISTS (SELECT 1 FROM signalements_membres s WHERE s.auteur = users.id AND s.traite IS NULL) "
                 "ORDER BY suppression_prevue_le, id LIMIT 1 FOR UPDATE SKIP LOCKED",
                 (os.environ.get("OWNER_EMAIL", "").strip().lower(),),  # "" : aucune adresse ne correspond
             ).fetchone()

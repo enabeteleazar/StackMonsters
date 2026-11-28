@@ -102,7 +102,7 @@ export default function Confidentialite() {
                 vos messages sont conservés et visibles de vous deux seulement, et ton adresse e-mail n’est jamais
                 montrée. « Annuler » arrête la mise en relation sans prévenir l’autre. Ces échanges et messages sont
                 masqués dès que l’un de vous deux demande la suppression de son compte (les échanges en cours sont
-                annulés), puis effacés avec ce compte 30 jours plus tard ; ils ne sont plus proposés si le partage des
+                annulés), puis effacés avec ce compte au moins 30 jours plus tard ; ils ne sont plus proposés si le partage des
                 doublons est coupé.
               </p>
               <p>
@@ -132,7 +132,8 @@ export default function Confidentialite() {
                 <li>
                   Compte et collection : jusqu’à la suppression du compte. Quand tu la demandes, ils sont conservés
                   30 jours (compte désactivé, invisible des autres membres) pour que tu puisses annuler, puis effacés
-                  définitivement.
+                  définitivement, sauf signalement en cours d’examen : si tu as signalé un membre et que ce
+                  signalement n’est pas encore traité, l’effacement attend la fin de son examen.
                 </li>
                 <li>Sessions : 30 jours sans utilisation, 90 jours au plus après la connexion, ou jusqu’à la déconnexion.</li>
                 <li>Codes de connexion : une heure environ ; compteurs de limitation (empreintes, jamais l’IP en clair) : 24 heures au plus.</li>
@@ -178,7 +179,8 @@ export default function Confidentialite() {
                 Dans Réglages, tu peux changer ton choix sur la mesure d’audience et supprimer ton compte (tu peux aussi
                 écrire à <Contact />). La demande désactive aussitôt ton compte et ferme tes sessions sur tous tes
                 appareils ; ton compte, ta collection (notes et photos comprises), tes échanges et tes messages sont
-                conservés 30 jours, invisibles des autres membres, puis effacés définitivement. D’ici là, tu peux
+                conservés 30 jours, invisibles des autres membres, puis effacés définitivement (sauf signalement en
+                cours d’examen : l’effacement attend la fin de l’examen d’un signalement que tu as fait). D’ici là, tu peux
                 annuler en te reconnectant avec ton adresse. Les contributions au Wiki, qui n’ont jamais été liées à
                 ton compte, restent anonymes. Exception : tant qu’un signalement te concernant est en cours d’examen, la
                 suppression depuis les Réglages est refusée et se fait en écrivant à <Contact />, pour que le

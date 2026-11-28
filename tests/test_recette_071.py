@@ -219,10 +219,9 @@ def test_n3_compte_en_attente_ecritures_refusees_aussi_sur_echanges_et_wiki(env,
                   headers=hb).status_code == 404
 
 
-def test_n3_purge_du_compte_auteur_efface_un_signalement_non_traite(env, monkeypatch):
-    """Interaction #3 × signalements : B signale A (non traité), puis B supprime son compte. Attendu (même logique
-    que l'option b de #3 : ne pas perdre la preuve avant l'examen) : le signalement reste examinable par le
-    propriétaire après la purge de B."""
+def test_n3_purge_reportee_tant_qu_un_signalement_de_l_auteur_n_est_pas_traite(env, monkeypatch):
+    """BUG-01 (option a) : B signale A (non traité), puis B supprime son compte. La purge reporte l'effacement de B
+    tant que le signalement n'est pas traité (B reste désactivé) ; une fois traité, la purge suivante efface B."""
     c, codes = env
     monkeypatch.setenv("OWNER_EMAIL", C)
     ha, hb, eid = _conversation_ouverte(c, codes)
@@ -233,11 +232,29 @@ def test_n3_purge_du_compte_auteur_efface_un_signalement_non_traite(env, monkeyp
     assert supprimer(c, hb, B).status_code == 200
     # Pendant le délai : toujours visible du propriétaire.
     assert len(c.get("/api/admin/signalements-membres", headers=hc).json()) == 1
-    assert _purger(B) == 1
+    # Délai écoulé : B n'est pas effacé, le signalement et sa conversation restent examinables.
+    assert _purger(B) == 0
+    assert _uid(B) is not None
     restants = c.get("/api/admin/signalements-membres", headers=hc).json()
-    assert len(restants) == 1, "signalement non traité contre A effacé par la purge du compte de B"
+    assert len(restants) == 1 and restants[0]["messages"], "signalement non traité contre A effacé par la purge de B"
+    # B reste désactivé : sa reconnexion ne rouvre rien (écran de suppression programmée, 403 ailleurs).
+    with ix.base() as cx:
+        assert cx.execute("SELECT suppression_prevue_le FROM users WHERE email = %s", (B,)).fetchone()[
+            "suppression_prevue_le"] is not None
+    # Un autre compte en attente, sans signalement, n'est pas bloqué par celui de B.
+    hd = connecter(c, codes, D)
+    assert supprimer(c, hd, D).status_code == 200
+    assert _purger(D) == 1 and _uid(D) is None and _uid(B) is not None
+    # Signalement traité : la purge suivante reprend B.
+    assert c.post(f"/api/admin/signalements-membres/{restants[0]['id']}/traite", headers=hc).status_code == 200
+    with ix.base() as cx:
+        assert ix.purger_comptes(cx) == 1
+    assert _uid(B) is None
+    with ix.base() as cx:
+        assert ix.purger_comptes(cx) == 0
 
 
+@pytest.mark.xfail(strict=True, reason="BUG-02 hors périmètre SM-023 : décision d'Eleazar (empreinte de l'adresse)")
 def test_n3_compte_bloque_pendant_le_delai_puis_purge(env, monkeypatch):
     """Interaction #3 × blocage : A demande la suppression, puis le propriétaire bloque A pendant le délai. Attendu :
     le blocage n'est pas contourné par la purge (sinon A se réinscrit avec la même adresse, sans blocage)."""

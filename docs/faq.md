@@ -48,7 +48,8 @@ Réglages → « Supprimer mon compte », puis recopie ton adresse pour confirme
 compte est désactivé tout de suite : tu es déconnecté de tous tes appareils, la copie hors ligne de l'appareil
 est effacée, les autres membres ne voient plus ta collection, tes doubles ni tes recherches, et tes échanges en
 cours sont annulés. L'effacement définitif (compte, collection, échanges, messages) a lieu 30 jours plus tard ;
-la date est affichée avant de confirmer. Tu peux aussi écrire à contact@stackmonsters.fr.
+la date est affichée avant de confirmer. Exception : si tu as signalé un membre et que ce signalement est encore en
+cours d'examen, l'effacement attend la fin de l'examen (le compte reste désactivé d'ici là). Tu peux aussi écrire à contact@stackmonsters.fr.
 (En 0.7.0, le bouton n'existe pas : écrire à contact@stackmonsters.fr.)
 
 **J'ai supprimé mon compte par erreur.** (0.7.1)
