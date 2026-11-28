@@ -392,6 +392,16 @@ test('N4 : mention « En cours de vérification » lisible et sans débordement'
   const carte = page.locator('.wiki-carte').filter({ hasText: nom.slice(0, 20) })
   await expect(carte.getByText('En cours de vérification')).toBeVisible()
   await sansDebordement(page)
+  // c6 : à 320 px de large, pastille en 9 px au moins, contenue dans la vignette de la carte.
+  await page.setViewportSize({ width: 320, height: 568 })
+  const pastille = carte.locator('.badge-moderation.verification')
+  expect(await pastille.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(9)
+  const [bp, bc] = [(await pastille.boundingBox())!, (await carte.boundingBox())!]
+  expect(bp.x).toBeGreaterThanOrEqual(bc.x)
+  expect(bp.x + bp.width).toBeLessThanOrEqual(bc.x + bc.width + 0.5)
+  expect(await pastille.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), 'texte de la pastille rogné').toBe(true)
+  await sansDebordement(page)
+  await capture(page, 'c6-pastille-320')
   await carte.click()
   await expect(page.getByRole('status').filter({ hasText: 'En cours de vérification' })).toBeInViewport()
   await sansDebordement(page)
