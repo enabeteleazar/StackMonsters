@@ -18,6 +18,9 @@ const SORTIE_PWA = 'e2e-results/pwa'
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '*.e2e.ts', // nom distinct : Vitest ne doit pas exécuter ces fichiers
+  // Les parcours « ordinateur » (recette 0.7.1) exigent un profil bureau : ils ne tournent qu'avec
+  // playwright.recette.config.ts (projets desktop-1366), jamais sous le profil Pixel 7 de cette config.
+  testIgnore: /ordinateur/,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
   // Animations réduites (l'appli respecte prefers-reduced-motion) : les fumées floutées et animées en boucle de
