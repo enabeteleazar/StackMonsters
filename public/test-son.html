@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Test son pschitt (temporaire)</title>
+<style>
+  :root { color-scheme: light dark; --fond: #f6f6f4; --texte: #1b1b1b; --carte: #fff; --bord: #d8d8d2; --accent: #1f6feb; --alerte: #b3261e; }
+  @media (prefers-color-scheme: dark) { :root { --fond: #151515; --texte: #eee; --carte: #222; --bord: #3a3a3a; --accent: #6ea8ff; --alerte: #ff8a80; } }
+  body { margin: 0; padding: 16px; background: var(--fond); color: var(--texte); font: 16px/1.4 system-ui, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; }
+  .bandeau { border: 2px solid var(--alerte); color: var(--alerte); border-radius: 8px; padding: 8px 12px; font-weight: 600; }
+  .son { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 12px; margin: 12px 0; }
+  .son h2 { margin: 0 0 4px; font-size: 1.05rem; }
+  .son p { margin: 0 0 10px; font-size: .9rem; opacity: .8; }
+  .boutons { display: flex; gap: 8px; flex-wrap: wrap; }
+  button { flex: 1 1 140px; min-height: 48px; font: inherit; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  button.second { background: transparent; color: var(--accent); }
+  #etat { font-size: .85rem; opacity: .8; min-height: 1.4em; }
+</style>
+</head>
+<body>
+<main>
+  <p class="bandeau">Page TEMPORAIRE — ticket #50 (choix du son de lecture). Elle sera supprimée avant fusion.</p>
+  <h1>Écoute : « pschitt » de canette</h1>
+  <p>« Web Audio » joue le son comme le lecteur (decodeAudioData) ; « &lt;audio&gt; » teste le repli. Sur iPhone, le bouton silence coupe Web Audio.</p>
+  <section class="son" data-fichier="test-son/pschitt-a.wav">
+    <h2>A — sec et court</h2>
+    <p>Clic de languette + pschitt bref. 0,24 s · 10,4 ko</p>
+  </section>
+  <section class="son" data-fichier="test-son/pschitt-b.wav">
+    <h2>B — gazeux et plus long</h2>
+    <p>Clic doux, souffle large qui s'éteint lentement, pétillement. 0,45 s · 14,1 ko</p>
+  </section>
+  <section class="son" data-fichier="test-son/pschitt-c.wav">
+    <h2>C — clic métallique + souffle léger</h2>
+    <p>Résonances d'aluminium nettes, souffle discret. 0,30 s · 13,0 ko</p>
+  </section>
+  <section class="son" data-fichier="test-son/bip-actuel.wav">
+    <h2>Bip actuel (référence)</h2>
+    <p>Son utilisé aujourd'hui par le lecteur. 0,09 s · 3,9 ko</p>
+  </section>
+  <p id="etat" role="status"></p>
+</main>
+<script src="test-son.js"></script>
+</body>
+</html>
