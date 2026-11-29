@@ -1,4 +1,5 @@
-// Page TEMPORAIRE du ticket #50 : écoute des variantes de « pschitt ». À supprimer avant fusion.
+// Page TEMPORAIRE des tickets #50 et #51 : écoute des variantes de « pschitt » et aperçu de l'onde de validation.
+// À supprimer avant fusion.
 ;(function () {
   var etat = document.getElementById('etat')
   var ctx = null
@@ -24,23 +25,84 @@
     })
   }
 
+  function tampon(c, url) {
+    return tampons[url] || (tampons[url] = fetch(url).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status)
+      return r.arrayBuffer()
+    }).then(function (b) { return decoder(c, b) }))
+  }
+
+  function lancer(c, buf) {
+    var s = c.createBufferSource()
+    s.buffer = buf
+    s.connect(c.destination)
+    s.start()
+  }
+
   function jouerWebAudio(url) {
     var c = contexte() // synchrone, pendant le geste
     if (!c) return dire('Web Audio indisponible sur ce navigateur.')
     var t0 = performance.now()
-    ;(tampons[url] || (tampons[url] = fetch(url).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status)
-      return r.arrayBuffer()
-    }).then(function (b) { return decoder(c, b) })))
+    tampon(c, url)
       .then(function (buf) {
-        var s = c.createBufferSource()
-        s.buffer = buf
-        s.connect(c.destination)
-        s.start()
+        lancer(c, buf)
         dire('Web Audio : ' + url + ' (' + buf.duration.toFixed(2) + ' s, ' + buf.sampleRate + ' Hz), lancé en ' + Math.round(performance.now() - t0) + ' ms')
       })
       .catch(function (e) { delete tampons[url]; dire('Échec Web Audio : ' + e) })
   }
+
+  /* ---------- Aperçu de l'onde (#51), même géométrie et mêmes durées que src/onde.ts ---------- */
+  var DUREE_ONDE = 450
+  var DUREE_FLASH = 260
+
+  function onde(origine, reduit) {
+    var el = document.createElement('div')
+    el.className = reduit ? 'onde-validation onde-reduite' : 'onde-validation'
+    el.setAttribute('aria-hidden', 'true')
+    if (!reduit) {
+      var L = window.innerWidth, H = window.innerHeight
+      var r = origine.getBoundingClientRect()
+      var x = r.left + r.width / 2, y = r.top + r.height / 2
+      var rayon = Math.ceil(Math.hypot(Math.max(x, L - x), Math.max(y, H - y)))
+      el.style.left = Math.round(x - rayon) + 'px'
+      el.style.top = Math.round(y - rayon) + 'px'
+      el.style.width = el.style.height = rayon * 2 + 'px'
+    }
+    document.body.appendChild(el)
+    setTimeout(function () { el.remove() }, (reduit ? DUREE_FLASH : DUREE_ONDE) + 80)
+  }
+
+  function voirAnimation() {
+    var url = document.getElementById('anim-son').value
+    var reduit = document.getElementById('anim-reduit').checked
+    var c = url ? contexte() : null // synchrone, pendant le geste
+    // Le son est chargé avant de jouer l'ensemble, comme dans l'appli (bip préchargé) : son, onde et vibration
+    // partent ainsi au même instant.
+    var pret = c ? tampon(c, url) : Promise.resolve(null)
+    pret.then(function (buf) {
+      var scene = document.createElement('div')
+      scene.className = 'scene'
+      scene.setAttribute('aria-hidden', 'true')
+      var fenetre = document.createElement('div')
+      fenetre.className = 'fenetre'
+      scene.appendChild(fenetre)
+      document.body.appendChild(scene)
+      // Une image plus tard : la scène est affichée, comme la caméra au moment de la lecture.
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          onde(scene, reduit)
+          if (buf) lancer(c, buf)
+          try { if (navigator.vibrate) navigator.vibrate([80, 60, 80]) } catch (e) { /* sans vibration */ }
+          dire('Animation ' + (reduit ? 'réduite (fondu)' : 'onde') + (url ? ' + ' + url : ' sans son'))
+          // Comme dans l'appli : l'écran caméra se ferme aussitôt et l'onde continue par-dessus la page (le résultat).
+          scene.classList.add('fin')
+          setTimeout(function () { scene.remove() }, 300)
+        })
+      })
+    }).catch(function (e) { delete tampons[url]; dire('Échec : ' + e) })
+  }
+
+  document.getElementById('anim-jouer').addEventListener('click', voirAnimation)
 
   function jouerElement(url) {
     var a = new Audio(url)

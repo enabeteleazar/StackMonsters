@@ -11,18 +11,34 @@
   body { margin: 0; padding: 16px; background: var(--fond); color: var(--texte); font: 16px/1.4 system-ui, sans-serif; }
   main { max-width: 560px; margin: 0 auto; }
   .bandeau { border: 2px solid var(--alerte); color: var(--alerte); border-radius: 8px; padding: 8px 12px; font-weight: 600; }
-  .son { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 12px; margin: 12px 0; }
-  .son h2 { margin: 0 0 4px; font-size: 1.05rem; }
-  .son p { margin: 0 0 10px; font-size: .9rem; opacity: .8; }
+  .son, .anim { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 12px; margin: 12px 0; }
+  .son h2, .anim h2 { margin: 0 0 4px; font-size: 1.05rem; }
+  .son p, .anim p { margin: 0 0 10px; font-size: .9rem; opacity: .8; }
   .boutons { display: flex; gap: 8px; flex-wrap: wrap; }
   button { flex: 1 1 140px; min-height: 48px; font: inherit; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
   button.second { background: transparent; color: var(--accent); }
   #etat { font-size: .85rem; opacity: .8; min-height: 1.4em; }
+  .anim label { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: .95rem; }
+  .anim select { flex: 1; min-height: 40px; font: inherit; border-radius: 8px; }
+  /* Fond simulant l'écran caméra, le temps de l'animation. */
+  .scene { position: fixed; inset: 0; z-index: 100; background: radial-gradient(60% 40% at 50% 45%, #2b2f26, #050603); display: flex; align-items: center; justify-content: center; transition: opacity .25s ease-out; }
+  .scene.fin { opacity: 0; }
+  .scene .fenetre { width: min(78vw, 340px); aspect-ratio: 1.6; border: 4px solid #9EE818; border-radius: 22px; box-shadow: 0 0 18px rgba(158,232,24,.6); }
+  /* Copie conforme de l'onde de l'appli (src/styles.css, #51). */
+  .onde-validation{position:fixed;z-index:200;pointer-events:none;border-radius:50%;
+    background:radial-gradient(closest-side,rgba(198,255,77,.55) 0,rgba(158,232,24,.26) 30%,rgba(158,232,24,0) 48%,
+      rgba(158,232,24,0) 68%,rgba(158,232,24,.7) 86%,rgba(198,255,77,.9) 92%,rgba(158,232,24,0) 100%);
+    transform:scale(.04);opacity:0;will-change:transform,opacity;
+    animation:onde-validation .45s cubic-bezier(.2,.7,.3,1) forwards}
+  @keyframes onde-validation{0%{transform:scale(.04);opacity:1}60%{opacity:.85}100%{transform:scale(1);opacity:0}}
+  .onde-validation.onde-reduite{inset:0;border-radius:0;transform:none;background:rgba(158,232,24,.3);
+    animation:onde-flash .26s ease-out forwards}
+  @keyframes onde-flash{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
 </style>
 </head>
 <body>
 <main>
-  <p class="bandeau">Page TEMPORAIRE — ticket #50 (choix du son de lecture). Elle sera supprimée avant fusion.</p>
+  <p class="bandeau">Page TEMPORAIRE — tickets #50 et #51 (choix du son de lecture, onde de validation). Elle sera supprimée avant fusion.</p>
   <h1>Écoute : « pschitt » de canette</h1>
   <p>« Web Audio » joue le son comme le lecteur (decodeAudioData) ; « &lt;audio&gt; » teste le repli. Sur iPhone, le bouton silence coupe Web Audio.</p>
   <section class="son" data-fichier="test-son/pschitt-a.wav">
@@ -40,6 +56,19 @@
   <section class="son" data-fichier="test-son/bip-actuel.wav">
     <h2>Bip actuel (référence)</h2>
     <p>Son utilisé aujourd'hui par le lecteur. 0,09 s · 3,9 ko</p>
+  </section>
+  <section class="anim">
+    <h2>Voir l'animation (#51)</h2>
+    <p>Onde verte de validation, jouée comme dans le lecteur, avec le son choisi.</p>
+    <label>Son <select id="anim-son">
+      <option value="test-son/pschitt-a.wav">A — sec et court</option>
+      <option value="test-son/pschitt-b.wav">B — gazeux et plus long</option>
+      <option value="test-son/pschitt-c.wav">C — clic métallique + souffle léger</option>
+      <option value="test-son/bip-actuel.wav">Bip actuel</option>
+      <option value="">Sans son</option>
+    </select></label>
+    <label><input type="checkbox" id="anim-reduit"> Simuler « réduire les animations » (fondu vert seul)</label>
+    <div class="boutons"><button type="button" id="anim-jouer">Voir l'animation</button></div>
   </section>
   <p id="etat" role="status"></p>
 </main>

@@ -1224,3 +1224,19 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
 .admin-accueil-actif{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
 .admin-accueil-actif input{width:22px;height:22px;accent-color:var(--acide,#9ee818)}
 .admin-test-resultat{margin:0;padding:10px 14px;border-radius:14px;border:1px solid rgba(158,232,24,.35);font-size:14px;line-height:1.45}
+
+/* ============ onde de validation à la lecture d'un code-barres (#51, voir src/onde.ts) ============ */
+/* Halo vert acide qui part du centre de l'image caméra : seuls transform et opacity sont animés (composition GPU).
+   Posé sur <body> au-dessus de tout, sans pointeur : il se joue pendant que le résultat s'ouvre. */
+.onde-validation{position:fixed;z-index:200;pointer-events:none;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(198,255,77,.55) 0,rgba(158,232,24,.26) 30%,rgba(158,232,24,0) 48%,
+    rgba(158,232,24,0) 68%,rgba(158,232,24,.7) 86%,rgba(198,255,77,.9) 92%,rgba(158,232,24,0) 100%);
+  transform:scale(.04);opacity:0;will-change:transform,opacity;
+  animation:onde-validation .45s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes onde-validation{0%{transform:scale(.04);opacity:1}60%{opacity:.85}100%{transform:scale(1);opacity:0}}
+/* Mouvement réduit : un simple fondu vert bref, plein écran, sans déplacement ni agrandissement. */
+.onde-validation.onde-reduite{inset:0;border-radius:0;transform:none;background:rgba(158,232,24,.3);
+  animation:onde-flash .26s ease-out forwards}
+@keyframes onde-flash{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
+/* La règle générale « animation:none!important » du mouvement réduit ne doit pas éteindre ce fondu. */
+@media (prefers-reduced-motion:reduce){.onde-validation.onde-reduite{animation:onde-flash .26s ease-out forwards!important}}

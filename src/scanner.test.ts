@@ -200,6 +200,43 @@ describe('scanner complet (piste simulée)', () => {
     s.arreter()
   })
 
+  it('onde verte (#51) : une seule par lecture, au même instant que la vibration, avant l’ouverture du résultat', async () => {
+    vi.useFakeTimers()
+    const p = piste(ANDROID)
+    const nav = navigateur(p, async () => [{ rawValue: '3017620422003', format: 'ean_13' }])
+    const ondes: { className: string }[] = []
+    let ondesALaVibration = -1
+    nav.vibrate.mockImplementation(() => {
+      ondesALaVibration = ondes.length
+      return true
+    })
+    vi.stubGlobal('document', {
+      body: { appendChild: (e: { className: string }) => ondes.push(e) },
+      createElement: () => ({ className: '', style: {}, setAttribute: () => {}, remove: () => {} }),
+    })
+    let ondesAuCode = -1
+    const s = await scanner.demarrerScanner(options(nav.video, vi.fn(() => (ondesAuCode = ondes.length))))
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(ondes).toHaveLength(1)
+    expect(ondes[0].className).toBe('onde-validation')
+    expect(ondesALaVibration).toBe(1)
+    expect(ondesAuCode).toBe(1)
+    s.arreter()
+  })
+
+  it('aucune lecture confirmée : aucune onde', async () => {
+    vi.useFakeTimers()
+    const p = piste(ANDROID)
+    const nav = navigateur(p, async () => [])
+    const appendChild = vi.fn()
+    vi.stubGlobal('document', { body: { appendChild }, createElement: () => ({ style: {}, setAttribute: () => {} }) })
+    const s = await scanner.demarrerScanner(options(nav.video))
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(appendChild).not.toHaveBeenCalled()
+    expect(nav.vibrate).not.toHaveBeenCalled()
+    s.arreter()
+  })
+
   it('Android : mise au point continue demandée, lampe et zoom réglés sans s’effacer l’un l’autre', async () => {
     const p = piste(ANDROID)
     const nav = navigateur(p, () => new Promise(() => {}))
