@@ -108,8 +108,8 @@ export default function App() {
     if (!echanges || !emailUtilisateur || vue === 'echanges') return null
     const vues = popupsVues(emailUtilisateur)
     return notificationsAMontrer(echanges).find((n) => !vues.has(n.cle)) ?? null
-    // popupsMontrees : relire les popups vues après chaque fermeture
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Dépendances voulues (aucun linter des hooks n'est installé : à relire à la main) : popupsMontrees n'est pas lu
+    // ici, il sert à relire les popups vues (stockage local) après chaque fermeture.
   }, [echanges, emailUtilisateur, vue, popupsMontrees])
   // Sur la page Échanges, les notifications sont sous les yeux : pas de popup pour elles ensuite.
   useEffect(() => {

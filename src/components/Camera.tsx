@@ -77,7 +77,8 @@ export default function Camera({ surCode, surFermeture, surErreur }: Props) {
       scanner.current?.arreter()
       scanner.current = null
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Dépendances voulues (aucun linter des hooks n'est installé : à relire à la main) : seul [visible] relance la
+    // caméra. surCode et surErreur (props) peuvent changer à chaque rendu du parent ; les ajouter couperait et relancerait le flux vidéo.
   }, [visible])
 
   const basculerLampe = async () => {
