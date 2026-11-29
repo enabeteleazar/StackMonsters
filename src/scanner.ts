@@ -1,7 +1,7 @@
 import { normaliserLecture } from './codeBarres'
 import { LECTURES_CONFIRMATION } from './config'
 import urlSon from './assets/ouverture-canette.wav?url'
-import { jouerOnde } from './onde'
+import { jouerNeon } from './neon'
 
 /**
  * Lecture de code-barres, un seul chemin de code.
@@ -316,7 +316,7 @@ type Options = {
   surCode: (ean: string) => void
   surEtat: (message: string) => void
   surErreur: (message: string) => void
-  /** Retour sensoriel à la lecture confirmée ; par défaut onde verte, vibration et bip. */
+  /** Retour sensoriel à la lecture confirmée ; par défaut néon vert, vibration et bip. */
   retour?: () => void
 }
 
@@ -411,12 +411,12 @@ export async function demarrerScanner(o: Options): Promise<Scanner> {
   const reglage = piste ? regleur(piste, capacites) : null
   if (capacites.miseAuPoint) void reglage?.appliquer()
 
-  // Retour par défaut : onde verte depuis l'image caméra (#51), vibration et bip, au même instant.
+  // Retour par défaut : néon vert sur le pourtour de l'écran (#51), vibration et bip, au même instant.
   const confirmer = confirmateur(
     o.surCode,
     o.retour ??
       (() => {
-        jouerOnde(o.video)
+        jouerNeon()
         retourLecture()
       }),
   )

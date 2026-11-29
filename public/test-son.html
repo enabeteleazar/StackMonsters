@@ -23,21 +23,60 @@
   .scene { position: fixed; inset: 0; z-index: 100; background: radial-gradient(60% 40% at 50% 45%, #2b2f26, #050603); display: flex; align-items: center; justify-content: center; transition: opacity .25s ease-out; }
   .scene.fin { opacity: 0; }
   .scene .fenetre { width: min(78vw, 340px); aspect-ratio: 1.6; border: 4px solid #9EE818; border-radius: 22px; box-shadow: 0 0 18px rgba(158,232,24,.6); }
-  /* Copie conforme de l'onde de l'appli (src/styles.css, #51). */
-  .onde-validation{position:fixed;z-index:200;pointer-events:none;border-radius:50%;
-    background:radial-gradient(closest-side,rgba(198,255,77,.55) 0,rgba(158,232,24,.26) 30%,rgba(158,232,24,0) 48%,
-      rgba(158,232,24,0) 68%,rgba(158,232,24,.7) 86%,rgba(198,255,77,.9) 92%,rgba(158,232,24,0) 100%);
-    transform:scale(.04);opacity:0;will-change:transform,opacity;
-    animation:onde-validation .45s cubic-bezier(.2,.7,.3,1) forwards}
-  @keyframes onde-validation{0%{transform:scale(.04);opacity:1}60%{opacity:.85}100%{transform:scale(1);opacity:0}}
-  .onde-validation.onde-reduite{inset:0;border-radius:0;transform:none;background:rgba(158,232,24,.3);
-    animation:onde-flash .26s ease-out forwards}
-  @keyframes onde-flash{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
+  /* Copie conforme du néon de l'appli (src/styles.css, #51). */
+.neon-validation{position:fixed;inset:0;z-index:200;pointer-events:none;
+  /* Rayon des coins : celui de l'écran, plus grand sur les écrans à encoche (indicateur d'accueil = safe-area). */
+  --neon-r:max(34px,calc(env(safe-area-inset-bottom,0px) + 14px));
+  /* Profil du tube, du bord vers l'intérieur : cœur presque blanc, vert vif, puis halo qui s'estompe. */
+  --neon-tube:#F2FFD6 0,#F2FFD6 1px,#C6FF4D 1.5px,#C6FF4D 3px,rgba(158,232,24,.7) 4px,rgba(158,232,24,.38) 10px,
+    rgba(158,232,24,.14) 55%,rgba(158,232,24,0) 100%;
+  --neon-coin:rgba(158,232,24,0) 0,rgba(158,232,24,.14) 45%,rgba(158,232,24,.38) calc(100% - 10px),
+    rgba(158,232,24,.7) calc(100% - 4px),#C6FF4D calc(100% - 3px),#C6FF4D calc(100% - 1.5px),#F2FFD6 calc(100% - 1px),
+    #F2FFD6 100%,rgba(158,232,24,0) calc(100% + .75px);
+  animation:neon-cadre .76s linear both}
+.neon-validation>span{position:absolute;display:block;will-change:transform,opacity}
+/* Haut : la lumière part du centre et file vers les deux coins (une seule pièce, sans jointure au centre). */
+.neon-haut{top:0;left:var(--neon-r);right:var(--neon-r);height:var(--neon-r);
+  background:linear-gradient(to bottom,var(--neon-tube));animation:neon-x .12s cubic-bezier(.3,.6,.5,1) both}
+/* Coins : quarts de cercle qui prolongent le tube. */
+.neon-coin-hg,.neon-coin-hd,.neon-coin-bg,.neon-coin-bd{width:var(--neon-r);height:var(--neon-r);
+  animation:neon-allume .07s ease-out both}
+.neon-coin-hg{top:0;left:0;background:radial-gradient(circle var(--neon-r) at 100% 100%,var(--neon-coin))}
+.neon-coin-hd{top:0;right:0;background:radial-gradient(circle var(--neon-r) at 0 100%,var(--neon-coin))}
+.neon-coin-bg{bottom:0;left:0;background:radial-gradient(circle var(--neon-r) at 100% 0,var(--neon-coin))}
+.neon-coin-bd{bottom:0;right:0;background:radial-gradient(circle var(--neon-r) at 0 0,var(--neon-coin))}
+.neon-coin-hg,.neon-coin-hd{animation-delay:.1s}
+.neon-coin-bg,.neon-coin-bd{animation-delay:.34s}
+/* Côtés : la lumière « drape » l'écran, du haut vers le bas, en accélérant un peu. */
+.neon-cote-g,.neon-cote-d{top:var(--neon-r);bottom:var(--neon-r);width:var(--neon-r);transform-origin:50% 0;
+  animation:neon-y .2s cubic-bezier(.4,.1,.8,1) .15s both}
+.neon-cote-g{left:0;background:linear-gradient(to right,var(--neon-tube))}
+.neon-cote-d{right:0;background:linear-gradient(to left,var(--neon-tube))}
+/* Bas : des deux coins vers le centre, où le cadre se referme. */
+.neon-bas-g,.neon-bas-d{bottom:0;height:var(--neon-r);background:linear-gradient(to top,var(--neon-tube));
+  animation:neon-x .11s cubic-bezier(.3,.6,.5,1) .39s both}
+.neon-bas-g{left:var(--neon-r);right:50%;transform-origin:0 50%}
+.neon-bas-d{left:50%;right:var(--neon-r);transform-origin:100% 50%}
+/* Halo diffus qui s'épanouit quand le cadre se referme. */
+.neon-halo{inset:0;border-radius:var(--neon-r);
+  box-shadow:inset 0 0 calc(var(--neon-r) * 2) calc(var(--neon-r) * .3) rgba(158,232,24,.26);
+  animation:neon-allume .16s ease-out .38s both}
+@keyframes neon-x{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes neon-y{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes neon-allume{from{opacity:0}to{opacity:1}}
+/* Cadre entier : allumé, bref grésillement du tube, puis extinction en fondu. */
+@keyframes neon-cadre{0%,64%{opacity:1}67%{opacity:.45}70%{opacity:1}72.5%{opacity:.7}75%{opacity:1}100%{opacity:0}}
+/* Mouvement réduit : le liseré entier s'allume et s'éteint en fondu, sans propagation ni grésillement. */
+.neon-validation.neon-reduit{animation:neon-fondu .52s ease-in-out both}
+.neon-validation.neon-reduit>span{animation:none}
+@keyframes neon-fondu{0%{opacity:0}35%,60%{opacity:1}100%{opacity:0}}
+/* La règle générale « animation:none!important » du mouvement réduit ne doit pas éteindre ce fondu. */
+@media (prefers-reduced-motion:reduce){.neon-validation.neon-reduit{animation:neon-fondu .52s ease-in-out both!important}}
 </style>
 </head>
 <body>
 <main>
-  <p class="bandeau">Page TEMPORAIRE — tickets #50 et #51 (son de lecture, onde de validation). Elle sera supprimée avant fusion.</p>
+  <p class="bandeau">Page TEMPORAIRE — tickets #50 et #51 (son de lecture, néon de validation). Elle sera supprimée avant fusion.</p>
   <h1>Écoute : son d'ouverture de canette</h1>
   <p>Enregistrement réel retenu par Eleazar (Joseph SARDIN – LaSonotheque.org), préparé pour l'appli. « Web Audio » le joue comme le lecteur (decodeAudioData) ; « &lt;audio&gt; » teste le repli. Sur iPhone, le bouton silence coupe Web Audio.</p>
   <section class="son" data-fichier="test-son/ouverture-canette.wav">
@@ -46,8 +85,8 @@
   </section>
   <section class="anim">
     <h2>Voir l'animation (#51)</h2>
-    <p>Onde verte de validation, jouée comme dans le lecteur, avec ce son et la vibration.</p>
-    <label><input type="checkbox" id="anim-reduit"> Simuler « réduire les animations » (fondu vert seul)</label>
+    <p>Néon vert de validation sur le pourtour de l'écran, joué comme dans le lecteur, avec ce son et la vibration.</p>
+    <label><input type="checkbox" id="anim-reduit"> Simuler « réduire les animations » (liseré en fondu, sans propagation)</label>
     <div class="boutons"><button type="button" id="anim-jouer">Voir l'animation</button></div>
   </section>
   <p id="etat" role="status"></p>

@@ -1,5 +1,5 @@
-// Page TEMPORAIRE des tickets #50 et #51 : écoute du son d'ouverture de canette et aperçu de l'onde de validation.
-// À supprimer avant fusion.
+// Page TEMPORAIRE des tickets #50 et #51 : écoute du son d'ouverture de canette et aperçu du néon de validation.
+// Gardée jusqu'à validation d'Eleazar, puis supprimée avant fusion.
 ;(function () {
   var etat = document.getElementById('etat')
   var ctx = null
@@ -52,34 +52,30 @@
       .catch(function (e) { delete tampons[url]; dire('Échec Web Audio : ' + e) })
   }
 
-  /* ---------- Aperçu de l'onde (#51), même géométrie et mêmes durées que src/onde.ts ---------- */
-  var DUREE_ONDE = 450
-  var DUREE_FLASH = 260
+  /* ---------- Aperçu du néon (#51), mêmes pièces et mêmes durées que src/neon.ts ---------- */
+  var DUREE_NEON = 760
+  var DUREE_NEON_REDUIT = 520
+  var PIECES = ['haut', 'coin-hg', 'coin-hd', 'cote-g', 'cote-d', 'coin-bg', 'coin-bd', 'bas-g', 'bas-d', 'halo']
 
-  function onde(origine, reduit) {
+  function neon(reduit) {
     var el = document.createElement('div')
-    el.className = reduit ? 'onde-validation onde-reduite' : 'onde-validation'
+    el.className = reduit ? 'neon-validation neon-reduit' : 'neon-validation'
     el.setAttribute('aria-hidden', 'true')
-    if (!reduit) {
-      var L = window.innerWidth, H = window.innerHeight
-      var r = origine.getBoundingClientRect()
-      var x = r.left + r.width / 2, y = r.top + r.height / 2
-      var rayon = Math.ceil(Math.hypot(Math.max(x, L - x), Math.max(y, H - y)))
-      el.style.left = Math.round(x - rayon) + 'px'
-      el.style.top = Math.round(y - rayon) + 'px'
-      el.style.width = el.style.height = rayon * 2 + 'px'
-    }
+    PIECES.forEach(function (nom) {
+      var p = document.createElement('span')
+      p.className = 'neon-' + nom
+      el.appendChild(p)
+    })
     document.body.appendChild(el)
-    setTimeout(function () { el.remove() }, (reduit ? DUREE_FLASH : DUREE_ONDE) + 80)
+    setTimeout(function () { el.remove() }, (reduit ? DUREE_NEON_REDUIT : DUREE_NEON) + 80)
   }
 
   function voirAnimation() {
-    var url = SON
     var reduit = document.getElementById('anim-reduit').checked
-    var c = url ? contexte() : null // synchrone, pendant le geste
-    // Le son est chargé avant de jouer l'ensemble, comme dans l'appli (bip préchargé) : son, onde et vibration
+    var c = contexte() // synchrone, pendant le geste
+    // Le son est chargé avant de jouer l'ensemble, comme dans l'appli (bip préchargé) : son, néon et vibration
     // partent ainsi au même instant.
-    var pret = c ? tampon(c, url) : Promise.resolve(null)
+    var pret = c ? tampon(c, SON) : Promise.resolve(null)
     pret.then(function (buf) {
       var scene = document.createElement('div')
       scene.className = 'scene'
@@ -91,19 +87,19 @@
       // Une image plus tard : la scène est affichée, comme la caméra au moment de la lecture.
       requestAnimationFrame(function () {
         requestAnimationFrame(function () {
-          onde(scene, reduit)
+          neon(reduit)
           if (buf) lancer(c, buf)
           try { if (navigator.vibrate) navigator.vibrate([80, 60, 80]) } catch (e) { /* sans vibration */ }
-          dire('Animation ' + (reduit ? 'réduite (fondu)' : 'onde') + (buf ? ' + son' : ' (son indisponible)'))
-          // Fond sombre gardé le temps de l'onde, pour la juger comme sur l'appli (sombre) ; dans l'appli, l'écran
-          // caméra se ferme aussitôt et l'onde se joue par-dessus le résultat.
+          dire('Néon ' + (reduit ? 'réduit (fondu)' : 'drapé') + (buf ? ' + son' : ' (son indisponible)'))
+          // Fond sombre gardé le temps du néon, pour le juger comme sur l'appli (sombre) ; dans l'appli, l'écran
+          // caméra se ferme aussitôt et le néon se joue par-dessus le résultat.
           setTimeout(function () {
             scene.classList.add('fin')
             setTimeout(function () { scene.remove() }, 300)
-          }, (reduit ? DUREE_FLASH : DUREE_ONDE) + 80)
+          }, (reduit ? DUREE_NEON_REDUIT : DUREE_NEON) + 80)
         })
       })
-    }).catch(function (e) { delete tampons[url]; dire('Échec : ' + e) })
+    }).catch(function (e) { delete tampons[SON]; dire('Échec : ' + e) })
   }
 
   document.getElementById('anim-jouer').addEventListener('click', voirAnimation)
