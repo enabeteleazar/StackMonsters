@@ -1123,6 +1123,24 @@ const empreinteDuJeton = (page: Page) =>
 test.describe('PWA hors ligne : cache privé isolé par compte (#38)', () => {
   test.use({ baseURL: PWA })
 
+  test('ouvrir /robots.txt ou /sitemap.xml ne remplace pas l’appli hors ligne (K-01)', async ({ page }) => {
+    await activerServiceWorker(page)
+    // Dernières pages ouvertes en ligne : deux fichiers qui ne sont pas l'appli (navigation, comme un lien).
+    await page.goto('/robots.txt')
+    await page.goto('/sitemap.xml')
+    // La coquille gardée hors ligne est toujours la page de l'appli.
+    const coquille = await page.evaluate(async () => {
+      const r = await caches.match('/')
+      return r ? { type: r.headers.get('content-type') ?? '', debut: (await r.text()).slice(0, 200) } : null
+    })
+    expect(coquille?.type).toMatch(/^text\/html/)
+    expect(coquille?.debut).toMatch(/<!doctype html>/i)
+    await page.context().setOffline(true)
+    await page.goto('/')
+    await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
+    await page.context().setOffline(false)
+  })
+
   test('compte A puis déconnexion puis compte B : hors ligne, aucune donnée de A', async ({ page }) => {
     const nomA = `Privée A ${unique()}`
     const nomB = `Privée B ${unique()}`

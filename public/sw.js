@@ -24,6 +24,9 @@ self.addEventListener('activate', (e) => {
   )
 })
 
+const estCoquille = (u, res) =>
+  (u.pathname === '/' || u.pathname === '/index.html') && (res.headers.get('content-type') || '').startsWith('text/html')
+
 const garder = (nom, req, res) => {
   if (res.ok) {
     const copie = res.clone()
@@ -98,9 +101,10 @@ self.addEventListener('fetch', (e) => {
     return
   }
 
-  // Page : réseau d'abord (mises à jour), cache en secours.
+  // Page : réseau d'abord (mises à jour), cache en secours. Seule la page de l'appli (« / », en HTML) remplace la
+  // coquille hors ligne : ouvrir /robots.txt, /sitemap.xml ou /maintenance.html ne doit pas l'écraser (K-01).
   if (r.mode === 'navigate') {
-    e.respondWith(fetch(r).then((res) => garder(V, '/', res)).catch(() => caches.match('/')))
+    e.respondWith(fetch(r).then((res) => (estCoquille(u, res) ? garder(V, '/', res) : res)).catch(() => caches.match('/')))
     return
   }
 
