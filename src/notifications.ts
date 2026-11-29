@@ -29,7 +29,7 @@ export async function notificationsActives(): Promise<boolean> {
 
 /** sans-service-worker : le service worker n'est enregistré que sur le site en ligne (build de production),
  * pas avec ./dev.sh : aucun appareil ne peut s'y abonner. */
-export type ResultatActivation = 'active' | 'refusee' | 'indisponible' | 'sans-service-worker'
+type ResultatActivation = 'active' | 'refusee' | 'indisponible' | 'sans-service-worker'
 
 /** Demande l'autorisation (à appeler depuis un geste de l'utilisateur), abonne l'appareil et l'enregistre. */
 export async function activerNotifications(): Promise<ResultatActivation> {

@@ -22,11 +22,11 @@ export const TAILLE_BADGE = 104
 /** Plafond d'une amorce (garde-fou : animationResultat l'efface bien avant, au plus tard à PLAFOND_AMORCE). */
 export const DUREE_AMORCE_MAX = 8000
 
-export const COINS = ['hg', 'hd', 'bg', 'bd'] as const
+const COINS = ['hg', 'hd', 'bg', 'bd'] as const
 
 /** Cadre de visée relevé à la lecture : l'amorce et le résultat se placent au même endroit. */
-export type OptionsAmorce = { cadre: Rect }
-export type OptionsBadge = OptionsAmorce & { cas: Cas; total?: number | null }
+type OptionsAmorce = { cadre: Rect }
+type OptionsBadge = OptionsAmorce & { cas: Cas; total?: number | null }
 
 /** Les quatre coins, posés sur le cadre de visée, qui se resserrent sur le carré central. */
 function coins(racine: Element, cadre: Rect) {

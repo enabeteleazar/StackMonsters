@@ -25,7 +25,7 @@ export interface ElementNouveautes {
   tickets: string[]
 }
 
-export interface RubriqueNouveautes {
+interface RubriqueNouveautes {
   titre: string
   type: TypeElement
   elements: ElementNouveautes[]

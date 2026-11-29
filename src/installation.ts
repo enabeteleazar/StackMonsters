@@ -36,14 +36,14 @@ export function plateformeDe(ua: string, pointsTactiles: number): Plateforme {
 export const plateforme = (): Plateforme => plateformeDe(navigator.userAgent, navigator.maxTouchPoints ?? 0)
 
 /** Déjà ouverte depuis l'écran d'accueil : inutile de proposer l'installation. */
-export function estInstallee(): boolean {
+function estInstallee(): boolean {
   return (
     window.matchMedia?.('(display-mode: standalone)').matches === true ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
   )
 }
 
-export function invitationDejaVue(): boolean {
+function invitationDejaVue(): boolean {
   try {
     return localStorage.getItem(CLE_INVITATION) !== null
   } catch {
