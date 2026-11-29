@@ -47,15 +47,25 @@ export function cadreDeVisee(): Rect {
 
 export const centreDe = (r: Rect) => ({ x: r.x + r.largeur / 2, y: r.y + r.hauteur / 2 })
 
+/** Durées d'une animation (ms) : jouée normalement, et en mouvement réduit. */
+export type Durees = { normale: number; reduite: number }
+
+/** Joueur d'animation : le jouer renvoie l'élément posé (ou null) ; `arreter` le retire, en fondu bref si demandé. */
+export type Joueur<O> = ((options?: O) => HTMLElement | null) & { arreter: (fondu?: boolean) => void }
+
+/** Durée du fondu de sortie quand une animation est arrêtée avant sa fin (amorce remplacée par le résultat). */
+export const DUREE_SORTIE = 160
+
 /**
  * Crée le joueur d'une animation : `construire` remplit l'élément racine (déjà classé et masqué aux lecteurs
  * d'écran) et reçoit les options passées au joueur ; la racine reçoit la classe `${classe}-reduit` en mouvement réduit.
+ * Les durées peuvent dépendre des options (cas du résultat de scan, #51).
  */
 export function joueur<O = void>(
   classe: string,
-  durees: { normale: number; reduite: number },
+  durees: Durees | ((options?: O) => Durees),
   construire: (racine: HTMLElement, reduit: boolean, options?: O) => void,
-) {
+): Joueur<O> {
   let courant: { el: HTMLElement; minuteur: ReturnType<typeof setTimeout> } | null = null
 
   const retirer = () => {
@@ -65,7 +75,7 @@ export function joueur<O = void>(
     courant = null
   }
 
-  return (options?: O): HTMLElement | null => {
+  const jouer = (options?: O): HTMLElement | null => {
     try {
       if (typeof document === 'undefined' || !document.body) return null
       retirer()
@@ -75,13 +85,29 @@ export function joueur<O = void>(
       el.setAttribute('aria-hidden', 'true')
       construire(el, reduit, options)
       document.body.appendChild(el)
-      courant = { el, minuteur: setTimeout(retirer, (reduit ? durees.reduite : durees.normale) + MARGE) }
+      const d = typeof durees === 'function' ? durees(options) : durees
+      courant = { el, minuteur: setTimeout(retirer, (reduit ? d.reduite : d.normale) + MARGE) }
       return el
     } catch {
       retirer()
       return null
     }
   }
+
+  const arreter = (fondu = false) => {
+    if (!courant) return
+    if (!fondu) return retirer()
+    const { el, minuteur } = courant
+    clearTimeout(minuteur)
+    try {
+      el.classList?.add('anim-sortie')
+    } catch {
+      /* sans classList : retrait immédiat ci-dessous */
+    }
+    courant = { el, minuteur: setTimeout(retirer, DUREE_SORTIE) }
+  }
+
+  return Object.assign(jouer, { arreter })
 }
 
 /** Crée un élément avec sa classe, et l'ajoute au parent. */
@@ -101,3 +127,29 @@ export function svg(parent: Element, balise: string, attributs: Record<string, s
 }
 
 export const px = (n: number) => `${Math.round(n * 10) / 10}px`
+
+/**
+ * Résultat d'un scan, tel que l'écran de résultat le constate (#51, voir src/animationResultat.ts) :
+ * A « nouvelle » (ajoutée à la collection), B « doublon » (un exemplaire de plus compté), C « inconnue » (code
+ * absent du Wiki : rien n'est ajouté).
+ */
+export type Cas = 'nouvelle' | 'doublon' | 'inconnue'
+
+export type OptionsCas = {
+  /** Cas du résultat ; « nouvelle » par défaut. */
+  cas?: Cas
+  /** Photo de la canette (blob:, data: ou adresse du site), si elle est connue ; sinon une silhouette. */
+  photo?: string | null
+  /** Doublon : nombre d'exemplaires après l'ajout, tel que renvoyé par le serveur (« ×3 ») ; sinon « Double ». */
+  total?: number | null
+  /** Inconnue : bouton vers lequel attirer l'œil (« Ajouter au Wiki »), s'il est à l'écran. */
+  invitation?: Element | null
+  /** Nouvelle ou doublon : onglet visé ; par défaut l'onglet Collection de la barre du bas. */
+  cible?: Element | null
+  /** Joué après une amorce d'attente déjà à l'écran : l'entrée (coins du badge) n'est pas rejouée. */
+  suite?: boolean
+}
+
+/** Texte de la pastille d'un doublon : « ×N » si le serveur a donné le total, sinon « Double ». */
+export const texteDoublon = (total?: number | null) =>
+  typeof total === 'number' && Number.isFinite(total) && total >= 2 ? `×${Math.round(total)}` : 'Double'

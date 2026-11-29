@@ -11,7 +11,7 @@
 <body class="ta">
   <!-- Page TEMPORAIRE (#51) : comparaison des animations de validation du scan, à supprimer avant fusion.
        Script et styles à part (src/testAnimations.ts) : la CSP refuse les scripts inline. -->
-  <p class="ta-bandeau" role="note">Page TEMPORAIRE — ticket #51 (animation de validation du scan). Elle sera supprimée avant fusion.</p>
+  <p class="ta-bandeau" role="note">Page TEMPORAIRE #51 (animations de scan) — supprimée avant fusion.</p>
 
   <!-- Écran caméra simulé : mêmes classes que src/components/Camera.tsx, une canette en guise d'image vidéo. -->
   <div class="camera ta-camera">
@@ -28,16 +28,39 @@
   </div>
 
   <section class="ta-commandes" aria-label="Choix de l'animation">
-    <div class="ta-boutons">
-      <button type="button" data-anim="neon">Néon (actuel)</button>
-      <button type="button" data-anim="pop">Pop</button>
-      <button type="button" data-anim="eclaboussure">Éclaboussure</button>
-      <button type="button" data-anim="badge">Badge</button>
+    <!-- Grille 2 × 3 : chaque bouton simule une lecture (son), puis le résultat du scan (animation du cas). -->
+    <div class="ta-grille" role="group" aria-label="Animation selon le résultat du scan">
+      <span class="ta-entete" aria-hidden="true"></span>
+      <span class="ta-entete">A · Nouvelle</span>
+      <span class="ta-entete">B · Doublon</span>
+      <span class="ta-entete">C · Inconnue</span>
+      <span class="ta-ligne">Pop</span>
+      <button type="button" data-style="pop" data-cas="nouvelle" aria-label="Pop, nouvelle canette">Pop A</button>
+      <button type="button" data-style="pop" data-cas="doublon" aria-label="Pop, doublon">Pop B</button>
+      <button type="button" data-style="pop" data-cas="inconnue" aria-label="Pop, canette inconnue">Pop C</button>
+      <span class="ta-ligne">Badge</span>
+      <button type="button" data-style="badge" data-cas="nouvelle" aria-label="Badge, nouvelle canette">Badge A</button>
+      <button type="button" data-style="badge" data-cas="doublon" aria-label="Badge, doublon">Badge B</button>
+      <button type="button" data-style="badge" data-cas="inconnue" aria-label="Badge, canette inconnue">Badge C</button>
     </div>
+    <button type="button" class="ta-neon" data-anim="neon">Néon (actuel, à la lecture) — pour comparer</button>
     <label class="ta-case"><input type="checkbox" id="reduit"> Réduire les animations</label>
-    <label class="ta-case"><input type="checkbox" id="photo" checked> Pop : photo de la canette déjà connue</label>
-    <p class="ta-etat" id="etat" role="status">Touche une animation : elle se joue avec le son de canette.</p>
+    <label class="ta-case"><input type="checkbox" id="lent"> Réponse lente (1,2 s) : amorce d'attente</label>
+    <label class="ta-case ta-choix">Dans l’appli ici
+      <select id="appli">
+        <option value="">Néon (actuel)</option>
+        <option value="pop">Pop selon le résultat</option>
+        <option value="badge">Badge selon le résultat</option>
+      </select>
+    </label>
+    <p class="ta-etat" id="etat" role="status">Touche une case : son de canette à la lecture, puis l'animation du résultat.</p>
   </section>
+
+  <!-- Bouton du résultat « canette inconnue » (vrai libellé de l'écran de résultat), cible de l'invitation C. -->
+  <div class="ta-resultat" id="resultat-inconnue" hidden>
+    <p>Canette inconnue&nbsp;!</p>
+    <button type="button" class="btn btn-primaire" tabindex="-1">Ajouter au Wiki</button>
+  </div>
 
   <!-- Barre du bas simulée (cible de l'animation « Pop »). -->
   <nav class="nav-bas ta-nav" aria-label="Barre de navigation simulée">

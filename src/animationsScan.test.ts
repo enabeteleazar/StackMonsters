@@ -13,6 +13,7 @@ type Element = {
   setAttribute: (n: string, v: string) => void
   appendChild: (e: Element) => void
   remove: () => void
+  classList: { add: (c: string) => void }
 }
 
 type Rect = { left: number; top: number; width: number; height: number }
@@ -42,6 +43,7 @@ function dom({ reduit = false, rects = {} as Record<string, Rect> } = {}) {
         const i = corps.indexOf(e)
         if (i >= 0) corps.splice(i, 1)
       },
+      classList: { add: (c: string) => void (e.className += ` ${c}`) },
     }
     return e
   }
@@ -96,7 +98,7 @@ describe.each([0, 1, 2])('socle commun des animations (module %i)', (i) => {
     const { corps } = dom()
     const el = m().jouer() as unknown as Element
     expect(corps).toEqual([el])
-    expect(el.className).toBe(m().classe)
+    expect(el.className.split(' ')[0]).toBe(m().classe)
     expect(el.attributs['aria-hidden']).toBe('true')
     expect(m().duree).toBeGreaterThanOrEqual(600)
     expect(m().duree).toBeLessThanOrEqual(900)
@@ -129,7 +131,7 @@ describe.each([0, 1, 2])('socle commun des animations (module %i)', (i) => {
     const { corps, media } = dom({ reduit: true })
     const el = m().jouer() as unknown as Element
     expect(media).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)')
-    expect(el.className).toBe(`${m().classe} ${m().classe}-reduit`)
+    expect(el.className.split(' ').slice(0, 2)).toEqual([m().classe, `${m().classe}-reduit`])
     expect(m().reduite).toBeLessThan(m().duree)
     vi.advanceTimersByTime(m().reduite + 100)
     expect(corps).toHaveLength(0)
@@ -143,7 +145,7 @@ describe.each([0, 1, 2])('socle commun des animations (module %i)', (i) => {
         throw new Error('non pris en charge')
       },
     })
-    expect(m().jouer()?.className).toBe(m().classe)
+    expect(m().jouer()?.className.split(' ')[0]).toBe(m().classe)
   })
 })
 
@@ -156,11 +158,11 @@ describe('canette qui pop', () => {
     expect(canette.enfants[1].src).toBe('blob:photo')
   })
 
-  it('sans photo : silhouette générique seule ; « +1 » affiché sur l’onglet', () => {
+  it('sans photo : silhouette générique seule ; « +1 · Nouvelle ! » affiché sur l’onglet', () => {
     dom()
     const el = pop.jouerPop() as unknown as Element
     expect(parClasse(el, 'pop-canette')[0].enfants.map((e) => e.balise)).toEqual(['svg'])
-    expect(parClasse(el, 'pop-plus')[0].textContent).toBe('+1')
+    expect(parClasse(el, 'pop-pastille')[0].enfants.map((e) => e.textContent)).toEqual(['+1', 'Nouvelle !'])
   })
 
   it('part du cadre de visée et vise l’onglet Collection de la barre du bas', () => {
@@ -174,14 +176,14 @@ describe('canette qui pop', () => {
     // Départ (200, 375), arrivée (120, 770).
     expect(el.style['--dx']).toBe('-80px')
     expect(el.style['--dy']).toBe('395px')
-    expect(parClasse(el, 'pop-plus')[0].style.left).toBe('120px')
+    expect(parClasse(el, 'pop-pastille')[0].style.left).toBe('120px')
   })
 
   it('sans barre du bas : vise la place habituelle de l’onglet (2e sur 5)', () => {
     dom()
     const el = pop.jouerPop() as unknown as Element
-    expect(parClasse(el, 'pop-plus')[0].style.left).toBe('120px')
-    expect(parClasse(el, 'pop-plus')[0].style.top).toBe('766px')
+    expect(parClasse(el, 'pop-pastille')[0].style.left).toBe('120px')
+    expect(parClasse(el, 'pop-pastille')[0].style.top).toBe('766px')
   })
 })
 
@@ -238,5 +240,250 @@ describe('badge de validation', () => {
     expect(parClasse(el, 'badge-coin')).toHaveLength(0)
     expect(parClasse(el, 'badge-reflet')).toHaveLength(0)
     expect(parClasse(el, 'badge-coche')).toHaveLength(1)
+  })
+})
+
+// ---------- Animations selon le RÉSULTAT du scan (#51) : A nouvelle, B doublon, C inconnue ----------
+
+const classes = (e: Element) => e.className.split(' ')
+const textes = (e: Element, classe: string) => parClasse(e, classe).map((x) => x.textContent)
+const bouton = (r: Rect) => ({ getBoundingClientRect: () => r }) as unknown as globalThis.Element
+
+describe('pop selon le résultat', () => {
+  it('A nouvelle : photo, vol vers l’onglet Collection, pastille verte « +1 · Nouvelle ! »', () => {
+    dom()
+    const el = pop.jouerPop({ cas: 'nouvelle', photo: '/images/demo.webp' }) as unknown as Element
+    expect(classes(el)).toContain('pop-nouvelle')
+    expect(parClasse(el, 'pop-photo')[0].src).toBe('/images/demo.webp')
+    expect(parClasse(el, 'pop-double')).toHaveLength(0)
+    expect(el.style['--dx']).toBeDefined()
+    expect(parClasse(el, 'pop-pastille')[0].enfants.map((e) => e.textContent)).toEqual(['+1', 'Nouvelle !'])
+  })
+
+  it('B doublon : deux canettes (dédoublement) avec la photo, pastille « ×N · Double » au total donné', () => {
+    dom()
+    const el = pop.jouerPop({ cas: 'doublon', photo: 'blob:p', total: 3 }) as unknown as Element
+    expect(classes(el)).toContain('pop-doublon')
+    expect(parClasse(el, 'pop-double')).toHaveLength(1)
+    expect(parClasse(el, 'pop-photo').map((e) => e.src)).toEqual(['blob:p', 'blob:p'])
+    expect(parClasse(el, 'pop-pastille')[0].enfants.map((e) => e.textContent)).toEqual(['×3', 'Double'])
+    expect(el.style['--dy']).toBeDefined()
+  })
+
+  it('B doublon sans total connu : « Double », jamais un nombre inventé', () => {
+    dom()
+    const el = pop.jouerPop({ cas: 'doublon' }) as unknown as Element
+    expect(parClasse(el, 'pop-pastille')[0].enfants[0].textContent).toBe('Double')
+  })
+
+  it('C inconnue : silhouette « ? », sans photo, sans pastille ni vol vers la collection ; anneau sur le bouton', () => {
+    dom()
+    const el = pop.jouerPop({
+      cas: 'inconnue',
+      photo: 'blob:ignoree',
+      invitation: bouton({ left: 16, top: 600, width: 368, height: 50 }),
+    }) as unknown as Element
+    expect(classes(el)).toContain('pop-inconnue')
+    expect(textes(el, 'pop-question')).toEqual(['?'])
+    expect(parClasse(el, 'pop-photo')).toHaveLength(0)
+    expect(parClasse(el, 'pop-pastille')).toHaveLength(0)
+    expect(parClasse(el, 'pop-onglet')).toHaveLength(0)
+    expect(el.style['--dx']).toBeUndefined()
+    const invite = parClasse(el, 'pop-invite')[0]
+    expect(invite.style).toMatchObject({ left: '200px', top: '625px', width: '384px', height: '66px' })
+  })
+
+  it('C inconnue sans bouton « Ajouter au Wiki » à l’écran : aucun anneau', () => {
+    dom()
+    const el = pop.jouerPop({ cas: 'inconnue' }) as unknown as Element
+    expect(parClasse(el, 'pop-invite')).toHaveLength(0)
+  })
+
+  it('nettoyage selon le cas : C dure un peu plus (balancement), retiré ensuite', () => {
+    vi.useFakeTimers()
+    const { corps } = dom()
+    pop.jouerPop({ cas: 'inconnue' })
+    vi.advanceTimersByTime(pop.DUREE_POP_INCONNUE)
+    expect(corps).toHaveLength(1)
+    vi.advanceTimersByTime(100)
+    expect(corps).toHaveLength(0)
+    expect(pop.DUREE_POP_INCONNUE).toBeLessThanOrEqual(1000)
+  })
+
+  it.each(['nouvelle', 'doublon', 'inconnue'] as const)('mouvement réduit (%s) : fondu court, même contenu', (cas) => {
+    vi.useFakeTimers()
+    const { corps } = dom({ reduit: true })
+    const el = pop.jouerPop({ cas, total: 2 }) as unknown as Element
+    expect(classes(el)).toEqual(['anim-pop', 'anim-pop-reduit', `pop-${cas}`])
+    vi.advanceTimersByTime(pop.DUREE_POP_REDUIT + 100)
+    expect(corps).toHaveLength(0)
+  })
+})
+
+describe('badge selon le résultat', () => {
+  it('A nouvelle : coins, coche tracée et reflet', () => {
+    dom()
+    const el = badge.jouerBadge({ cas: 'nouvelle' }) as unknown as Element
+    expect(classes(el)).toContain('badge-nouvelle')
+    expect(parClasse(el, 'badge-coin')).toHaveLength(4)
+    expect(parClasse(el, 'badge-coche')).toHaveLength(1)
+    expect(parClasse(el, 'badge-compte')).toHaveLength(0)
+    expect(parClasse(el, 'badge-reflet')).toHaveLength(1)
+  })
+
+  it('B doublon : même mouvement, coche, puce « ×N » et reflet', () => {
+    dom()
+    const el = badge.jouerBadge({ cas: 'doublon', total: 2 }) as unknown as Element
+    expect(classes(el)).toContain('badge-doublon')
+    expect(parClasse(el, 'badge-coin')).toHaveLength(4)
+    expect(parClasse(el, 'badge-coche')).toHaveLength(1)
+    expect(textes(el, 'badge-compte')).toEqual(['×2'])
+    expect(parClasse(el, 'badge-reflet')).toHaveLength(1)
+  })
+
+  it('C inconnue : « ? », ni coche ni reflet', () => {
+    dom()
+    const el = badge.jouerBadge({ cas: 'inconnue' }) as unknown as Element
+    expect(classes(el)).toContain('badge-inconnue')
+    expect(textes(el, 'badge-question')).toEqual(['?'])
+    expect(parClasse(el, 'badge-coche')).toHaveLength(0)
+    expect(parClasse(el, 'badge-reflet')).toHaveLength(0)
+  })
+
+  it('après une amorce (suite) : les coins ne sont pas rejoués', () => {
+    dom()
+    const el = badge.jouerBadge({ cas: 'nouvelle', suite: true }) as unknown as Element
+    expect(classes(el)).toContain('badge-suite')
+    expect(parClasse(el, 'badge-coin')).toHaveLength(0)
+    expect(parClasse(el, 'badge-coche')).toHaveLength(1)
+  })
+
+  it.each(['nouvelle', 'doublon', 'inconnue'] as const)('mouvement réduit (%s) : signe seul, sans coins ni reflet', (cas) => {
+    dom({ reduit: true })
+    const el = badge.jouerBadge({ cas, total: 2 }) as unknown as Element
+    expect(classes(el).slice(0, 2)).toEqual(['anim-badge', 'anim-badge-reduit'])
+    expect(parClasse(el, 'badge-coin')).toHaveLength(0)
+    expect(parClasse(el, 'badge-reflet')).toHaveLength(0)
+    expect(parClasse(el, cas === 'inconnue' ? 'badge-question' : 'badge-coche')).toHaveLength(1)
+  })
+})
+
+describe('enchaînement lecture → résultat (animationResultat)', () => {
+  let res: typeof import('./animationResultat')
+  beforeEach(async () => {
+    res = await import('./animationResultat')
+  })
+
+  const racines = (corps: Element[]) => corps.map((e) => classes(e)[0])
+
+  it.each(['pop', 'badge'] as const)('%s : réponse rapide → animation du cas directement, sans amorce', (style) => {
+    vi.useFakeTimers()
+    const { corps } = dom()
+    res.amorcer(style)
+    vi.advanceTimersByTime(res.DELAI_AMORCE - 50)
+    expect(corps).toHaveLength(0) // rien d'annoncé avant le résultat
+    const el = res.conclure('nouvelle') as unknown as Element
+    expect(racines(corps)).toEqual([`anim-${style}`])
+    expect(classes(el)).not.toContain('badge-suite')
+    vi.advanceTimersByTime(1000)
+    expect(corps).toHaveLength(0)
+  })
+
+  it.each(['pop', 'badge'] as const)('%s : réponse lente → amorce neutre à 400 ms, puis le cas (fondu de l’amorce)', (style) => {
+    vi.useFakeTimers()
+    const { corps } = dom()
+    res.amorcer(style)
+    vi.advanceTimersByTime(res.DELAI_AMORCE)
+    expect(racines(corps)).toEqual(['anim-amorce'])
+    expect(corps[0].attributs['aria-hidden']).toBe('true')
+    // L'amorce n'annonce rien : ni coche, ni pastille, ni « ? ».
+    for (const c of ['badge-coche', 'pop-pastille', 'pop-question', 'badge-question']) expect(parClasse(corps[0], c)).toHaveLength(0)
+    const amorce = corps[0]
+    const el = res.conclure('doublon', { total: 4 }) as unknown as Element
+    expect(classes(amorce)).toContain('anim-sortie')
+    if (style === 'badge') expect(classes(el)).toContain('badge-suite')
+    vi.advanceTimersByTime(200)
+    expect(corps).toEqual([el]) // amorce retirée après son fondu
+    vi.advanceTimersByTime(1000)
+    expect(corps).toHaveLength(0)
+  })
+
+  it('déclenchement unique : un seul résultat par lecture, rien sans lecture', () => {
+    const { corps } = dom()
+    expect(res.conclure('nouvelle')).toBeNull() // code saisi à la main, ou néon choisi
+    res.amorcer('pop')
+    expect(res.enAttente()).toBe(true)
+    expect(res.conclure('inconnue')).not.toBeNull()
+    expect(res.enAttente()).toBe(false)
+    expect(res.conclure('nouvelle')).toBeNull() // ajout fait ensuite depuis le formulaire : pas d'animation de scan
+    expect(corps).toHaveLength(1)
+  })
+
+  it('échec (hors ligne, Wiki injoignable, +1 refusé) : l’amorce s’efface, aucun cas annoncé', () => {
+    vi.useFakeTimers()
+    const { corps } = dom()
+    res.amorcer('badge')
+    vi.advanceTimersByTime(res.DELAI_AMORCE + 10)
+    expect(corps).toHaveLength(1)
+    res.abandonner()
+    vi.advanceTimersByTime(200)
+    expect(corps).toHaveLength(0)
+    expect(res.conclure('nouvelle')).toBeNull()
+  })
+
+  it('échec avant 400 ms : jamais d’amorce', () => {
+    vi.useFakeTimers()
+    const { corps } = dom()
+    res.amorcer('pop')
+    res.abandonner()
+    vi.advanceTimersByTime(5000)
+    expect(corps).toHaveLength(0)
+  })
+
+  it('résultat qui n’arrive jamais : l’amorce s’efface au plafond', () => {
+    vi.useFakeTimers()
+    const { corps } = dom()
+    res.amorcer('pop')
+    vi.advanceTimersByTime(res.PLAFOND_AMORCE - 1)
+    expect(corps).toHaveLength(1)
+    vi.advanceTimersByTime(200)
+    expect(corps).toHaveLength(0)
+    expect(res.enAttente()).toBe(false)
+  })
+
+  it('nouvelle lecture pendant une attente : l’attente précédente est remplacée, une seule amorce', () => {
+    vi.useFakeTimers()
+    const { corps } = dom()
+    res.amorcer('pop')
+    vi.advanceTimersByTime(res.DELAI_AMORCE + 10)
+    res.amorcer('pop')
+    vi.advanceTimersByTime(res.DELAI_AMORCE + 200)
+    expect(racines(corps)).toEqual(['anim-amorce'])
+  })
+
+  it('mouvement réduit : amorce et cas en fondu', () => {
+    vi.useFakeTimers()
+    const { corps } = dom({ reduit: true })
+    res.amorcer('pop')
+    vi.advanceTimersByTime(res.DELAI_AMORCE)
+    expect(classes(corps[0])).toContain('anim-amorce-reduit')
+    const el = res.conclure('nouvelle') as unknown as Element
+    expect(classes(el)).toContain('anim-pop-reduit')
+  })
+
+  it('réglage de Preview : seuls « pop » et « badge » sont reconnus ; stockage bloqué → néon', () => {
+    const valeurs: Record<string, string> = {}
+    vi.stubGlobal('localStorage', { getItem: (k: string) => valeurs[k] ?? null })
+    expect(res.styleAnimationScan()).toBeNull()
+    valeurs[res.CLE_STYLE] = 'badge'
+    expect(res.styleAnimationScan()).toBe('badge')
+    valeurs[res.CLE_STYLE] = 'autre'
+    expect(res.styleAnimationScan()).toBeNull()
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('bloqué')
+      },
+    })
+    expect(res.styleAnimationScan()).toBeNull()
   })
 })

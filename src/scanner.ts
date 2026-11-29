@@ -2,6 +2,7 @@ import { normaliserLecture } from './codeBarres'
 import { LECTURES_CONFIRMATION } from './config'
 import urlSon from './assets/ouverture-canette.wav?url'
 import { jouerNeon } from './neon'
+import { amorcer, styleAnimationScan } from './animationResultat'
 
 /**
  * Lecture de code-barres, un seul chemin de code.
@@ -412,11 +413,15 @@ export async function demarrerScanner(o: Options): Promise<Scanner> {
   if (capacites.miseAuPoint) void reglage?.appliquer()
 
   // Retour par défaut : néon vert sur le pourtour de l'écran (#51), vibration et bip, au même instant.
+  // PROTOTYPE #51 (réglage temporaire de Preview) : Pop ou Badge choisi, l'animation attend le RÉSULTAT du scan
+  // (voir src/animationResultat.ts) ; seuls le son et la vibration partent à la lecture.
   const confirmer = confirmateur(
     o.surCode,
     o.retour ??
       (() => {
-        jouerNeon()
+        const style = styleAnimationScan()
+        if (style) amorcer(style)
+        else jouerNeon()
         retourLecture()
       }),
   )
