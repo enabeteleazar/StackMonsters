@@ -16,7 +16,10 @@ function serviceWorkerDuBuild(): Plugin {
     configResolved(config) {
       sortie = resolve(config.root, config.build.outDir)
     },
-    closeBundle() {
+    // Rolldown appelle aussi closeBundle après un build en échec (avec l'erreur) : rien à compléter dans ce cas,
+    // et l'erreur d'origine doit rester visible.
+    closeBundle(erreur?: Error) {
+      if (erreur) return
       const fichiers = readdirSync(resolve(sortie, 'assets')).sort().map((nom) => `/assets/${nom}`)
       const version = createHash('sha256')
         .update(fichiers.join())
@@ -72,9 +75,12 @@ export default defineConfig(({ mode }) => {
       outDir: 'dist',
       assetsInlineLimit: 0,
       // ZXing part dans son propre morceau, chargé au premier scan seulement.
-      rollupOptions: {
+      // Vite 8 (Rolldown) : la forme objet de manualChunks n'existe plus, remplacée par codeSplitting.groups.
+      rolldownOptions: {
         output: {
-          manualChunks: { zxing: ['barcode-detector'] },
+          codeSplitting: {
+            groups: [{ name: 'zxing', test: /[\\/]node_modules[\\/](barcode-detector|zxing-wasm)[\\/]/ }],
+          },
         },
       },
     },
