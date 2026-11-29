@@ -1039,7 +1039,7 @@ test('administration : notification de test vers ses propres appareils, rien che
 /** Page Nouveautés, ouverte depuis les réglages (contenu de CHANGELOG.md). */
 async function ouvrirNouveautes(page: Page) {
   await nav(page, 'Réglages').click()
-  // Statut d'administrateur connu des réglages (réponse de /api/stats) avant d'ouvrir la page.
+  // Statut d'administrateur connu des réglages (réponse de /api/auth/moi) avant d'ouvrir la page.
   await expect(page.getByRole('button', { name: 'Se déconnecter', exact: true })).toBeVisible()
   await page.waitForLoadState('networkidle')
   await page.getByRole('button', { name: 'Nouveautés', exact: true }).click()

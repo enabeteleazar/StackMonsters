@@ -33,7 +33,7 @@ export default function Settings({
 }: Props) {
   const [sante, setSante] = useState<{ status: string; version: string; references: number } | null>(null)
 
-  // Seul le propriétaire (OWNER_EMAIL) obtient une réponse : sinon l'API répond 403 et le bouton reste caché.
+  // Statut de propriétaire (OWNER_EMAIL), donné par le serveur (/auth/moi) : sinon le bouton reste caché.
   // null tant que le serveur n'a pas répondu : le bouton de suppression n'apparaît qu'une fois la réponse connue
   // (sinon il s'affichait puis disparaissait pour le propriétaire, dont le compte ne peut pas être supprimé).
   const [proprietaire, setProprietaire] = useState<boolean | null>(null)
@@ -104,8 +104,24 @@ export default function Settings({
   // Partage des doubles (réglage du compte) : null tant que le serveur n'a pas répondu.
   const [partage, setPartage] = useState<boolean | null>(null)
   const [partageOccupe, setPartageOccupe] = useState(false)
+  // Une seule requête (P-F-02) : /auth/moi donne le partage des doubles, le statut de propriétaire, la version du
+  // service et le nombre de canettes (avant : /auth/moi, /health et /stats). Sans réponse (hors ligne…) : on ne
+  // sait pas, rien n'est affiché.
   useEffect(() => {
-    api.moi().then((m) => setPartage(m.partage_doubles ?? true)).catch(() => setPartage(null))
+    api
+      .moi()
+      .then((m) => {
+        setPartage(m.partage_doubles ?? true)
+        setProprietaire(m.proprietaire ?? null)
+        setSante(m.version !== undefined && m.references !== undefined
+          ? { status: 'ok', version: m.version, references: m.references }
+          : null)
+      })
+      .catch(() => {
+        setPartage(null)
+        setSante(null)
+        setProprietaire(null)
+      })
   }, [joignable])
 
   const basculerPartage = async () => {
@@ -154,15 +170,6 @@ export default function Settings({
       setNotifsOccupe(false)
     }
   }
-
-  useEffect(() => {
-    api.sante().then(setSante).catch(() => setSante(null))
-    api
-      .stats()
-      .then(() => setProprietaire(true))
-      // 403 : compte ordinaire. Autre erreur (hors ligne…) : on ne sait pas, rien n'est affiché.
-      .catch((e) => setProprietaire(e instanceof ErreurAPI && e.status === 403 ? false : null))
-  }, [joignable])
 
   return (
     <section className="collec reglages">
