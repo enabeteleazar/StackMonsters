@@ -1,4 +1,4 @@
-/// <reference types="vitest" />
+/// <reference types="vitest/config" />
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { createHash } from 'node:crypto'
@@ -73,6 +73,9 @@ export default defineConfig(({ mode }) => {
     ],
     build: {
       outDir: 'dist',
+      // Mêmes navigateurs qu'avec Vite 5 (son ancienne valeur par défaut « modules ») : Vite 8 relève sa cible par
+      // défaut à Safari 16.4 / Chrome 111, ce qui écarterait sans décision produit les iPhone en iOS 14 à 16.3.
+      target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
       assetsInlineLimit: 0,
       // ZXing part dans son propre morceau, chargé au premier scan seulement.
       // Vite 8 (Rolldown) : la forme objet de manualChunks n'existe plus, remplacée par codeSplitting.groups.
