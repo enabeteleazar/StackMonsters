@@ -1310,16 +1310,10 @@ def lire(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depe
     return r
 
 
-@router.get("/cans/{ean}/photo")
-def photo_canette(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> Response:
-    """Photo d'une canette de sa propre collection, chargée à la demande : celle du Wiki en priorité."""
-    with cx.transaction():
-        r = cx.execute(
-            f"SELECT CASE WHEN {PHOTO_WIKI_VISIBLE} THEN w.photo ELSE c.photo END AS photo FROM collection c {JOINTURE_WIKI} "
-            "WHERE c.user_id = %s AND c.ean = %s",
-            (u["id"], ean),
-        ).fetchone()
-    m = PHOTO_RE.match(r["photo"]) if r and r["photo"] else None
+def _reponse_photo(data_url: str | None) -> Response:
+    """Photo stockée en data URL (canette ou fiche), servie en binaire ; 404 si absente ou illisible.
+    Gardée un jour par le navigateur, propre au jeton (Vary : Authorization)."""
+    m = PHOTO_RE.match(data_url) if data_url else None
     if not m:
         raise HTTPException(404, "photo inconnue")
     try:
@@ -1332,6 +1326,18 @@ def photo_canette(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connecti
             "Cache-Control": "private, max-age=86400", "Vary": "Authorization", "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+@router.get("/cans/{ean}/photo")
+def photo_canette(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> Response:
+    """Photo d'une canette de sa propre collection, chargée à la demande : celle du Wiki en priorité."""
+    with cx.transaction():
+        r = cx.execute(
+            f"SELECT CASE WHEN {PHOTO_WIKI_VISIBLE} THEN w.photo ELSE c.photo END AS photo FROM collection c {JOINTURE_WIKI} "
+            "WHERE c.user_id = %s AND c.ean = %s",
+            (u["id"], ean),
+        ).fetchone()
+    return _reponse_photo(r["photo"] if r else None)
 
 
 @router.put("/cans")
@@ -2374,17 +2380,7 @@ def wiki_photo(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection 
         r = cx.execute("SELECT photo, moderation FROM wiki WHERE ean = %s", (ean,)).fetchone()
     if r and r["moderation"] == "refusee" and not u["proprietaire"]:
         raise HTTPException(404, "photo inconnue")
-    m = PHOTO_RE.match(r["photo"]) if r and r["photo"] else None
-    if not m:
-        raise HTTPException(404, "photo inconnue")
-    try:
-        octets = base64.b64decode(m.group(2), validate=True)
-    except (binascii.Error, ValueError):
-        raise HTTPException(404, "photo illisible") from None
-    return Response(
-        octets, media_type=m.group(1),
-        headers={"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"},
-    )
+    return _reponse_photo(r["photo"] if r else None)
 
 
 @router.put("/wiki/{ean}/photo")
