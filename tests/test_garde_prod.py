@@ -10,7 +10,7 @@ import garde_prod as g  # noqa: E402
 PROD = "postgresql://u:secret@ep-prod-123456-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require"
 PROD_DIRECT = "postgresql://u:secret@ep-prod-123456.eu-central-1.aws.neon.tech/neondb"
 PREVIEW = "postgresql://u:secret@ep-preview-999-pooler.eu-central-1.aws.neon.tech/neondb"
-LOCALE = "postgresql://postgres:test@127.0.0.1:55432/postgres"
+LOCALE = "postgresql://postgres@127.0.0.1:55432/postgres"
 DECLARE = "ep-prod-123456.eu-central-1.aws.neon.tech"
 
 
