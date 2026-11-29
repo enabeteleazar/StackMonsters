@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, Home, LayoutGrid, MessagesSquare, ScanLine, Settings2 } from 'lucide-react'
-import { avecDelai } from './delai'
+import { avecDelai, reessayer } from './delai'
 import { api, jeton, NonAutorise, renouvelerJeton } from './api'
 import AccueilPublic from './components/AccueilPublic'
 import Acces from './components/Acces'
@@ -527,7 +527,9 @@ export default function App() {
           annonce={accueil}
           accueil
           surFermeture={() => {
-            void api.accueilVu().catch(() => {})
+            // Réseau capricieux : quelques nouveaux essais (D-10). Après le dernier échec, le message reste « non vu »
+            // et reviendra à la prochaine ouverture, sans gravité.
+            void reessayer(() => api.accueilVu(), { abandonner: (e) => e instanceof NonAutorise }).catch(() => {})
             setAccueil(null)
           }}
         />
@@ -537,7 +539,8 @@ export default function App() {
         <Annonce
           annonce={annonce}
           surFermeture={() => {
-            void api.annonceVue(annonce.id).catch(() => {})
+            // Même règle que le message d'accueil (D-10).
+            void reessayer(() => api.annonceVue(annonce.id), { abandonner: (e) => e instanceof NonAutorise }).catch(() => {})
             setAnnonce(null)
           }}
         />
