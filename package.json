@@ -3,7 +3,10 @@
   "private": true,
   "version": "0.7.1",
   "type": "module",
-  "packageManager": "pnpm@11.13.1",
+  "packageManager": "pnpm@12.24.0",
+  "engines": {
+    "node": ">=24.22.2 <25"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -26,9 +29,9 @@
     "@types/node": "26.6.6",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
-    "@vitejs/plugin-react": "4.3.4",
+    "@vitejs/plugin-react": "6.3.0",
     "typescript": "5.6.3",
-    "vite": "5.4.11",
-    "vitest": "^2.1.8"
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
   }
 }

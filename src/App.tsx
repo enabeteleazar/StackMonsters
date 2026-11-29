@@ -7,6 +7,7 @@ import Acces from './components/Acces'
 import HorsLigne from './components/HorsLigne'
 import InvitationInstallation from './components/InvitationInstallation'
 import Camera from './components/Camera'
+import { preparerSon } from './scanner'
 import Collection from './components/Collection'
 import Confidentialite from './components/Confidentialite'
 import Dashboard from './components/Dashboard'
@@ -41,6 +42,11 @@ export default function App() {
   const [emailUtilisateur, setEmailUtilisateur] = useState('')
   const [vue, setVue] = useState<Vue>('accueil')
   const [camera, setCamera] = useState(false)
+  // Ouvrir le scanner se fait toujours d'un toucher : c'est le moment où Safari permet de préparer le bip (#47).
+  const ouvrirCamera = () => {
+    preparerSon()
+    setCamera(true)
+  }
   const [ean, setEan] = useState<string | null>(null)
   // Un code venu du scanner (ou saisi à la main) ouvre le résultat de scan ; une carte de la collection, la fiche.
   const [depuisScan, setDepuisScan] = useState(false)
@@ -416,7 +422,7 @@ export default function App() {
           <Dashboard
             canettes={canettes}
             nomUtilisateur={nomUtilisateur}
-            surScanner={() => setCamera(true)}
+            surScanner={ouvrirCamera}
             surAjouter={ajouterSansCode}
             surOuvrir={ouvrirFiche}
           />
@@ -483,7 +489,7 @@ export default function App() {
           <LayoutGrid size={19} />
           Collection
         </button>
-        <button className="nav-scan" onClick={() => setCamera(true)} aria-label="Scanner une canette">
+        <button className="nav-scan" onClick={ouvrirCamera} aria-label="Scanner une canette">
           <span className="nav-scan-rond">
             <ScanLine size={22} strokeWidth={2.4} />
           </span>
@@ -553,7 +559,7 @@ export default function App() {
           surFicheComplete={() => setDepuisScan(false)}
           surScanner={() => {
             setEan(null)
-            setCamera(true)
+            ouvrirCamera()
           }}
           surTermine={(m) => {
             toast(m)

@@ -461,6 +461,108 @@ test('scan : l’ajout automatique depuis le Wiki peut être annulé', async ({ 
   await expect(autre.getByText(nom)).toHaveCount(0)
 })
 
+/**
+ * Caméra et lecteur simulés (#51) : flux vidéo d'un canvas, et BarcodeDetector qui lit `window.__codeScan` tant qu'il
+ * est défini. Chaque animation posée sur <body> (amorce, badge) et l'écran de résultat sont horodatés.
+ */
+async function cameraSimulee(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>
+    w.__codeScan = null
+    w.__poses = [] as { classe: string; t: number }[]
+    navigator.mediaDevices.getUserMedia = async () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 64
+      canvas.height = 32
+      canvas.getContext('2d')!.fillRect(0, 0, 64, 32)
+      return canvas.captureStream(5)
+    }
+    w.BarcodeDetector = class {
+      async detect() {
+        const code = w.__codeScan as string | null
+        return code ? [{ rawValue: code, format: 'ean_13' }] : []
+      }
+    }
+    new MutationObserver((mutations) => {
+      for (const m of mutations)
+        for (const n of m.addedNodes)
+          if (n instanceof HTMLElement && /^(anim-|verdict)/.test(n.className))
+            (w.__poses as { classe: string; t: number }[]).push({ classe: n.className, t: performance.now() })
+    }).observe(document, { childList: true, subtree: true })
+  })
+}
+
+/** Scanne un code avec la caméra simulée ; le lecteur est coupé dès le code confirmé. */
+async function scannerCode(page: Page, code: string) {
+  await page.evaluate(() => ((window as unknown as Record<string, unknown>).__poses = []))
+  await page.getByRole('button', { name: 'Scanner une canette' }).click()
+  await page.evaluate((c) => ((window as unknown as Record<string, unknown>).__codeScan = c), code)
+  await expect(page.locator('.camera')).toHaveCount(0)
+  await page.evaluate(() => ((window as unknown as Record<string, unknown>).__codeScan = null))
+}
+
+const poses = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __poses: { classe: string; t: number }[] }).__poses)
+
+/** Amorce neutre puis badge du cas, au moins 1,2 s après (AMORCE_MIN), sans retarder l'écran de résultat ; DOM nettoyé ensuite. */
+async function verifierBadge(page: Page, cas: 'nouvelle' | 'doublon' | 'inconnue', avecEcran = true) {
+  await expect(page.locator(`.anim-badge.badge-${cas}`)).toHaveCount(1)
+  await expect(page.locator('.anim-badge, .anim-amorce')).toHaveCount(0)
+  const p = await poses(page)
+  const amorce = p.find((x) => x.classe.startsWith('anim-amorce'))
+  const badge = p.filter((x) => x.classe.startsWith('anim-badge'))
+  expect(amorce, JSON.stringify(p)).toBeTruthy()
+  expect(amorce!.classe).toContain('anim-amorce-reduit') // profil e2e : mouvement réduit → fondus
+  expect(badge.map((x) => x.classe)).toEqual([`anim-badge anim-badge-reduit badge-${cas}`])
+  expect(badge[0].t - amorce!.t).toBeGreaterThanOrEqual(1180)
+  if (avecEcran) {
+    const ecran = p.find((x) => x.classe.startsWith('verdict'))
+    expect(ecran, JSON.stringify(p)).toBeTruthy()
+    expect(ecran!.t).toBeLessThan(badge[0].t)
+  }
+}
+
+test('animation de scan (#51) : badge du bon cas après l’amorce, rien pour une saisie manuelle', async ({ page, browser }) => {
+  const code = ean13()
+  const nom = `Badge ${unique()}`
+  await cameraSimulee(page)
+  await connecter(page, email())
+
+  // C inconnue : code absent du Wiki.
+  await scannerCode(page, code)
+  await expect(page.getByText('Canette inconnue')).toBeVisible()
+  await verifierBadge(page, 'inconnue')
+  // Ajout au Wiki depuis le formulaire : pas d'animation de scan rejouée.
+  await page.getByRole('button', { name: 'Ajouter au Wiki' }).click()
+  await page.fill('#s-nom', nom)
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).click()
+  await page.getByRole('button', { name: 'Pleine', exact: true }).click()
+  await expect(page.getByText('Ajoutée à ta collection · Pleine')).toBeVisible()
+  await expect(page.locator('.anim-badge')).toHaveCount(0)
+
+  // A nouvelle, puis B doublon, pour un autre compte.
+  const autre = await nouvellePage(browser)
+  await cameraSimulee(autre)
+  await connecter(autre, email())
+  await scannerCode(autre, code)
+  await expect(autre.getByText(nom)).toBeVisible()
+  await verifierBadge(autre, 'nouvelle')
+  await autre.getByRole('button', { name: 'Vide', exact: true }).click()
+  await expect(autre.getByText('Ajoutée à ta collection · Vide')).toBeVisible()
+
+  await scannerCode(autre, code)
+  await expect(autre.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
+  // Le doublon ferme aussitôt l'écran de résultat (simple notification) : seul le badge est vérifié.
+  await verifierBadge(autre, 'doublon', false)
+
+  // Saisie manuelle : ni amorce ni badge.
+  await autre.evaluate(() => ((window as unknown as Record<string, unknown>).__poses = []))
+  await saisirCode(autre, ean13())
+  await expect(autre.getByText('Canette inconnue')).toBeVisible()
+  await autre.waitForTimeout(1200)
+  expect((await poses(autre)).filter((x) => x.classe.startsWith('anim-'))).toEqual([])
+})
+
 test('une Nouveauté validée par le propriétaire affiche sa bannière dans le Wiki', async ({ page }) => {
   const nom = `Nouveauté ${unique()}`
   await connecter(page, PROPRIETAIRE)
