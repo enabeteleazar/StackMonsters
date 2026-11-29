@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { env as processEnv } from 'node:process'
+import { cwd, env as processEnv } from 'node:process'
 
 // Inscrit dans sw.js la liste des fichiers du build et une version propre à ce build :
 // tout est préchargé dès l'installation, et chaque déploiement renouvelle le cache.
@@ -43,7 +43,7 @@ function serviceWorkerDuBuild(): Plugin {
 // Aucune URL absolue ni aucun port ne doit apparaître dans le bundle :
 // le front parle toujours au service par un chemin relatif (voir src/config.ts).
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), '')
+  const env = loadEnv(mode, cwd(), '')
   const statusApp = (processEnv.STATUS_APP ?? env.STATUS_APP ?? 'PRODUCTION').trim().toUpperCase()
 
   if (!['MAINTENANCE', 'PRODUCTION'].includes(statusApp)) {
@@ -51,10 +51,9 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    base: '/',
     // Version de l'application, lue dans package.json (même source que l'API).
     define: {
-      __VERSION_APP__: JSON.stringify(JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')).version),
+      __VERSION_APP__: JSON.stringify(JSON.parse(readFileSync(resolve(cwd(), 'package.json'), 'utf8')).version),
     },
     plugins: [
       react(),
@@ -65,14 +64,13 @@ export default defineConfig(({ mode }) => {
           order: 'pre',
           handler(html) {
             return statusApp === 'MAINTENANCE'
-              ? readFileSync(resolve(process.cwd(), 'maintenance.html'), 'utf8')
+              ? readFileSync(resolve(cwd(), 'maintenance.html'), 'utf8')
               : html
           },
         },
       },
     ],
     build: {
-      outDir: 'dist',
       // Cible par défaut de Vite 8 (baseline-widely-available : Safari 16.4, Chrome et Edge 111, Firefox 114) :
       // iOS 14 à 16.3 n'est plus pris en charge (décision du 29/11). Un navigateur plus ancien reçoit un message
       // au lieu d'une page blanche (public/navigateur.js, appelé par index.html).
