@@ -200,38 +200,44 @@ describe('scanner complet (piste simulée)', () => {
     s.arreter()
   })
 
-  it('néon vert (#51) : un seul par lecture, au même instant que la vibration, avant l’ouverture du résultat', async () => {
+  it('amorce du badge (#51) : une seule par lecture, au même instant que la vibration, avant l’ouverture du résultat', async () => {
     vi.useFakeTimers()
     const p = piste(ANDROID)
     const nav = navigateur(p, async () => [{ rawValue: '3017620422003', format: 'ean_13' }])
-    const neons: { className: string }[] = []
-    let neonsALaVibration = -1
+    const poses: { className: string }[] = []
+    let posesALaVibration = -1
     nav.vibrate.mockImplementation(() => {
-      neonsALaVibration = neons.length
+      posesALaVibration = poses.length
       return true
     })
     vi.stubGlobal('document', {
-      body: { appendChild: (e: { className: string }) => neons.push(e) },
-      createElement: () => ({ className: '', style: {}, setAttribute: () => {}, appendChild: () => {}, remove: () => {} }),
+      body: { appendChild: (e: { className: string }) => poses.push(e) },
+      createElement: () => ({
+        className: '',
+        style: { setProperty: () => {} },
+        setAttribute: () => {},
+        appendChild: () => {},
+        remove: () => {},
+      }),
     })
-    let neonsAuCode = -1
-    const s = await scanner.demarrerScanner(options(nav.video, vi.fn(() => (neonsAuCode = neons.length))))
+    let posesAuCode = -1
+    const s = await scanner.demarrerScanner(options(nav.video, vi.fn(() => (posesAuCode = poses.length))))
     await vi.advanceTimersByTimeAsync(2000)
-    expect(neons).toHaveLength(1)
-    expect(neons[0].className).toBe('neon-validation')
-    expect(neonsALaVibration).toBe(1)
-    expect(neonsAuCode).toBe(1)
+    expect(poses).toHaveLength(1)
+    expect(poses[0].className).toBe('anim-amorce')
+    expect(posesALaVibration).toBe(1)
+    expect(posesAuCode).toBe(1)
     s.arreter()
   })
 
-  it('aucune lecture confirmée : aucun néon', async () => {
+  it('aucune lecture confirmée : aucune animation', async () => {
     vi.useFakeTimers()
     const p = piste(ANDROID)
     const nav = navigateur(p, async () => [])
     const appendChild = vi.fn()
     vi.stubGlobal('document', {
       body: { appendChild },
-      createElement: () => ({ style: {}, setAttribute: () => {}, appendChild: () => {} }),
+      createElement: () => ({ style: { setProperty: () => {} }, setAttribute: () => {}, appendChild: () => {} }),
     })
     const s = await scanner.demarrerScanner(options(nav.video))
     await vi.advanceTimersByTimeAsync(2000)

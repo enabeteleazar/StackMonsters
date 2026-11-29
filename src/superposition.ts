@@ -1,18 +1,20 @@
 /**
- * Socle commun des animations de validation du scan (#51) : pop, éclaboussure et badge, prototypes à comparer avec
- * le néon (src/neon.ts). Même contrat que le néon : un élément posé sur <body> au-dessus de tout, décoratif
- * (aria-hidden, sans pointeur), jamais deux à la fois pour une même animation, retiré de lui-même une fois joué,
- * et sans effet (null) hors navigateur ou en cas d'erreur, pour ne jamais gêner la lecture du code.
+ * Socle de l'animation de validation du scan (#51, « Badge », voir src/badge.ts et src/animationResultat.ts) :
+ * un élément posé sur <body> au-dessus de tout, décoratif (aria-hidden, sans pointeur), jamais deux à la fois pour
+ * une même animation, retiré de lui-même une fois joué, et sans effet (null) hors navigateur ou en cas d'erreur,
+ * pour ne jamais gêner la lecture du code.
  *
- * L'animation se joue dans l'appel « retour » du confirmateur (src/scanner.ts), AVANT que l'écran caméra ne se
- * ferme : le cadre de visée est donc encore à l'écran et sert de point de départ (cadreDeVisee).
+ * L'amorce part dans l'appel « retour » du confirmateur (src/scanner.ts), AVANT que l'écran caméra ne se ferme :
+ * le cadre de visée est donc encore à l'écran et sert de point de départ (cadreDeVisee), gardé pour la suite.
  */
-import { mouvementReduit } from './neon'
 
-export { mouvementReduit }
-
-/** Interface commune des animations de validation (le néon y répond aussi : jouerNeon). */
-export type AnimationValidation = () => HTMLElement | null
+export function mouvementReduit() {
+  try {
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+  } catch {
+    return false
+  }
+}
 
 /** Rectangle à l'écran, en pixels CSS. */
 export type Rect = { x: number; y: number; largeur: number; hauteur: number }
@@ -59,11 +61,10 @@ export const DUREE_SORTIE = 160
 /**
  * Crée le joueur d'une animation : `construire` remplit l'élément racine (déjà classé et masqué aux lecteurs
  * d'écran) et reçoit les options passées au joueur ; la racine reçoit la classe `${classe}-reduit` en mouvement réduit.
- * Les durées peuvent dépendre des options (cas du résultat de scan, #51).
  */
 export function joueur<O = void>(
   classe: string,
-  durees: Durees | ((options?: O) => Durees),
+  durees: Durees,
   construire: (racine: HTMLElement, reduit: boolean, options?: O) => void,
 ): Joueur<O> {
   let courant: { el: HTMLElement; minuteur: ReturnType<typeof setTimeout> } | null = null
@@ -85,8 +86,7 @@ export function joueur<O = void>(
       el.setAttribute('aria-hidden', 'true')
       construire(el, reduit, options)
       document.body.appendChild(el)
-      const d = typeof durees === 'function' ? durees(options) : durees
-      courant = { el, minuteur: setTimeout(retirer, (reduit ? d.reduite : d.normale) + MARGE) }
+      courant = { el, minuteur: setTimeout(retirer, (reduit ? durees.reduite : durees.normale) + MARGE) }
       return el
     } catch {
       retirer()
@@ -129,26 +129,10 @@ export function svg(parent: Element, balise: string, attributs: Record<string, s
 export const px = (n: number) => `${Math.round(n * 10) / 10}px`
 
 /**
- * Résultat d'un scan, tel que l'écran de résultat le constate (#51, voir src/animationResultat.ts) :
- * A « nouvelle » (ajoutée à la collection), B « doublon » (un exemplaire de plus compté), C « inconnue » (code
- * absent du Wiki : rien n'est ajouté).
+ * Résultat d'un scan, tel que l'écran de résultat le constate : A « nouvelle » (ajoutée à la collection),
+ * B « doublon » (un exemplaire de plus compté), C « inconnue » (code absent du Wiki : rien n'est ajouté).
  */
 export type Cas = 'nouvelle' | 'doublon' | 'inconnue'
-
-export type OptionsCas = {
-  /** Cas du résultat ; « nouvelle » par défaut. */
-  cas?: Cas
-  /** Photo de la canette (blob:, data: ou adresse du site), si elle est connue ; sinon une silhouette. */
-  photo?: string | null
-  /** Doublon : nombre d'exemplaires après l'ajout, tel que renvoyé par le serveur (« ×3 ») ; sinon « Double ». */
-  total?: number | null
-  /** Inconnue : bouton vers lequel attirer l'œil (« Ajouter au Wiki »), s'il est à l'écran. */
-  invitation?: Element | null
-  /** Nouvelle ou doublon : onglet visé ; par défaut l'onglet Collection de la barre du bas. */
-  cible?: Element | null
-  /** Joué après une amorce d'attente déjà à l'écran : l'entrée (coins du badge) n'est pas rejouée. */
-  suite?: boolean
-}
 
 /** Texte de la pastille d'un doublon : « ×N » si le serveur a donné le total, sinon « Double ». */
 export const texteDoublon = (total?: number | null) =>

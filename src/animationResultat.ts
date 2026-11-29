@@ -1,94 +1,83 @@
 /**
- * PROTOTYPE #51 — animation de validation selon le RÉSULTAT du scan (Pop ou Badge), à comparer au néon.
+ * Animation de validation du scan (#51, « Badge », src/badge.ts), selon le RÉSULTAT constaté par l'écran de résultat
+ * (src/components/ResultatScan.tsx) : à la lecture confirmée, l'appli n'a que le code ; le résultat n'est connu
+ * qu'après le serveur (doublon : +1 enregistré ; nouvelle : recherche dans le Wiki, photo, puis ajout enregistré ;
+ * inconnue : code absent du Wiki). L'animation n'annonce que ce qui a eu lieu :
  *
- * Déroulé réel constaté (src/components/ResultatScan.tsx) : à la lecture confirmée, l'appli n'a que le code ; le
- * résultat n'est connu qu'après le serveur (doublon : +1 enregistré ; nouvelle : recherche dans le Wiki, photo,
- * puis ajout enregistré ; inconnue : code absent du Wiki). L'animation ne doit annoncer que ce qui a eu lieu :
- *
- * 1. lecture confirmée → `amorcer(style)` : seul le son et la vibration partent aussitôt (scanner.ts) ;
- * 2. résultat connu en moins de DELAI_AMORCE (400 ms) → `conclure(cas)` joue directement l'animation du cas ;
- * 3. résultat plus lent → une amorce neutre apparaît à 400 ms (rien d'annoncé : silhouette qui respire, ou coins
- *    resserrés autour d'un anneau qui tourne), puis cède la place à l'animation du cas à l'arrivée du résultat ;
- * 4. échec (hors ligne, Wiki injoignable, +1 refusé), fermeture, ou rien après PLAFOND_AMORCE → `abandonner()` :
+ * 1. lecture confirmée → `amorcer()` : le son et la vibration partent (scanner.ts) et l'amorce neutre (coins resserrés,
+ *    anneau qui tourne) s'affiche aussitôt, que la réponse soit rapide ou lente ;
+ * 2. résultat constaté → `conclure(cas)` : l'animation du cas remplace l'amorce dès que celle-ci a été visible
+ *    AMORCE_MIN ; avant, elle est seulement reportée à cet instant. Seule la superposition est séquencée : l'écran
+ *    de résultat et les données n'attendent jamais l'animation ;
+ * 3. échec (hors ligne, Wiki injoignable, +1 refusé), fermeture, ou rien après PLAFOND_AMORCE → `abandonner()` :
  *    l'amorce s'efface, aucune animation de cas n'est jouée.
  *
- * Sans amorce en cours (code saisi à la main, néon choisi, ajout fait plus tard depuis le formulaire), `conclure`
- * ne joue rien : seule une lecture du scanner déclenche l'animation, une seule fois.
+ * Sans lecture en cours (code saisi à la main, ajout fait plus tard depuis le formulaire), `conclure` ne joue rien :
+ * seule une lecture du scanner déclenche l'animation, une seule fois.
  * Tout est décoratif (aria-hidden) : les messages de l'écran de résultat restent la source pour l'accessibilité.
  */
 import { jouerAmorceBadge, jouerBadge } from './badge'
-import { jouerAmorcePop, jouerPop } from './pop'
-import type { Cas, OptionsCas } from './superposition'
+import { type Cas, cadreDeVisee, type Rect } from './superposition'
 
-export type StyleAnimation = 'pop' | 'badge'
-
-/** Au-delà, une amorce neutre signale que la lecture est prise en compte en attendant le résultat. */
-export const DELAI_AMORCE = 400
+/** Durée minimale d'affichage de l'amorce : lisible (coins resserrés, anneau qui a tourné) sans paraître lent. */
+export const AMORCE_MIN = 500
 /** Au-delà, l'attente est abandonnée : l'amorce s'efface, l'écran de résultat prend le relais seul. */
 export const PLAFOND_AMORCE = 6000
 
-/** Réglage TEMPORAIRE de Preview (page test-animations.html) : style essayé dans l'appli ; néon sinon. */
-export const CLE_STYLE = 'sm-anim-scan-51'
-
-export function styleAnimationScan(): StyleAnimation | null {
-  try {
-    const v = localStorage.getItem(CLE_STYLE)
-    return v === 'pop' || v === 'badge' ? v : null
-  } catch {
-    return null
-  }
-}
-
-const joueurs = {
-  pop: { amorce: jouerAmorcePop, cas: jouerPop },
-  badge: { amorce: jouerAmorceBadge, cas: jouerBadge },
-}
-
 type Attente = {
-  style: StyleAnimation
-  amorce: HTMLElement | null
-  delai: ReturnType<typeof setTimeout>
-  plafond: ReturnType<typeof setTimeout> | null
+  cadre: Rect
+  debut: number
+  plafond: ReturnType<typeof setTimeout>
+  /** Résultat connu avant AMORCE_MIN : animation du cas reportée. */
+  report: ReturnType<typeof setTimeout> | null
 }
 
 let attente: Attente | null = null
 
-function terminerAttente() {
-  if (!attente) return null
+function terminerAttente(fondu: boolean) {
+  if (!attente) return
   const a = attente
   attente = null
-  clearTimeout(a.delai)
-  if (a.plafond) clearTimeout(a.plafond)
-  if (a.amorce) joueurs[a.style].amorce.arreter(true)
-  return a
+  clearTimeout(a.plafond)
+  if (a.report) clearTimeout(a.report)
+  jouerAmorceBadge.arreter(fondu)
 }
 
-/** Lecture confirmée : prépare l'animation du résultat (amorce neutre si la réponse dépasse DELAI_AMORCE). */
-export function amorcer(style: StyleAnimation) {
-  terminerAttente()
-  const a: Attente = { style, amorce: null, delai: 0 as unknown as ReturnType<typeof setTimeout>, plafond: null }
-  a.delai = setTimeout(() => {
-    if (attente !== a) return
-    a.amorce = joueurs[style].amorce()
-    a.plafond = setTimeout(() => attente === a && abandonner(), PLAFOND_AMORCE - DELAI_AMORCE)
-  }, DELAI_AMORCE)
+/** Lecture confirmée : amorce neutre, en attendant le résultat. */
+export function amorcer() {
+  terminerAttente(false)
+  const cadre = cadreDeVisee()
+  const a: Attente = {
+    cadre,
+    debut: Date.now(),
+    plafond: setTimeout(() => attente === a && abandonner(), PLAFOND_AMORCE),
+    report: null,
+  }
   attente = a
+  jouerAmorceBadge({ cadre })
 }
-
-/** Une lecture attend-elle son résultat ? */
-export const enAttente = () => attente !== null
 
 /**
- * Résultat constaté : joue l'animation du cas, une seule fois par lecture. Sans lecture en attente, ne fait rien.
- * Renvoie l'élément de l'animation jouée (ou null).
+ * Résultat constaté : joue l'animation du cas, une seule fois par lecture, au plus tôt AMORCE_MIN après la lecture.
+ * Sans lecture en attente, ne fait rien. Renvoie true si l'animation est jouée ou prévue.
  */
-export function conclure(cas: Cas, options: Omit<OptionsCas, 'cas' | 'suite'> = {}): HTMLElement | null {
-  const a = terminerAttente()
-  if (!a) return null
-  return joueurs[a.style].cas({ ...options, cas, suite: a.amorce !== null })
+export function conclure(cas: Cas, options: { total?: number | null } = {}): boolean {
+  const a = attente
+  if (!a || a.report) return false
+  const jouer = () => {
+    if (attente !== a) return
+    terminerAttente(true)
+    jouerBadge({ cas, total: options.total, cadre: a.cadre })
+  }
+  const reste = AMORCE_MIN - (Date.now() - a.debut)
+  if (reste > 0) {
+    clearTimeout(a.plafond)
+    a.report = setTimeout(jouer, reste)
+  } else jouer()
+  return true
 }
 
-/** Pas de résultat à célébrer (erreur, hors ligne, fermeture) : l'amorce éventuelle s'efface. */
+/** Pas de résultat à célébrer (erreur, hors ligne, fermeture) : l'amorce s'efface, rien n'est annoncé. */
 export function abandonner() {
-  terminerAttente()
+  terminerAttente(true)
 }

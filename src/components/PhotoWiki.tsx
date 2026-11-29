@@ -11,19 +11,6 @@ export function viderPhotos() {
   dejaChargees.clear()
 }
 
-/**
- * Photo de la collection, déjà chargée pendant la session ou téléchargée (et gardée comme les vignettes).
- * PROTOTYPE #51 : sert à l'animation « Pop » d'un doublon.
- */
-export async function photoCollection(ean: string, version: string): Promise<string> {
-  const cle = `collection:${ean}:${version}`
-  const connue = dejaChargees.get(cle)
-  if (connue) return connue
-  const url = await api.photo(ean, version)
-  dejaChargees.set(cle, url)
-  return url
-}
-
 type Props = {
   /** Catalogue partagé (défaut) ou collection privée du compte connecté. */
   source?: 'wiki' | 'collection'
