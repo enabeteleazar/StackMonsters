@@ -1277,3 +1277,122 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
 @keyframes neon-fondu{0%{opacity:0}35%,60%{opacity:1}100%{opacity:0}}
 /* La règle générale « animation:none!important » du mouvement réduit ne doit pas éteindre ce fondu. */
 @media (prefers-reduced-motion:reduce){.neon-validation.neon-reduit{animation:neon-fondu .52s ease-in-out both!important}}
+
+/* ============ PROTOTYPES #51 : animations de validation à comparer avec le néon ============ */
+/* Voir src/pop.ts, src/eclaboussure.ts, src/badge.ts. Même socle que le néon : calque fixe au-dessus de tout, sans
+   pointeur ; seuls transform et opacity sont animés (sauf le tracé de la coche du badge). En mouvement réduit, chaque
+   prototype ne garde qu'un fondu, rétabli malgré la règle générale « animation:none!important ». */
+.anim-pop,.anim-eclab,.anim-badge{position:fixed;inset:0;z-index:200;pointer-events:none;overflow:hidden}
+.anim-pop span,.anim-eclab span,.anim-badge span{position:absolute;display:block}
+
+/* --- 1. Canette qui pop : rebond au centre, vol en arc vers l'onglet Collection, « +1 » --- */
+.pop-x{width:0;height:0;animation:pop-x .9s both}
+.pop-y{width:0;height:0;animation:pop-y .9s both}
+.pop-canette{left:-46px;top:-68px;width:92px;height:136px;border-radius:18px;overflow:hidden;
+  background:#0D0F0A;border:2px solid var(--acide);
+  box-shadow:0 0 0 4px rgba(158,232,24,.18),0 0 34px rgba(158,232,24,.55),0 16px 30px rgba(0,0,0,.55);
+  will-change:transform,opacity;animation:pop-taille .9s both}
+.pop-silhouette,.pop-photo{position:absolute;inset:0;width:100%;height:100%}
+.pop-silhouette{padding:10px 14px;box-sizing:border-box}
+.pop-photo{object-fit:cover;background:#0D0F0A}
+.pop-onglet{width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;
+  background:radial-gradient(circle,rgba(198,255,77,.55) 0,rgba(158,232,24,.22) 45%,rgba(158,232,24,0) 70%);
+  animation:pop-onglet .32s ease-out .58s both}
+.pop-plus{margin:-46px 0 0 -2px;font:700 22px/1 var(--display);color:var(--acide-vif);letter-spacing:.02em;
+  text-shadow:0 0 12px rgba(158,232,24,.85),0 2px 0 #0A0C07;animation:pop-plus .32s ease-out .58s both}
+/* Rebond (0 → 0,3 s), léger grossissement, puis vol (0,32 → 0,61 s) en rétrécissant et en penchant. */
+@keyframes pop-taille{
+  0%{transform:scale(.15);opacity:0;animation-timing-function:cubic-bezier(.2,.8,.4,1.2)}
+  12%{transform:scale(1.16);opacity:1;animation-timing-function:ease-in-out}
+  20%{transform:scale(.94)}
+  27%{transform:scale(1.04)}
+  35%{transform:scale(1.1) rotate(0);animation-timing-function:cubic-bezier(.5,0,.75,.4)}
+  66%{transform:scale(.16) rotate(-14deg);opacity:1}
+  70%,100%{transform:scale(.1) rotate(-14deg);opacity:0}}
+@keyframes pop-x{0%,35%{transform:translateX(0);animation-timing-function:cubic-bezier(.45,0,.6,1)}
+  68%,100%{transform:translateX(var(--dx))}}
+@keyframes pop-y{0%,35%{transform:translateY(0);animation-timing-function:cubic-bezier(.2,.6,.4,1)}
+  45%{transform:translateY(-34px);animation-timing-function:cubic-bezier(.6,0,.9,.5)}
+  68%,100%{transform:translateY(var(--dy))}}
+@keyframes pop-onglet{0%{transform:scale(.3);opacity:0}35%{transform:scale(1);opacity:1}100%{transform:scale(1.3);opacity:0}}
+@keyframes pop-plus{0%{transform:translateY(10px) scale(.6);opacity:0}
+  30%{transform:translateY(-6px) scale(1.15);opacity:1}70%{opacity:1}100%{transform:translateY(-22px) scale(1);opacity:0}}
+/* Mouvement réduit : la canette apparaît sur place puis s'efface ; le « +1 » s'affiche en fondu. */
+.anim-pop-reduit .pop-x,.anim-pop-reduit .pop-y{animation:none}
+.anim-pop-reduit .pop-onglet{display:none}
+.anim-pop-reduit .pop-canette,.anim-pop-reduit .pop-plus{animation:anim-fondu .6s ease-in-out both}
+@keyframes anim-fondu{0%{opacity:0}30%,65%{opacity:1}100%{opacity:0}}
+
+/* --- 2. Éclaboussure énergie : jet, gouttes en parabole, bulles qui éclatent --- */
+.ecl-origine{width:0;height:0}
+.ecl-jet{width:180px;height:180px;margin:-90px 0 0 -90px;border-radius:50%;
+  background:radial-gradient(circle,rgba(242,255,214,.95) 0,rgba(198,255,77,.75) 22%,rgba(158,232,24,.32) 46%,rgba(158,232,24,0) 70%);
+  animation:ecl-jet .38s cubic-bezier(.2,.8,.3,1) both}
+.ecl-geyser{width:34px;height:190px;margin:-190px 0 0 -17px;border-radius:50% 50% 40% 40%/30% 30% 8% 8%;transform-origin:50% 100%;
+  background:linear-gradient(to top,rgba(242,255,214,.95),rgba(198,255,77,.8) 30%,rgba(158,232,24,.35) 70%,rgba(158,232,24,0));
+  animation:ecl-geyser .42s cubic-bezier(.15,.8,.3,1) both}
+.ecl-goutte{width:0;height:0;animation:ecl-x var(--t) cubic-bezier(.15,.6,.45,1) var(--d) both}
+.ecl-goutte>i{position:absolute;display:block;width:var(--s);height:calc(var(--s) * 1.35);
+  margin:calc(var(--s) * -.67) 0 0 calc(var(--s) * -.5);border-radius:50% 50% 50% 50%/62% 62% 38% 38%;
+  background:radial-gradient(circle at 36% 30%,#F2FFD6 0 12%,#C6FF4D 32%,#9EE818 70%,#5E9A0B 100%);
+  animation:ecl-y var(--t) linear var(--d) both}
+.ecl-bulle{width:var(--s);height:var(--s);margin:calc(var(--s) * -.5) 0 0 calc(var(--s) * -.5);border-radius:50%;
+  border:1.5px solid rgba(198,255,77,.9);box-sizing:border-box;
+  background:radial-gradient(circle at 32% 30%,rgba(255,255,255,.9) 0 14%,rgba(198,255,77,.28) 24%,rgba(158,232,24,.06) 70%);
+  animation:ecl-bulle var(--t) cubic-bezier(.2,.6,.4,1) var(--d) both}
+@keyframes ecl-jet{0%{transform:scale(.1);opacity:1}55%{opacity:.85}100%{transform:scale(1.35);opacity:0}}
+@keyframes ecl-geyser{0%{transform:scaleY(0) scaleX(.5);opacity:1}35%{transform:scaleY(1) scaleX(1);opacity:1}
+  100%{transform:scaleY(1.1) scaleX(1.6);opacity:0}}
+@keyframes ecl-x{from{transform:translateX(0)}to{transform:translateX(var(--dx))}}
+/* Montée freinée jusqu'au sommet (42 %), puis chute accélérée : avec ecl-x, une parabole. */
+@keyframes ecl-y{
+  0%{transform:translateY(0) rotate(var(--r)) scale(.5);opacity:1;animation-timing-function:cubic-bezier(.25,.75,.45,1)}
+  42%{transform:translateY(var(--h)) rotate(var(--r)) scale(1);animation-timing-function:cubic-bezier(.55,0,.85,.45)}
+  78%{opacity:1}
+  100%{transform:translateY(var(--chute)) rotate(var(--r2)) scale(.65);opacity:0}}
+@keyframes ecl-bulle{0%{transform:translate(0,0) scale(.3);opacity:0}15%{opacity:1}
+  75%{transform:translate(var(--dx),var(--dy)) scale(1);opacity:1}
+  100%{transform:translate(calc(var(--dx) * 1.1),calc(var(--dy) * 1.08)) scale(1.6);opacity:0}}
+/* Mouvement réduit : seul un halo vert, en fondu. */
+.ecl-halo{width:240px;height:240px;margin:-120px 0 0 -120px;border-radius:50%;
+  background:radial-gradient(circle,rgba(198,255,77,.6) 0,rgba(158,232,24,.25) 40%,rgba(158,232,24,0) 70%);
+  animation:anim-fondu .52s ease-in-out both}
+
+/* --- 3. Badge de validation : coins qui se resserrent, coche tracée, reflet blanc --- */
+.anim-badge{animation:badge-fin .82s linear both}
+.badge-coin{width:30px;height:30px;border:4px solid var(--acide);box-sizing:border-box;
+  filter:drop-shadow(0 0 8px rgba(158,232,24,.8));animation:badge-serre .36s cubic-bezier(.5,0,.3,1) both}
+.badge-coin-hg{top:-3px;left:-3px;border-right:0;border-bottom:0;border-top-left-radius:22px;--sx:1;--sy:1}
+.badge-coin-hd{top:-3px;right:-3px;border-left:0;border-bottom:0;border-top-right-radius:22px;--sx:-1;--sy:1}
+.badge-coin-bg{bottom:-3px;left:-3px;border-right:0;border-top:0;border-bottom-left-radius:22px;--sx:1;--sy:-1}
+.badge-coin-bd{bottom:-3px;right:-3px;border-left:0;border-top:0;border-bottom-right-radius:22px;--sx:-1;--sy:-1}
+.badge-pastille{width:104px;height:104px;margin:-52px 0 0 -52px}
+.badge-disque{inset:0;border-radius:50%;background:radial-gradient(circle,rgba(13,15,10,.92) 0 58%,rgba(13,15,10,.75) 70%);
+  border:3px solid var(--acide);box-sizing:border-box;box-shadow:0 0 0 6px rgba(158,232,24,.16),0 0 36px rgba(158,232,24,.6);
+  animation:badge-disque .3s cubic-bezier(.3,1.5,.5,1) .2s both}
+.badge-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.badge-coche{fill:none;stroke:var(--acide-vif);stroke-width:9;stroke-linecap:round;stroke-linejoin:round;
+  stroke-dasharray:1;stroke-dashoffset:1;filter:drop-shadow(0 0 6px rgba(158,232,24,.9));
+  animation:badge-trace .26s cubic-bezier(.6,0,.3,1) .3s both}
+.badge-reflet{top:-10%;bottom:-10%;left:0;width:60vw;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.34) 45%,rgba(255,255,255,.5) 50%,rgba(255,255,255,.34) 55%,rgba(255,255,255,0));
+  animation:badge-reflet .32s cubic-bezier(.4,0,.6,1) .48s both}
+/* Les coins rejoignent le carré central (--rx/--ry, signe propre à chaque coin), puis se fondent dans la pastille. */
+@keyframes badge-serre{0%{transform:translate(0,0);opacity:1}
+  70%{transform:translate(calc(var(--sx) * var(--rx)),calc(var(--sy) * var(--ry)));opacity:1}
+  100%{transform:translate(calc(var(--sx) * var(--rx)),calc(var(--sy) * var(--ry))) scale(.5);opacity:0}}
+@keyframes badge-disque{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes badge-trace{to{stroke-dashoffset:0}}
+@keyframes badge-reflet{0%{transform:translateX(-100%) skewX(-18deg);opacity:0}25%{opacity:1}
+  100%{transform:translateX(190%) skewX(-18deg);opacity:0}}
+@keyframes badge-fin{0%,80%{opacity:1}100%{opacity:0}}
+/* Mouvement réduit : pastille et coche déjà tracée, en fondu, sans reflet. */
+.anim-badge.anim-badge-reduit{animation:anim-fondu .6s ease-in-out both}
+.anim-badge-reduit .badge-disque{animation:none}
+.anim-badge-reduit .badge-coche{animation:none;stroke-dashoffset:0}
+
+@media (prefers-reduced-motion:reduce){
+  .anim-pop-reduit .pop-canette,.anim-pop-reduit .pop-plus{animation:anim-fondu .6s ease-in-out both!important}
+  .anim-eclab-reduit .ecl-halo{animation:anim-fondu .52s ease-in-out both!important}
+  .anim-badge.anim-badge-reduit{animation:anim-fondu .6s ease-in-out both!important}
+}

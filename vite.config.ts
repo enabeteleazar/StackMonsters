@@ -80,6 +80,8 @@ export default defineConfig(({ mode }) => {
       // ZXing part dans son propre morceau, chargé au premier scan seulement.
       // Vite 8 (Rolldown) : la forme objet de manualChunks n'existe plus, remplacée par codeSplitting.groups.
       rolldownOptions: {
+        // TEMPORAIRE #51 : page de comparaison des animations de scan, à retirer avant fusion.
+        input: { index: resolve(process.cwd(), 'index.html'), 'test-animations': resolve(process.cwd(), 'test-animations.html') },
         output: {
           codeSplitting: {
             groups: [{ name: 'zxing', test: /[\\/]node_modules[\\/](barcode-detector|zxing-wasm)[\\/]/ }],

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#050603">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <title>Animations de scan (temporaire)</title>
+</head>
+<body class="ta">
+  <!-- Page TEMPORAIRE (#51) : comparaison des animations de validation du scan, à supprimer avant fusion.
+       Script et styles à part (src/testAnimations.ts) : la CSP refuse les scripts inline. -->
+  <p class="ta-bandeau" role="note">Page TEMPORAIRE — ticket #51 (animation de validation du scan). Elle sera supprimée avant fusion.</p>
+
+  <!-- Écran caméra simulé : mêmes classes que src/components/Camera.tsx, une canette en guise d'image vidéo. -->
+  <div class="camera ta-camera">
+    <img class="ta-vue" src="/images/monster-mega-detouree.webp" alt="">
+    <div class="viseur">
+      <p class="camera-titre">Scanne ta <b>canette.</b></p>
+      <div class="fenetre">
+        <span class="coin coin-hg"></span>
+        <span class="coin coin-hd"></span>
+        <span class="coin coin-bg"></span>
+        <span class="coin coin-bd"></span>
+      </div>
+    </div>
+  </div>
+
+  <section class="ta-commandes" aria-label="Choix de l'animation">
+    <div class="ta-boutons">
+      <button type="button" data-anim="neon">Néon (actuel)</button>
+      <button type="button" data-anim="pop">Pop</button>
+      <button type="button" data-anim="eclaboussure">Éclaboussure</button>
+      <button type="button" data-anim="badge">Badge</button>
+    </div>
+    <label class="ta-case"><input type="checkbox" id="reduit"> Réduire les animations</label>
+    <label class="ta-case"><input type="checkbox" id="photo" checked> Pop : photo de la canette déjà connue</label>
+    <p class="ta-etat" id="etat" role="status">Touche une animation : elle se joue avec le son de canette.</p>
+  </section>
+
+  <!-- Barre du bas simulée (cible de l'animation « Pop »). -->
+  <nav class="nav-bas ta-nav" aria-label="Barre de navigation simulée">
+    <button type="button" tabindex="-1"><span class="ta-icone"></span>Accueil</button>
+    <button type="button" tabindex="-1" data-onglet="collection" aria-current="true"><span class="ta-icone"></span>Collection</button>
+    <button type="button" tabindex="-1" class="nav-scan"><span class="nav-scan-rond"></span></button>
+    <button type="button" tabindex="-1"><span class="ta-icone"></span>Wiki</button>
+    <button type="button" tabindex="-1"><span class="ta-icone"></span>Réglages</button>
+  </nav>
+  <script type="module" src="/src/testAnimations.ts"></script>
+</body>
+</html>
