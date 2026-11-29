@@ -16,7 +16,7 @@ describe('Nouveautés : lecture de CHANGELOG.md', () => {
     expect(NOUVEAUTES.intro).toMatch(/de la plus récente à la plus ancienne/)
     expect(NOUVEAUTES.versions.map((v) => v.numero)).toEqual(['0.7.2', '0.7.1', '0.7.0'])
     const [v072, v071, v070] = NOUVEAUTES.versions
-    expect(v072.date).toBe('Prévue le lundi 30 novembre 2026')
+    expect(v072.date).toBe('30 novembre 2026')
     expect(v072.dateIso).toBe('2026-11-30')
     expect(v072.publiee).toBe(true)
     expect(v072.resume).toMatch(/^Cette version regroupe/)
