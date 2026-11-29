@@ -6,6 +6,10 @@ Utilisation (depuis la racine du projet) :
   scripts/status.py production
   (l'ancienne forme « scripts/status.py -- maintenance » reste acceptée)
 
+Options :
+  --simulation          affiche les commandes Vercel sans rien modifier (comme SIMULATION=1)
+  --oui                 confirme d'avance, pour un usage sans terminal (sinon : saisir OUI)
+
 Options via variables d'environnement :
   SIMULATION=1          affiche les commandes Vercel sans rien modifier
   SANS_REDEPLOIEMENT=1  enregistre STATUS_APP sans reconstruire le site
@@ -15,6 +19,9 @@ déploiement de production pour appliquer le changement de mode. Le script
 reconstruit celui que le domaine sert RÉELLEMENT (vercel inspect du domaine),
 et non le dernier déploiement READY : après un retour arrière instantané
 (Instant Rollback), ce dernier est justement la version retirée.
+
+Rien n'est modifié avant la confirmation : le script affiche d'abord le projet,
+le déploiement servi, le mode en ligne et le mode demandé.
 """
 
 from __future__ import annotations
@@ -196,6 +203,27 @@ def mode_en_ligne() -> str:
     return "MAINTENANCE" if TITRE_MAINTENANCE in page else "PRODUCTION"
 
 
+def entree_interactive() -> bool:
+    """Vrai si une personne peut répondre dans le terminal."""
+    return sys.stdin.isatty()
+
+
+def confirmer(oui: bool) -> bool:
+    """Confirmation explicite : saisir OUI, ou --oui donné d'avance."""
+    if oui:
+        print("Confirmation donnée d'avance (--oui).")
+        return True
+    if not entree_interactive():
+        print("ERREUR : confirmation impossible sans terminal.")
+        print("Relance dans un terminal, ou ajoute --oui si la décision est déjà prise.")
+        return False
+    try:
+        reponse = input("Tape OUI (en majuscules) pour confirmer : ")
+    except EOFError:
+        reponse = ""
+    return reponse.strip() == "OUI"
+
+
 VALEURS = {
     "maintenance": "MAINTENANCE",
     "production": "PRODUCTION",
@@ -215,6 +243,16 @@ def lire_arguments(arguments: list[str] | None = None) -> argparse.Namespace:
         choices=sorted(VALEURS),
         help="mode demandé",
     )
+    parseur.add_argument(
+        "--simulation",
+        action="store_true",
+        help="affiche les commandes Vercel sans rien modifier (comme SIMULATION=1)",
+    )
+    parseur.add_argument(
+        "--oui",
+        action="store_true",
+        help="confirme d'avance (usage sans terminal) ; sinon, saisir OUI",
+    )
     return parseur.parse_args(arguments)
 
 
@@ -222,7 +260,7 @@ def main(arguments: list[str] | None = None) -> int:
     global SIMULATION, SANS_REDEPLOIEMENT
     options = lire_arguments(arguments)
     valeur = VALEURS[options.mode]
-    SIMULATION = os.getenv("SIMULATION", "0") == "1"
+    SIMULATION = options.simulation or os.getenv("SIMULATION", "0") == "1"
     SANS_REDEPLOIEMENT = os.getenv("SANS_REDEPLOIEMENT", "0") == "1"
 
     os.chdir(RACINE_PROJET)
@@ -268,7 +306,7 @@ def main(arguments: list[str] | None = None) -> int:
 
     print()
     print("--------------------------------------")
-    print("RÉCAPITULATIF")
+    print("RÉCAPITULATIF (rien n'est encore modifié)")
     print("--------------------------------------")
     if servi:
         print(f"Projet Vercel     : {servi['projet']}")
@@ -282,6 +320,10 @@ def main(arguments: list[str] | None = None) -> int:
     elif servi:
         print(f"Action 2          : reconstruire {servi['url']} (même code, nouveau mode)")
     print()
+
+    if not SIMULATION and not confirmer(options.oui):
+        print("Annulé : rien n'a été modifié.")
+        return 1
 
     print()
     print("--------------------------------------")

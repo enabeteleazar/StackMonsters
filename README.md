@@ -414,9 +414,14 @@ v0.4.1, qui ne savait plus créer de session ; la migration 13 rend ces colonnes
    redéployer. `scripts/status.py maintenance` (ou `production`), lancé depuis le dossier lié à Vercel
    (`vercel link`), fait les deux d'un coup : il enregistre `STATUS_APP` en Production puis reconstruit le
    déploiement de production (`vercel redeploy` : même code, nouveau mode ; le dossier local n'est pas envoyé).
-   L'ancienne forme `scripts/status.py -- maintenance` reste acceptée. `SIMULATION=1` affiche les commandes
-   sans rien modifier ; `SANS_REDEPLOIEMENT=1` change seulement la variable (jour de release, avant
-   `vercel --prod`). En local, le même réglage se fait dans `.env.local`.
+   L'ancienne forme `scripts/status.py -- maintenance` reste acceptée. Le script reconstruit le déploiement
+   que `stackmonsters.fr` sert **réellement** (`vercel inspect`), jamais le « dernier READY » (après un retour
+   arrière instantané, ce serait la version retirée), puis vérifie que le domaine sert bien le nouveau. Avant
+   toute modification, il affiche le projet, le déploiement servi, le mode en ligne et le mode demandé, et
+   attend la saisie de `OUI` (`--oui` : confirmation donnée d'avance, sans terminal). `--simulation` ou
+   `SIMULATION=1` affiche les commandes sans rien modifier ; `SANS_REDEPLOIEMENT=1` change seulement la
+   variable (jour de release, avant `vercel --prod`). Tests (faux `vercel`, sans réseau) :
+   `python -m pytest scripts/tests`. En local, le même réglage se fait dans `.env.local`.
 3. Variables d'environnement (voir `.env.example`) : `SESSION_SECRET`, `RESEND_API_KEY`,
    `MAIL_FROM`, `OWNER_EMAIL`, `CRON_SECRET` (purge quotidienne des comptes supprimés, voir « Suppression du
    compte »). Supprime `API_TOKEN`, devenu inutile.
