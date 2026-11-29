@@ -1842,11 +1842,13 @@ def _vue_echange(e: dict) -> dict:
 @router.get("/echanges")
 def echanges(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Notifications (mises en relation qui attendent une réponse de ce compte, ou ses demandes en attente),
-    conversations ouvertes, avec le nombre d'éléments non lus (pastille de l'appli), et messages du service
-    (« annonces », les 20 derniers depuis la création du compte, déjà montrés en popup : hors pastille)."""
+    conversations ouvertes, avec le nombre d'éléments non lus (pastille de l'appli), messages du service
+    (« annonces », les 20 derniers depuis la création du compte, déjà montrés en popup : hors pastille), et le
+    dernier pas encore vu (« annonce », à montrer en popup ; une seule relecture périodique au lieu de deux, P-F-03)."""
     uid = u["id"]
     with cx.transaction():
         _reperer_paires(cx, uid)
+        a_lire = _annonce_a_lire(cx, uid)
         annonces = cx.execute(
             "SELECT a.id, a.titre, a.texte, a.cree FROM annonces a JOIN users us ON us.id = %s WHERE a.cree >= us.cree "
             "ORDER BY a.id DESC LIMIT 20", (uid,),
@@ -1886,7 +1888,7 @@ def echanges(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(co
             conversations.append({**vue, "non_lus": e["non_lus"], "dernier": e["dernier"]})
     notifications.sort(key=lambda n: n["maj"], reverse=True)
     a_traiter = sum(1 for n in notifications if n["action"]) + sum(1 for c in conversations if c["a_valider"])
-    return {"notifications": notifications, "conversations": conversations, "annonces": annonces,
+    return {"notifications": notifications, "conversations": conversations, "annonces": annonces, "annonce": a_lire,
             "non_lus": a_traiter + sum(c["non_lus"] for c in conversations)}
 
 
@@ -2345,15 +2347,20 @@ def admin_annonces(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depe
     return {"annonces": annonces, "appareils": n, "push": _cles_vapid() is not None, "notif_test": _notif_test_active()}
 
 
+def _annonce_a_lire(cx: psycopg.Connection, user_id: int) -> dict | None:
+    """Dernier message du propriétaire pas encore vu par ce compte (et écrit après sa création) ; None sinon."""
+    return cx.execute(
+        "SELECT a.id, a.titre, a.texte, a.cree FROM annonces a JOIN users us ON us.id = %s "
+        "WHERE a.id > us.annonce_vue AND a.cree >= us.cree ORDER BY a.id DESC LIMIT 1", (user_id,),
+    ).fetchone()
+
+
 @router.get("/annonce")
 def annonce_a_lire(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
-    """Dernier message du propriétaire pas encore vu par ce compte (et écrit après sa création) ; null sinon."""
+    """Dernier message du propriétaire pas encore vu ; null sinon. Aussi porté par /echanges (« annonce », P-F-03),
+    que l'appli relit seule ; gardée pour les clients d'une version précédente."""
     with cx.transaction():
-        r = cx.execute(
-            "SELECT a.id, a.titre, a.texte, a.cree FROM annonces a JOIN users us ON us.id = %s "
-            "WHERE a.id > us.annonce_vue AND a.cree >= us.cree ORDER BY a.id DESC LIMIT 1", (u["id"],),
-        ).fetchone()
-    return {"annonce": r}
+        return {"annonce": _annonce_a_lire(cx, u["id"])}
 
 
 @router.post("/annonce/{annonce_id}/vue", status_code=204)
