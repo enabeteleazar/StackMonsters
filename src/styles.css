@@ -1295,3 +1295,57 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
   .anim-amorce-reduit .amorce-anneau{animation:amorce-fondu .3s ease-out both!important}
   .anim-badge.anim-badge-reduit{animation:anim-fondu .6s ease-in-out both!important}
 }
+
+/* ---------- Nouveautés (Réglages, contenu de CHANGELOG.md) : maquette 2 « Cartes » ---------- */
+.nouveautes{
+  --nv-nouveaute:var(--acide);
+  --nv-correction:var(--trouvaille);
+  /* Bleu déjà employé par l'appli pour « en vérification » (.badge-moderation.verification). */
+  --nv-a-savoir:#8CC4FF;
+  --nv-coulisses:var(--alu);
+}
+.nv-ton-nouveaute{--ton:var(--nv-nouveaute)}
+.nv-ton-correction{--ton:var(--nv-correction)}
+.nv-ton-a-savoir{--ton:var(--nv-a-savoir)}
+.nv-ton-coulisses{--ton:var(--nv-coulisses)}
+.nv-retour{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-6px 0 2px;padding:0 2px;
+  font:600 12px var(--display);text-transform:uppercase;letter-spacing:.1em;color:var(--alu)}
+.nv-retour svg{color:var(--acide)}
+.nv-intro{margin-bottom:18px}
+.nv-type{display:inline-flex;align-items:center;gap:6px;font:600 10.5px var(--display);text-transform:uppercase;
+  letter-spacing:.1em;color:var(--alu)}
+.nv-type i{width:8px;height:8px;border-radius:50%;background:var(--ton)}
+.nv-details{margin:6px 0 0;padding-left:18px;color:var(--alu);font-size:13.5px;line-height:1.5}
+.nv-date{margin:2px 0 0;font:600 12px var(--display);text-transform:uppercase;letter-spacing:.1em;color:var(--alu)}
+.nv-resume{margin:10px 0 0;font-size:14px;line-height:1.5;color:var(--blanc)}
+.nv-version-tete{display:flex;align-items:center;gap:10px}
+.nv-version-tete h2{margin:0;font:400 30px/1 var(--impact);letter-spacing:.02em}
+.nv-rubrique .reglages-titre{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:22px 0 10px;font-size:16px}
+.nv-badge-admin{background:rgba(154,163,148,.12);color:var(--alu);border:1px solid rgba(154,163,148,.35);font-style:normal}
+.nv-grille{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+@media (min-width:600px){.nv-grille{grid-template-columns:1fr 1fr}}
+.nv-carte{display:flex;gap:13px;align-items:flex-start;padding:14px;border-radius:18px;
+  border:1px solid rgba(158,232,24,.22);background:linear-gradient(170deg,rgba(23,26,20,.92),rgba(8,9,6,.92));
+  box-shadow:0 0 22px -12px rgba(158,232,24,.55)}
+.nv-carte-icone{flex:0 0 44px;width:44px;height:44px;display:grid;place-items:center;border-radius:14px;color:var(--ton);
+  border:1.5px solid color-mix(in srgb,var(--ton) 55%,transparent);
+  box-shadow:0 0 16px -5px color-mix(in srgb,var(--ton) 70%,transparent)}
+.nv-carte-texte{min-width:0;overflow-wrap:anywhere}
+.nv-carte h4{margin:3px 0 3px;font:700 italic 15.5px/1.25 "Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.nv-carte p{margin:3px 0 0;font-size:13.5px;line-height:1.45;color:var(--alu)}
+.nv-carte h4 + p{margin-top:0}
+.nv-carte p b,.nv-details b,.nv-resume b,.nv-note b{color:var(--blanc);font-weight:700}
+.nv-anciennes{margin:34px 0 10px;font:600 12px var(--display);text-transform:uppercase;letter-spacing:.12em;color:var(--alu)}
+.nv-repli{padding:0 16px;margin-bottom:10px}
+.nv-repli summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;cursor:pointer;
+  list-style:none}
+.nv-repli summary::-webkit-details-marker{display:none}
+.nv-repli summary > span{display:grid;gap:2px}
+.nv-repli summary b{font:400 22px/1 var(--impact);letter-spacing:.02em}
+.nv-repli summary small{font:600 11px var(--display);text-transform:uppercase;letter-spacing:.1em;color:var(--alu)}
+.nv-repli summary svg{flex:0 0 auto;color:var(--acide);transition:transform .2s var(--ease)}
+.nv-repli[open] summary svg{transform:rotate(180deg)}
+.nv-repli[open]{padding-bottom:16px}
+.nv-repli .nv-rubrique:first-of-type .reglages-titre{margin-top:6px}
+.nv-note{margin:0 0 10px;padding:14px 16px;font-size:13.5px;line-height:1.5;color:var(--alu);border-style:dashed}
+@media (prefers-reduced-motion:reduce){.nv-repli summary svg{transition:none}}
