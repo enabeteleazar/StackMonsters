@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Bell, Cpu, Database, Eraser, Lock, Radio, Repeat2, ShieldCheck, UserCog, Trash2, UserRound } from 'lucide-react'
+import { Bell, Cpu, Database, Eraser, Lock, Radio, Repeat2, ShieldCheck, Sparkles, UserCog, Trash2, UserRound } from 'lucide-react'
 import { api, ErreurAPI, jeton, NonAutorise } from '../api'
 import { CONTACT } from '../config'
 import { consentement, definirConsentement, EVENEMENT_CONSENTEMENT } from '../suivi'
@@ -15,6 +15,8 @@ type Props = {
   surVerrouiller: () => void
   /** Propriétaire : page Administration (comptes, fiches, membres signalés, message à tous). */
   surAdministration: () => void
+  /** Page Nouveautés (CHANGELOG.md) ; « admin » : la rubrique Coulisses y est montrée (statut donné par le serveur). */
+  surNouveautes: (admin: boolean) => void
   /** Nombre de canettes de la collection (pour la confirmation du vidage). */
   nbCanettes: number
   surCollectionVidee: (retirees: number) => void
@@ -26,7 +28,7 @@ type Props = {
 
 
 export default function Settings({
-  emailUtilisateur, joignable, surVerrouiller, surAdministration, nbCanettes, surCollectionVidee, surPreferencesChangees,
+  emailUtilisateur, joignable, surVerrouiller, surAdministration, surNouveautes, nbCanettes, surCollectionVidee, surPreferencesChangees,
   surSuppressionDemandee,
 }: Props) {
   const [sante, setSante] = useState<{ status: string; version: string; references: number } | null>(null)
@@ -213,15 +215,20 @@ export default function Settings({
           </div>
         </div>
 
-        {/* Administration : réservée au propriétaire (OWNER_EMAIL). */}
-        {proprietaire === true && (
-          <div className="reglages-actions reglages-admin">
+        {/* Nouveautés de l'application, pour tous les membres (contenu de CHANGELOG.md, disponible hors ligne). */}
+        <div className="reglages-actions reglages-admin">
+          <button className="accueil-co-secondaire" onClick={() => surNouveautes(proprietaire === true)}>
+            <Sparkles size={18} />
+            Nouveautés
+          </button>
+          {/* Administration : réservée au propriétaire (OWNER_EMAIL). */}
+          {proprietaire === true && (
             <button className="accueil-co-secondaire" onClick={surAdministration}>
               <UserCog size={18} />
               Administration
             </button>
-          </div>
-        )}
+          )}
+        </div>
 
         <h2 className="reglages-titre">Compte et confidentialité</h2>
         <div className="reglages-actions">
