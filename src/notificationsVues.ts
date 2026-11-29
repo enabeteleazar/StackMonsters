@@ -2,7 +2,7 @@ import type { EtatEchanges } from './types'
 import { texteNotification } from './components/Echanges'
 
 /** Notification d'échange à montrer en popup : une clé unique par étape (une nouvelle étape = nouvelle popup). */
-export type NotificationAMontrer = { cle: string; texte: string }
+type NotificationAMontrer = { cle: string; texte: string }
 
 /** Notifications qui attendent ce compte : réponse à une mise en relation, ou validation de l'échange par l'autre. */
 export function notificationsAMontrer(etat: EtatEchanges): NotificationAMontrer[] {
