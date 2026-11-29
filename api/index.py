@@ -502,6 +502,7 @@ CREATE INDEX IF NOT EXISTS abonnements_push_user ON abonnements_push (user_id);
     # qu'il n'a pas été enregistré actif. accueil_vu vaut true par défaut : les comptes existants ne le voient pas
     # (aucune mise à jour de leurs lignes) ; seuls les comptes créés ensuite sont inscrits à false.
     # Retour arrière : DROP TABLE accueil; ALTER TABLE users DROP COLUMN accueil_vu;
+    # DELETE FROM schema_migrations WHERE version = 22; (sinon la version reste notée comme appliquée)
     (22, """
 CREATE TABLE IF NOT EXISTS accueil (
     id BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
@@ -515,6 +516,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS accueil_vu BOOLEAN NOT NULL DEFAULT t
     # date de l'effacement définitif ; NULL (toutes les lignes existantes) : compte actif. Additive, sans réécriture
     # des lignes ; l'API précédente l'ignore. Retour arrière (les demandes en cours seraient perdues, les comptes
     # redeviendraient actifs) : DROP INDEX users_suppression_prevue; ALTER TABLE users DROP COLUMN suppression_prevue_le;
+    # DELETE FROM schema_migrations WHERE version = 23; (sinon la version reste notée comme appliquée)
     (23, """
 ALTER TABLE users ADD COLUMN IF NOT EXISTS suppression_prevue_le TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS users_suppression_prevue ON users (suppression_prevue_le)
