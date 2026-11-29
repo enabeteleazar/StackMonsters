@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronRight, PackageSearch, Search, SearchCheck, SlidersHorizontal, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import type { Canette, FicheWiki as Fiche } from '../types'
+import { sansAccents } from '../categories'
 import FicheWiki from './FicheWiki'
 import FiltresWiki, { libelleGamme } from './FiltresWiki'
 import PhotoWiki from './PhotoWiki'
@@ -25,7 +26,6 @@ const TRIS: { valeur: Tri; libelle: string }[] = [
 type Filtrable = { nom: string; ean: string; flavor?: string; categorie: string; region: string; variante?: string }
 
 /** Chaque mot saisi doit apparaître dans le nom, la saveur, le pays, la gamme ou le code-barres (sans accents). */
-const sansAccents = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 function correspond(c: Filtrable, mots: string[], gamme: string, region: string, variante: string) {
   if (gamme && c.categorie !== gamme) return false
   if (region && c.region !== region) return false
