@@ -70,6 +70,57 @@ async function nouvellePage(browser: Browser) {
   return (await browser.newContext()).newPage()
 }
 
+/** Saisit une recherche dans le Wiki et attend la réponse du serveur pour cette saisie. */
+async function rechercherDansLeWiki(page: Page, texte: string) {
+  const reponse = page.waitForResponse(
+    (r) => new URL(r.url()).pathname.endsWith('/wiki/recherche') && new URL(r.url()).searchParams.get('q') === texte,
+  )
+  await page.getByLabel('Chercher dans le Wiki').fill(texte)
+  await reponse
+}
+
+test('wiki : une réponse de recherche en retard n’efface pas « Je la cherche » (K-04)', async ({ page, browser }) => {
+  const marque = unique()
+  const nom = `Retard ${marque}`
+  await connecter(page, email()) // la canette existe dans le Wiki, chez un autre membre
+  await ajouterParCode(page, ean13(), nom)
+
+  const autre = await nouvellePage(browser)
+  await connecter(autre, email())
+  await nav(autre, 'Wiki').click()
+  await rechercherDansLeWiki(autre, nom)
+
+  // Recherche suivante (qui trouve toujours la canette) : sa réponse est calculée maintenant par le serveur, donc
+  // avant « Je la cherche », mais rendue au navigateur seulement après. C'est le cas d'un réseau lent.
+  let calculee!: () => void
+  const reponseCalculee = new Promise<void>((r) => (calculee = r))
+  let relacher!: () => void
+  const relache = new Promise<void>((r) => (relacher = r))
+  await autre.route(
+    (u) => u.pathname.endsWith('/wiki/recherche') && u.searchParams.get('q') === marque,
+    async (route) => {
+      const reponse = await route.fetch()
+      calculee()
+      await relache
+      await route.fulfill({ response: reponse })
+    },
+  )
+  const tardive = autre.waitForResponse((r) => new URL(r.url()).searchParams.get('q') === marque)
+  await autre.getByLabel('Chercher dans le Wiki').fill(marque)
+  await reponseCalculee
+
+  await autre.locator('.wiki-grille').getByText(nom).click()
+  await autre.getByRole('button', { name: 'Je la cherche' }).click()
+  await expect(autre.getByRole('button', { name: 'Je ne la cherche plus' })).toBeVisible()
+
+  relacher()
+  await tardive
+  // Le navigateur a reçu la réponse ; on laisse à l'appli le temps de la lire et de l'afficher.
+  await autre.waitForTimeout(500)
+  await expect(autre.getByRole('button', { name: 'Je ne la cherche plus' })).toBeVisible()
+  await expect(autre.getByRole('button', { name: 'Je la cherche', exact: true })).toHaveCount(0)
+})
+
 test('un code UPC-A est enregistré sur 13 chiffres et survit au rechargement', async ({ page }) => {
   const code = upcA()
   const nom = `Canette ${unique()}`
@@ -674,7 +725,7 @@ test('échanges : mise en relation, double accord, puis messagerie', async ({ pa
   const autre = await nouvellePage(browser) // chercheur
   await connecter(autre, email())
   await nav(autre, 'Wiki').click()
-  await autre.getByLabel('Chercher dans le Wiki').fill(nom)
+  await rechercherDansLeWiki(autre, nom) // liste filtrée reçue avant le clic (K-04)
   await autre.locator('.wiki-grille').getByText(nom).click()
   await autre.getByRole('button', { name: 'Je la cherche' }).click()
   await expect(autre.getByRole('button', { name: 'Je ne la cherche plus' })).toBeVisible()
@@ -797,7 +848,7 @@ test('échanges : signaler un membre ferme la conversation, le propriétaire l�
   const autre = await nouvellePage(browser)
   await connecter(autre, email())
   await nav(autre, 'Wiki').click()
-  await autre.getByLabel('Chercher dans le Wiki').fill(nom)
+  await rechercherDansLeWiki(autre, nom) // liste filtrée reçue avant le clic (K-04)
   await autre.locator('.wiki-grille').getByText(nom).click()
   await autre.getByRole('button', { name: 'Je la cherche' }).click()
   await expect(autre.getByRole('button', { name: 'Je ne la cherche plus' })).toBeVisible()
@@ -848,7 +899,7 @@ test('un membre visé par un signalement en cours ne peut pas supprimer son comp
   const autre = await nouvellePage(browser)
   await connecter(autre, email())
   await nav(autre, 'Wiki').click()
-  await autre.getByLabel('Chercher dans le Wiki').fill(nom)
+  await rechercherDansLeWiki(autre, nom) // liste filtrée reçue avant le clic (K-04)
   await autre.locator('.wiki-grille').getByText(nom).click()
   await autre.getByRole('button', { name: 'Je la cherche' }).click()
   await expect(autre.getByRole('button', { name: 'Je ne la cherche plus' })).toBeVisible()
