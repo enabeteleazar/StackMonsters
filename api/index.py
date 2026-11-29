@@ -1910,10 +1910,12 @@ def annuler_echange(echange_id: int, u: dict = Depends(utilisateur), cx: psycopg
     return _vue_echange(e)
 
 
-def _conversation(cx: psycopg.Connection, echange_id: int, user_id: int, ecriture: bool = False) -> dict:
+def _conversation(
+    cx: psycopg.Connection, echange_id: int, user_id: int, ecriture: bool = False, verrou: bool = False,
+) -> dict:
     """Conversation de ce compte (404 sinon). Une conversation fermée par un signalement reste lisible, mais plus
-    personne n'y écrit (409)."""
-    e = _echange_du_compte(cx, echange_id, user_id)
+    personne n'y écrit (409). verrou : voir _echange_du_compte."""
+    e = _echange_du_compte(cx, echange_id, user_id, verrou)
     if e["statut"] not in CONVERSATIONS:
         raise HTTPException(404, "conversation inconnue")
     if ecriture and e["statut"] == "fermee":
@@ -1956,6 +1958,9 @@ def envoyer_message(
     _compter(cx, _cle_limite(f"message:{u['id']}"), _seuil("SM_MESSAGES_MAX_HEURE", MESSAGES_MAX_HEURE),
              FENETRE_DEMANDES, now, "trop de messages, réessaie plus tard")
     with cx.transaction():
+        # S-02 : nouvelle vérification, ligne de l'échange verrouillée jusqu'à l'insertion. Un signalement arrivé
+        # depuis la première lecture a fermé la conversation : 409, aucun message n'y entre.
+        e = _conversation(cx, echange_id, u["id"], ecriture=True, verrou=True)
         r = cx.execute("INSERT INTO messages (echange, auteur, texte, cree) VALUES (%s, %s, %s, %s) RETURNING id, cree",
                        (echange_id, u["id"], texte, maintenant())).fetchone()
         colonne = "vu_chercheur" if e["role"] == "chercheur" else "vu_possesseur"

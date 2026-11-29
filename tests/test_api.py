@@ -2398,6 +2398,24 @@ def test_associations_de_code_barres_limitees_par_compte_sauf_proprietaire(env, 
     assert [c.post(url, json=corps, headers=ha).status_code for _ in range(3)] == [404, 404, 404]
 
 
+def test_message_refuse_si_la_conversation_est_fermee_entre_les_deux_verifications(env, monkeypatch):
+    """S-02 : un signalement qui ferme la conversation pendant l'envoi (après la première lecture, avant l'insertion)
+    l'emporte : 409 et aucun message."""
+    c, codes = env
+    ha, hb, eid = _conversation_ouverte(c, codes)
+    compter = ix._compter
+
+    def compter_puis_fermer(*args, **kw):
+        compter(*args, **kw)
+        with ix.base() as autre:  # le signalement concurrent, validé entre les deux transactions de l'envoi
+            autre.execute("UPDATE echanges SET statut = 'fermee' WHERE id = %s", (eid,))
+
+    monkeypatch.setattr(ix, "_compter", compter_puis_fermer)
+    assert c.post(f"/api/echanges/{eid}/messages", json={"texte": "trop tard"}, headers=ha).status_code == 409
+    monkeypatch.setattr(ix, "_compter", compter)
+    assert c.get(f"/api/echanges/{eid}/messages", headers=ha).json()["messages"] == []
+
+
 def _conversation_ouverte(c, codes, nb=2):
     """A a Mango en double, B le cherche, les deux ont choisi « Échange » : la conversation est ouverte."""
     ha, hb = _mise_en_relation(c, codes, nb=nb)
