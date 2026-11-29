@@ -1,11 +1,9 @@
 import type { FicheWiki } from './types'
+import { sansAccents } from './categories'
 
 /** Minuscules sans accents, pour qu'une recherche « etats-unis » trouve « États-Unis ». */
 const normaliser = (t: string) =>
-  t
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
+  sansAccents(t)
     .replace(/\bmonsters\b/g, 'monster')
     .replace(/\s+/g, ' ')
     .trim()
