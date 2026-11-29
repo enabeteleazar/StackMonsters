@@ -1,5 +1,6 @@
 import { normaliserLecture } from './codeBarres'
 import { LECTURES_CONFIRMATION } from './config'
+import urlBip from './assets/bip.wav?url'
 
 /**
  * Lecture de code-barres, un seul chemin de code.
@@ -11,17 +12,184 @@ import { LECTURES_CONFIRMATION } from './config'
  * ce qui compte sur une canette, dont le code-barres est courbé.
  *
  * Le fichier .wasm est servi par le site lui-même, jamais par un CDN.
+ *
+ * Réglages de la caméra (#47) : lampe, zoom et mise au point continue ne sont proposés que si la piste vidéo
+ * les annonce (getCapabilities). Rien d'inactif n'est affiché : Safari sur iPhone n'en annonce qu'une partie.
+ * Retour à la lecture confirmée : une vibration (si le navigateur sait vibrer) et un bip court servi par le site.
  */
 
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'] as const
 
-export type Scanner = { arreter: () => void }
+/** Ce que la caméra sait faire, d'après la piste vidéo elle-même. */
+export type Capacites = {
+  lampe: boolean
+  /** Niveaux de zoom proposés (en général ×1 et ×2) ; vide si le zoom n'est pas réglable. */
+  zoom: number[]
+  miseAuPoint: boolean
+}
+
+export const AUCUNE_CAPACITE: Capacites = { lampe: false, zoom: [], miseAuPoint: false }
+
+export type Scanner = {
+  arreter: () => void
+  capacites: Capacites
+  /** Allume ou éteint la lampe ; rend l'état obtenu. */
+  lampe: (allumee: boolean) => Promise<boolean>
+  /** Règle le zoom ; rend vrai si la caméra l'a accepté. */
+  zoom: (niveau: number) => Promise<boolean>
+}
+
+const scannerVide = (): Scanner => ({
+  arreter: () => {},
+  capacites: AUCUNE_CAPACITE,
+  lampe: async () => false,
+  zoom: async () => false,
+})
+
+/** Le strict nécessaire d'une piste vidéo : permet les tests avec une piste simulée. */
+export type PisteVideo = {
+  stop: () => void
+  getCapabilities?: () => object
+  getSettings?: () => object
+  applyConstraints?: (c: MediaTrackConstraints) => Promise<void>
+}
+
+type Plage = { min: number; max: number; step?: number }
+
+const estPlage = (v: unknown): v is Plage =>
+  typeof v === 'object' && v !== null && Number.isFinite((v as Plage).min) && Number.isFinite((v as Plage).max)
+
+/** Niveaux de zoom proposés : le plus faible (×1 en général) et ×2, ou le maximum s'il est plus bas. */
+export function niveauxZoom(plage: unknown): number[] {
+  if (!estPlage(plage) || plage.max <= plage.min) return []
+  const pas = plage.step && plage.step > 0 ? plage.step : 0.1
+  const bas = Math.max(plage.min, 1)
+  const brut = Math.min(plage.max, 2)
+  const haut = Math.round((plage.min + Math.round((brut - plage.min) / pas) * pas) * 100) / 100
+  // Moins d'un quart de grossissement : un bouton qui ne change presque rien serait trompeur.
+  return haut - bas >= 0.25 ? [bas, haut] : []
+}
+
+export function lireCapacites(piste: PisteVideo | undefined): Capacites {
+  let c: Record<string, unknown> = {}
+  try {
+    c = (piste?.getCapabilities?.() ?? {}) as Record<string, unknown>
+  } catch {
+    c = {}
+  }
+  // La lampe est annoncée par un booléen (Chrome) ou par la liste des valeurs possibles (spécification récente).
+  const lampe = c.torch === true || (Array.isArray(c.torch) && c.torch.includes(true))
+  const miseAuPoint = Array.isArray(c.focusMode) && c.focusMode.includes('continuous')
+  return { lampe: lampe && !!piste?.applyConstraints, zoom: piste?.applyConstraints ? niveauxZoom(c.zoom) : [], miseAuPoint }
+}
+
+/**
+ * Réglages appliqués à la piste. Chaque appel les renvoie tous, un par jeu « advanced » : un réglage refusé par la
+ * caméra n'empêche pas les autres, et régler le zoom ne fait pas oublier la lampe (applyConstraints remplace tout).
+ */
+export function regleur(piste: PisteVideo, capacites: Capacites) {
+  const reglages: { focusMode?: string; zoom?: number; torch?: boolean } = {}
+  if (capacites.miseAuPoint) reglages.focusMode = 'continuous'
+  const appliquer = async () => {
+    if (!piste.applyConstraints || !Object.keys(reglages).length) return false
+    const advanced = Object.entries(reglages).map(([cle, valeur]) => ({ [cle]: valeur })) as MediaTrackConstraintSet[]
+    try {
+      await piste.applyConstraints({ advanced })
+      return true
+    } catch {
+      return false
+    }
+  }
+  const reel = (cle: string): unknown => {
+    try {
+      return (piste.getSettings?.() as Record<string, unknown> | undefined)?.[cle]
+    } catch {
+      return undefined
+    }
+  }
+  return {
+    appliquer,
+    lampe: async (allumee: boolean) => {
+      if (!capacites.lampe) return false
+      reglages.torch = allumee
+      const ok = await appliquer()
+      const obtenu = reel('torch')
+      return typeof obtenu === 'boolean' ? obtenu : ok && allumee
+    },
+    zoom: async (niveau: number) => {
+      if (!capacites.zoom.length) return false
+      reglages.zoom = niveau
+      return appliquer()
+    },
+    /** À l'arrêt : lampe éteinte d'abord, puis la caméra est libérée (ce qui coupe aussi la lampe sur Android). */
+    eteindre: () => {
+      if (!reglages.torch) return
+      reglages.torch = false
+      piste.applyConstraints?.({ advanced: [{ torch: false } as MediaTrackConstraintSet] }).catch(() => {})
+    },
+  }
+}
+
+/* ---------- Retour à la lecture : vibration et bip ---------- */
+
+let contexteSon: AudioContext | null = null
+let tamponSon: Promise<AudioBuffer | null> | null = null
+
+/**
+ * Prépare le bip. À appeler pendant un geste de l'utilisateur (toucher le bouton de scan) : Safari ne laisse jouer
+ * le son qu'à un contexte audio ouvert ou relancé pendant un geste. Sans effet si le navigateur n'a pas Web Audio.
+ * Web Audio plutôt qu'un élément <audio> : sur iPhone il se tait quand le bouton silence est activé.
+ */
+export function preparerSon() {
+  try {
+    const Contexte = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!Contexte) return
+    // Safari 16.4 et plus : son « ambiant », coupé par le mode silence et qui n'interrompt pas la musique en cours.
+    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession
+    if (session) session.type = 'ambient'
+    contexteSon ??= new Contexte()
+    const contexte = contexteSon
+    if (contexte.state === 'suspended') contexte.resume().catch(() => {})
+    tamponSon ??= fetch(urlBip)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((octets) => new Promise<AudioBuffer>((ok, ko) => contexte.decodeAudioData(octets, ok, ko)))
+      .catch(() => {
+        tamponSon = null
+        return null
+      })
+  } catch {
+    /* pas de son : la lecture reste valable */
+  }
+}
+
+async function jouerBip() {
+  const contexte = contexteSon
+  const tampon = await tamponSon
+  if (!contexte || !tampon) return
+  if (contexte.state !== 'running') await contexte.resume()
+  const source = contexte.createBufferSource()
+  source.buffer = tampon
+  source.connect(contexte.destination)
+  source.start()
+}
+
+/** Une vibration et un bip : appelé une seule fois par lecture confirmée (voir confirmateur). */
+export function retourLecture() {
+  try {
+    navigator.vibrate?.(40)
+  } catch {
+    /* vibration refusée */
+  }
+  jouerBip().catch(() => {})
+}
 
 type Options = {
   video: HTMLVideoElement
   surCode: (ean: string) => void
   surEtat: (message: string) => void
   surErreur: (message: string) => void
+  /** Retour sensoriel à la lecture confirmée ; par défaut vibration et bip. */
+  retour?: () => void
 }
 
 export const moteurNatif = () => 'BarcodeDetector' in window
@@ -42,10 +210,16 @@ async function construireDetecteur(): Promise<Detecteur> {
   return new polyfill.BarcodeDetector({ formats: [...FORMATS] }) as unknown as Detecteur
 }
 
-function confirmateur(surCode: (ean: string) => void) {
+/**
+ * Valide un code lu LECTURES_CONFIRMATION fois d'affilée. Une fois confirmé, il ne se déclenche plus :
+ * une seule vibration, un seul bip et un seul surCode par lecture, même si des images arrivent encore.
+ */
+export function confirmateur(surCode: (ean: string) => void, retour: () => void = () => {}) {
   let dernier: string | null = null
   let compte = 0
+  let confirme = false
   return (ean: string) => {
+    if (confirme) return true
     if (ean !== dernier) {
       dernier = ean
       compte = 1
@@ -53,6 +227,8 @@ function confirmateur(surCode: (ean: string) => void) {
     }
     compte += 1
     if (compte < LECTURES_CONFIRMATION) return false
+    confirme = true
+    retour()
     surCode(ean)
     return true
   }
@@ -63,12 +239,15 @@ export async function demarrerScanner(o: Options): Promise<Scanner> {
   // et le message « indisponible sur ce navigateur » induirait en erreur.
   if (!window.isSecureContext) {
     o.surErreur('La caméra exige une adresse https://')
-    return { arreter: () => {} }
+    return scannerVide()
   }
   if (!navigator.mediaDevices?.getUserMedia) {
     o.surErreur('Caméra indisponible sur ce navigateur')
-    return { arreter: () => {} }
+    return scannerVide()
   }
+
+  // Android (Chrome) accepte le son après une première interaction avec le site ; sur iPhone, voir preparerSon.
+  preparerSon()
 
   let flux: MediaStream | null = null
   try {
@@ -78,7 +257,7 @@ export async function demarrerScanner(o: Options): Promise<Scanner> {
     })
   } catch {
     o.surErreur('Accès caméra refusé')
-    return { arreter: () => {} }
+    return scannerVide()
   }
 
   o.video.srcObject = flux
@@ -91,11 +270,17 @@ export async function demarrerScanner(o: Options): Promise<Scanner> {
   } catch (e) {
     flux.getTracks().forEach((t) => t.stop())
     o.surErreur(`Lecteur indisponible — ${(e as Error).message}`)
-    return { arreter: () => {} }
+    return scannerVide()
   }
   o.surEtat('Cadre le code-barres')
 
-  const confirmer = confirmateur(o.surCode)
+  // Capacités lues une fois la vidéo lancée : certains Android n'annoncent la lampe qu'à ce moment.
+  const piste = flux.getVideoTracks()[0] as PisteVideo | undefined
+  const capacites = lireCapacites(piste)
+  const reglage = piste ? regleur(piste, capacites) : null
+  if (capacites.miseAuPoint) void reglage?.appliquer()
+
+  const confirmer = confirmateur(o.surCode, o.retour ?? retourLecture)
   const debut = Date.now()
   let actif = true
   let minuteur: number | undefined
@@ -105,6 +290,8 @@ export async function demarrerScanner(o: Options): Promise<Scanner> {
     if (!actif) return
     try {
       const codes = await detecteur.detect(o.video)
+      // Scanner arrêté pendant l'analyse de l'image : aucune lecture ne doit plus aboutir.
+      if (!actif) return
       if (codes.length) {
         o.surEtat('Ne bouge plus…')
         if (confirmer(normaliserLecture(codes[0].rawValue, codes[0].format))) return
@@ -120,9 +307,14 @@ export async function demarrerScanner(o: Options): Promise<Scanner> {
   scruter()
 
   return {
+    capacites,
+    lampe: async (allumee) => (actif && reglage ? reglage.lampe(allumee) : false),
+    zoom: async (niveau) => (actif && reglage ? reglage.zoom(niveau) : false),
     arreter: () => {
+      if (!actif) return
       actif = false
       window.clearTimeout(minuteur)
+      reglage?.eteindre()
       flux?.getTracks().forEach((t) => t.stop())
       o.video.srcObject = null
     },

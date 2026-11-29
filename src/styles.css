@@ -918,6 +918,14 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
 .camera .coin-bg{bottom:-3px;left:-3px;border-right:0;border-top:0;border-bottom-left-radius:22px}
 .camera .coin-bd{bottom:-3px;right:-3px;border-left:0;border-top:0;border-bottom-right-radius:22px}
 .camera .etat-scan{border:1px solid rgba(158,232,24,.35)}
+/* Lampe et zoom (#47) : affichés seulement si la caméra les permet. Le viseur laisse passer les touchers, pas eux. */
+.camera-reglages{position:relative;z-index:1;display:flex;align-items:center;gap:12px;pointer-events:auto}
+.camera-reglages .btn-icone{background:rgba(0,0,0,.6);border:1.5px solid rgba(158,232,24,.35);color:var(--blanc)}
+.camera-reglages .camera-lampe.allumee{background:var(--acide);border-color:var(--acide);color:#0A0C07;box-shadow:0 0 18px rgba(158,232,24,.55)}
+.camera-zoom{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(0,0,0,.6);border:1.5px solid rgba(158,232,24,.35)}
+.camera-zoom button{min-width:44px;min-height:36px;padding:0 10px;border-radius:999px;color:var(--blanc);
+  font:600 14px var(--display);letter-spacing:.04em}
+.camera-zoom button.actif{background:var(--acide);color:#0A0C07}
 /* Saisie manuelle : carte en bas de l'écran, champ et bouton en pilules. */
 .camera-manuel{position:absolute;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:2;
   max-width:480px;margin:0 auto;display:grid;gap:10px;padding:14px;border-radius:20px;
