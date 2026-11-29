@@ -52,6 +52,21 @@ export default function Wiki({ surNonAutorise }: Props) {
   const [filtresOuverts, setFiltresOuverts] = useState(false)
   const [ouverte, setOuverte] = useState<string | null>(null)
   const requeteEnCours = useRef(0)
+  // Fiches modifiées ici (« Je la cherche », modification, suppression) pendant qu'une recherche était en cours : la
+  // réponse de cette recherche a pu être calculée avant la modification. Elle est corrigée avec ces versions locales
+  // (K-04 : sinon « Je ne la cherche plus » revenait à « Je la cherche »). Clé : EAN d'origine ; null : supprimée.
+  // numero : dernière recherche lancée au moment de la modification (les suivantes la voient déjà).
+  const majLocales = useRef(new Map<string, { numero: number; fiche: Fiche | null }>())
+  const corrigerResultat = (numero: number, recues: Fiche[]): Fiche[] => {
+    if (majLocales.current.size === 0) return recues
+    const corrigees: Fiche[] = []
+    for (const f of recues) {
+      const m = majLocales.current.get(f.ean)
+      if (!m || m.numero < numero) corrigees.push(f)
+      else if (m.fiche) corrigees.push({ ...f, ...m.fiche })
+    }
+    return corrigees
+  }
 
   // La saisie part au serveur après une courte pause, pas à chaque touche.
   useEffect(() => {
@@ -76,8 +91,11 @@ export default function Wiki({ surNonAutorise }: Props) {
           je_cherche: jeChercheSeules, doubles: doublesSeules,
         })
         if (numero !== requeteEnCours.current) return // une recherche plus récente a pris le relais
+        const recues = corrigerResultat(numero, r.fiches)
+        // Les recherches suivantes partiront après toutes les modifications notées : plus rien à corriger.
+        majLocales.current.clear()
         setResultat(r)
-        setFiches((avant) => (page === 1 ? r.fiches : [...avant, ...r.fiches]))
+        setFiches((avant) => (page === 1 ? recues : [...avant, ...recues]))
       } catch (e) {
         if (numero !== requeteEnCours.current) return
         if (e instanceof NonAutorise) surNonAutorise()
@@ -362,10 +380,12 @@ export default function Wiki({ surNonAutorise }: Props) {
           surNonAutorise={surNonAutorise}
           surEnregistree={(eanOriginal, maj) => {
             // Une modification par le propriétaire ne renvoie pas les marques du compte : on garde les précédentes.
+            majLocales.current.set(eanOriginal, { numero: requeteEnCours.current, fiche: maj })
             setFiches((liste) => liste.map((f) => (f.ean === eanOriginal ? { ...f, ...maj } : f)))
             setOuverte(maj.ean)
           }}
           surSupprimee={(ean) => {
+            majLocales.current.set(ean, { numero: requeteEnCours.current, fiche: null })
             setFiches((liste) => liste.filter((f) => f.ean !== ean))
             fermer()
           }}
