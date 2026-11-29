@@ -2386,6 +2386,18 @@ def test_messages_limites_par_heure(env, monkeypatch):
     assert c.post(url, json={"texte": "à moi"}, headers=ha).status_code == 200  # compté par compte
 
 
+def test_associations_de_code_barres_limitees_par_compte_sauf_proprietaire(env, monkeypatch):
+    """S-01 : rattacher un code modifie le catalogue partagé ; limite par compte et par heure (le propriétaire non)."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", A)
+    monkeypatch.setenv("SM_CODES_BARRES_MAX_HEURE", "2")
+    ha, hb = connecter(c, codes, A), connecter(c, codes, B)
+    url = "/api/wiki/2000000000992/code-barres"  # fiche inexistante : 404, mais l'appel est compté
+    corps = {"ean": REELS[0]}
+    assert [c.post(url, json=corps, headers=hb).status_code for _ in range(3)] == [404, 404, 429]
+    assert [c.post(url, json=corps, headers=ha).status_code for _ in range(3)] == [404, 404, 404]
+
+
 def _conversation_ouverte(c, codes, nb=2):
     """A a Mango en double, B le cherche, les deux ont choisi « Échange » : la conversation est ouverte."""
     ha, hb = _mise_en_relation(c, codes, nb=nb)

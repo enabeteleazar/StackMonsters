@@ -2512,6 +2512,9 @@ def _suivre_changement_de_code(cx: psycopg.Connection, ancien: str, nouveau: str
     cx.execute("UPDATE wiki_exclus SET vers = %s WHERE vers = %s", (nouveau, ancien))  # redirections en chaîne
 
 
+CODES_BARRES_MAX_HEURE = 30  # codes-barres associés à des fiches, par compte et par heure (hors propriétaire)
+
+
 @router.post("/wiki/{ean}/code-barres")
 def wiki_associer_code(
     ean: str, corps: CodeBarres, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion),
@@ -2524,11 +2527,16 @@ def wiki_associer_code(
     nouveau = _normaliser_code(corps.ean.strip())
     if nouveau is None or nouveau.startswith("LOCAL-") or CODE_INTERNE_RE.match(nouveau):
         raise HTTPException(422, "code-barres invalide")
+    if not u["proprietaire"]:  # S-01 : modification du catalogue partagé, limitée par compte
+        _compter(cx, _cle_limite(f"code-barres:{u['id']}"), _seuil("SM_CODES_BARRES_MAX_HEURE", CODES_BARRES_MAX_HEURE),
+                 FENETRE_DEMANDES, int(time.time()), "trop de codes-barres associés, réessaie plus tard")
     try:
         with cx.transaction():
             if _code_pris(cx, nouveau):
                 raise HTTPException(409, "ce code-barres est déjà dans le Wiki")
-            if cx.execute("SELECT 1 FROM wiki WHERE ean = %s FOR UPDATE", (ean,)).fetchone() is None:
+            f = cx.execute("SELECT moderation FROM wiki WHERE ean = %s FOR UPDATE", (ean,)).fetchone()
+            # Fiche refusée (#32) : inconnue pour un membre, comme dans toutes les autres routes (S-01).
+            if f is None or (f["moderation"] == "refusee" and not u["proprietaire"]):
                 raise HTTPException(404, "fiche inconnue")
             if CODE_INTERNE_RE.match(ean):
                 cx.execute("UPDATE wiki SET ean = %s, maj = %s WHERE ean = %s", (nouveau, maintenant(), ean))
