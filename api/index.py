@@ -1340,11 +1340,16 @@ def photo_canette(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connecti
     return _reponse_photo(r["photo"] if r else None)
 
 
+def _possede(cx: psycopg.Connection, user_id: int, ean: str) -> bool:
+    """La collection du compte contient déjà une ligne sous ce code exact."""
+    return cx.execute("SELECT 1 FROM collection WHERE user_id = %s AND ean = %s", (user_id, ean)).fetchone() is not None
+
+
 @router.put("/cans")
 def enregistrer(c: Canette, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     with cx.transaction():
         # Une fiche déjà en base reste modifiable telle quelle, même si son code est ancien ou non conforme.
-        deja_la = cx.execute("SELECT 1 FROM collection WHERE user_id = %s AND ean = %s", (u["id"], c.ean)).fetchone()
+        deja_la = _possede(cx, u["id"], c.ean)
         ean = c.ean if deja_la else _normaliser_code(c.ean)
         if ean is None:
             raise HTTPException(422, "code-barres invalide")
@@ -1354,21 +1359,19 @@ def enregistrer(c: Canette, u: dict = Depends(utilisateur), cx: psycopg.Connecti
             if not c.nom:
                 raise HTTPException(422, "un nom est obligatoire pour une canette sans code-barres")
             ean = convert.nom_en_13_chiffres(c.nom)
-            if cx.execute("SELECT 1 FROM collection WHERE user_id = %s AND ean = %s", (u["id"], ean)).fetchone():
+            if _possede(cx, u["id"], ean):
                 raise HTTPException(409, "une canette du même nom est déjà dans ta collection")
         if not deja_la:
             retiree = cx.execute("SELECT vers FROM wiki_exclus WHERE ean = %s", (ean,)).fetchone()
             if retiree and retiree["vers"]:  # ancien code : la canette est la fiche qui l'a remplacé
                 ean = retiree["vers"]
-                if cx.execute("SELECT 1 FROM collection WHERE user_id = %s AND ean = %s", (u["id"], ean)).fetchone():
+                if _possede(cx, u["id"], ean):
                     raise HTTPException(409, "cette canette est déjà dans ta collection, sous un autre code-barres")
             elif retiree:
                 raise HTTPException(409, "cette canette a été retirée du Wiki")
         principal = None if deja_la else _fiche_du_code(cx, ean)
         if principal:  # un code supplémentaire désigne la fiche existante : pas de doublon
-            if cx.execute(
-                "SELECT 1 FROM collection WHERE user_id = %s AND ean = %s", (u["id"], principal),
-            ).fetchone():
+            if _possede(cx, u["id"], principal):
                 raise HTTPException(409, "cette canette est déjà dans ta collection, sous un autre code-barres")
             ean = principal
         # Seul le propriétaire valide une « Nouveauté » ; venue d'un autre compte, elle est ignorée.
