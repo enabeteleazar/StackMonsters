@@ -96,8 +96,8 @@ export default function Camera({ surCode, surFermeture, surErreur }: Props) {
   const preparation = indice.startsWith('Préparation')
 
   return (
-    // Tout toucher dans l'écran ouvre le son si Safari ne l'avait pas encore permis (voir preparerSon).
-    <div className="camera" onPointerDown={preparerSon}>
+    // Tout toucher dans l'écran relance le son si Safari l'a interrompu en ouvrant la caméra (voir preparerSon).
+    <div className="camera" onPointerDown={() => preparerSon()}>
       <video ref={video} playsInline muted autoPlay />
       <header className="camera-entete">
         <div className="logo">

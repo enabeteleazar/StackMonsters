@@ -92,19 +92,59 @@ describe('confirmation de lecture', () => {
   })
 })
 
-/** Navigateur simulé : BarcodeDetector natif, caméra, vibration et Web Audio. */
-function navigateur(p: ReturnType<typeof piste>, detect: () => Promise<{ rawValue: string; format?: string }[]>) {
-  const vibrate = vi.fn(() => true)
-  const start = vi.fn()
+type Simulation = {
+  /** État pris par le contexte audio une fois la caméra ouverte (Safari : « interrupted »). */
+  etatApresCamera?: string
+  /** resume() sans réponse, comme Safari hors geste. */
+  relanceMuette?: boolean
+  audioSession?: { type: string }
+  userActivation?: { hasBeenActive: boolean }
+}
+
+/** Navigateur simulé : BarcodeDetector natif, caméra, vibration, Web Audio et élément <audio>. */
+function navigateur(
+  p: ReturnType<typeof piste>,
+  detect: () => Promise<{ rawValue: string; format?: string }[]>,
+  sim: Simulation = {},
+) {
+  const vibrate = vi.fn((_motif: number | number[]) => true)
+  const start = vi.fn((_tampon: unknown) => {})
+  const resume = vi.fn()
+  const lectures: { muted: boolean }[] = []
+  const contextes: ContexteAudio[] = []
   class Detecteur {
     detect = detect
   }
   class ContexteAudio {
-    state = 'running'
+    state = 'suspended'
     destination = {}
-    resume = async () => {}
-    decodeAudioData = (_: ArrayBuffer, ok: (b: object) => void) => ok({})
-    createBufferSource = () => ({ buffer: null, connect: () => {}, start })
+    onstatechange: (() => void) | null = null
+    constructor() {
+      contextes.push(this)
+    }
+    resume = () => {
+      resume()
+      if (sim.relanceMuette) return new Promise<void>(() => {})
+      this.state = 'running'
+      return Promise.resolve()
+    }
+    decodeAudioData = (_: ArrayBuffer, ok: (b: object) => void) => ok(BIP)
+    createBuffer = () => VIDE
+    createBufferSource = () => {
+      const source = { buffer: null as unknown, connect: () => {}, start: () => start(source.buffer) }
+      return source
+    }
+  }
+  class ElementAudio {
+    muted = false
+    currentTime = 0
+    preload = ''
+    constructor(public src: string) {}
+    play = () => {
+      lectures.push({ muted: this.muted })
+      return Promise.resolve()
+    }
+    pause = () => {}
   }
   const flux = { getTracks: () => [p], getVideoTracks: () => [p] }
   vi.stubGlobal('window', {
@@ -114,11 +154,29 @@ function navigateur(p: ReturnType<typeof piste>, detect: () => Promise<{ rawValu
     setTimeout: (f: () => void, ms: number) => setTimeout(f, ms),
     clearTimeout: (id: number) => clearTimeout(id),
   })
-  vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => flux }, vibrate })
+  vi.stubGlobal('Audio', ElementAudio)
+  vi.stubGlobal('navigator', {
+    mediaDevices: {
+      getUserMedia: async () => {
+        if (sim.etatApresCamera) contextes.forEach((c) => (c.state = sim.etatApresCamera!))
+        return flux
+      },
+    },
+    vibrate,
+    ...(sim.audioSession ? { audioSession: sim.audioSession } : {}),
+    ...(sim.userActivation ? { userActivation: sim.userActivation } : {}),
+  })
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) })))
   const video = { srcObject: null as unknown, play: async () => {} } as unknown as HTMLVideoElement
-  return { vibrate, start, video }
+  /** Nombre de bips réellement joués par Web Audio (le son vide de déverrouillage ne compte pas). */
+  const bips = () => start.mock.calls.filter(([t]) => t === BIP).length
+  /** Lectures audibles de l'élément <audio> de repli. */
+  const replis = () => lectures.filter((l) => !l.muted).length
+  return { vibrate, start, resume, video, contextes, lectures, bips, replis }
 }
+
+const BIP = { nom: 'bip' }
+const VIDE = { nom: 'vide' }
 
 const options = (video: HTMLVideoElement, surCode = vi.fn()) => ({
   video,
@@ -137,7 +195,8 @@ describe('scanner complet (piste simulée)', () => {
     await vi.advanceTimersByTimeAsync(2000)
     expect(surCode).toHaveBeenCalledTimes(1)
     expect(nav.vibrate).toHaveBeenCalledTimes(1)
-    expect(nav.start).toHaveBeenCalledTimes(1)
+    expect(nav.vibrate).toHaveBeenCalledWith(scanner.MOTIF_VIBRATION)
+    expect(nav.bips()).toBe(1)
     s.arreter()
   })
 
@@ -203,6 +262,109 @@ describe('scanner complet (piste simulée)', () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect(surCode).not.toHaveBeenCalled()
     expect(nav.vibrate).not.toHaveBeenCalled()
-    expect(nav.start).not.toHaveBeenCalled()
+    expect(nav.bips()).toBe(0)
+  })
+})
+
+describe('vibration (Android)', () => {
+  it('motif bien perceptible : deux impulsions, au moins 150 ms de vibration', () => {
+    const motif = scanner.MOTIF_VIBRATION
+    expect(motif.length).toBe(3)
+    expect(motif[0] + motif[2]).toBeGreaterThanOrEqual(150)
+    expect(Math.min(...motif)).toBeGreaterThanOrEqual(50)
+  })
+
+  it('vibre quand l’utilisateur a déjà touché la page', () => {
+    const nav = navigateur(piste(ANDROID), async () => [], { userActivation: { hasBeenActive: true } })
+    expect(scanner.vibrer()).toBe(true)
+    expect(nav.vibrate).toHaveBeenCalledWith([80, 60, 80])
+  })
+
+  it('aucun appel sans activation de l’utilisateur (Chrome le refuserait)', () => {
+    const nav = navigateur(piste(ANDROID), async () => [], { userActivation: { hasBeenActive: false } })
+    expect(scanner.vibrer()).toBe(false)
+    expect(nav.vibrate).not.toHaveBeenCalled()
+  })
+
+  it('navigateur sans vibration (Safari) : rien, sans erreur', () => {
+    navigateur(piste(IPHONE), async () => [])
+    vi.stubGlobal('navigator', {})
+    expect(scanner.vibrer()).toBe(false)
+  })
+})
+
+describe('bip (iPhone)', () => {
+  it('au toucher : session ambiante, contexte relancé et son vide joué, sans attendre', () => {
+    const audioSession = { type: 'auto' }
+    const nav = navigateur(piste(IPHONE), async () => [], { audioSession })
+    scanner.preparerSon()
+    expect(audioSession.type).toBe('ambient')
+    expect(nav.resume).toHaveBeenCalledTimes(1)
+    expect(nav.start).toHaveBeenCalledWith(VIDE)
+    // Repli <audio> déverrouillé par une lecture muette, jamais audible à ce moment.
+    expect(nav.lectures).toEqual([{ muted: true }])
+  })
+
+  it('caméra ouverte : contexte « interrupted » relancé après l’obtention du flux, puis bip Web Audio', async () => {
+    vi.useFakeTimers()
+    const nav = navigateur(piste(IPHONE), async () => [{ rawValue: '3017620422003', format: 'ean_13' }], {
+      audioSession: { type: 'auto' },
+      etatApresCamera: 'interrupted',
+    })
+    scanner.preparerSon()
+    nav.resume.mockClear()
+    const s = await scanner.demarrerScanner(options(nav.video))
+    expect(nav.resume).toHaveBeenCalled()
+    expect(nav.contextes[0].state).toBe('running')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(nav.bips()).toBe(1)
+    expect(nav.replis()).toBe(0)
+    s.arreter()
+  })
+
+  it('fin d’interruption (« suspended ») : relance automatique', () => {
+    const nav = navigateur(piste(IPHONE), async () => [], { audioSession: { type: 'auto' } })
+    scanner.preparerSon()
+    const c = nav.contextes[0]
+    nav.resume.mockClear()
+    c.state = 'suspended'
+    c.onstatechange?.()
+    expect(nav.resume).toHaveBeenCalledTimes(1)
+    expect(c.state).toBe('running')
+  })
+
+  it('Web Audio resté muet (relance sans réponse) : l’élément <audio> sonne à sa place', async () => {
+    vi.useFakeTimers()
+    const nav = navigateur(piste(IPHONE), async () => [{ rawValue: '3017620422003' }], {
+      audioSession: { type: 'auto' },
+      relanceMuette: true,
+    })
+    scanner.preparerSon()
+    const s = await scanner.demarrerScanner(options(nav.video))
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(nav.bips()).toBe(0)
+    expect(nav.replis()).toBe(1)
+    s.arreter()
+  })
+
+  it('sans session audio : pas de repli <audio> (il couperait la musique et ignorerait le mode silence)', async () => {
+    vi.useFakeTimers()
+    const nav = navigateur(piste(IPHONE), async () => [{ rawValue: '3017620422003' }], { relanceMuette: true })
+    scanner.preparerSon()
+    const s = await scanner.demarrerScanner(options(nav.video))
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(nav.lectures).toEqual([])
+    expect(nav.bips()).toBe(0)
+    s.arreter()
+  })
+
+  it('hors geste (ouverture du scanner seule) : le repli n’est pas déverrouillé', async () => {
+    const nav = navigateur(piste(IPHONE), () => new Promise(() => {}), { audioSession: { type: 'auto' } })
+    const s = await scanner.demarrerScanner(options(nav.video))
+    expect(nav.lectures).toEqual([])
+    // Un toucher ultérieur dans l'écran du scanner le déverrouille.
+    scanner.preparerSon()
+    expect(nav.lectures).toEqual([{ muted: true }])
+    s.arreter()
   })
 })

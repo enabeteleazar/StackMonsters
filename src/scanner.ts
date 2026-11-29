@@ -132,54 +132,180 @@ export function regleur(piste: PisteVideo, capacites: Capacites) {
 
 /* ---------- Retour à la lecture : vibration et bip ---------- */
 
+/**
+ * Motif de vibration : deux impulsions nettes. 40 ms passaient inaperçues sur beaucoup d'Android (moteur trop lent
+ * à démarrer). Safari sur iPhone n'a pas d'API Vibration : rien à faire.
+ */
+export const MOTIF_VIBRATION = [80, 60, 80]
+
+/** Au-delà, une relance du son hors geste est tenue pour refusée (Safari peut la laisser sans réponse). */
+const DELAI_RELANCE_MS = 300
+
+/** Safari ajoute l'état « interrupted » (caméra ouverte, appel…) aux états standard du contexte audio. */
+type EtatSon = AudioContextState | 'interrupted'
+
 let contexteSon: AudioContext | null = null
 let tamponSon: Promise<AudioBuffer | null> | null = null
+/** Repli : élément <audio> déverrouillé pendant un geste, joué si Web Audio ne repart pas. */
+let elementSon: HTMLAudioElement | null = null
+let repliDebloque = false
+
+const etat = (c: AudioContext) => c.state as EtatSon
 
 /**
- * Prépare le bip. À appeler pendant un geste de l'utilisateur (toucher le bouton de scan) : Safari ne laisse jouer
- * le son qu'à un contexte audio ouvert ou relancé pendant un geste. Sans effet si le navigateur n'a pas Web Audio.
- * Web Audio plutôt qu'un élément <audio> : sur iPhone il se tait quand le bouton silence est activé.
+ * Session audio « ambiante » (Safari 16.4 et plus) : son coupé par le mode silence, et qui se mêle à la musique en
+ * cours au lieu de l'interrompre. Rend faux si le navigateur ne la connaît pas.
  */
-export function preparerSon() {
+function sessionAmbiante() {
+  const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession
+  if (!session) return false
+  if (session.type !== 'ambient') session.type = 'ambient'
+  return true
+}
+
+/** Relance le contexte s'il n'est pas en marche. Pendant un geste, Safari l'accepte ; hors geste, au mieux. */
+function relancer(c: AudioContext) {
+  const e = etat(c)
+  if (e === 'running' || e === 'closed') return
   try {
-    const Contexte = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!Contexte) return
-    // Safari 16.4 et plus : son « ambiant », coupé par le mode silence et qui n'interrompt pas la musique en cours.
-    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession
-    if (session) session.type = 'ambient'
-    contexteSon ??= new Contexte()
-    const contexte = contexteSon
-    if (contexte.state === 'suspended') contexte.resume().catch(() => {})
-    tamponSon ??= fetch(urlBip)
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-      .then((octets) => new Promise<AudioBuffer>((ok, ko) => contexte.decodeAudioData(octets, ok, ko)))
-      .catch(() => {
-        tamponSon = null
-        return null
-      })
+    c.resume().catch(() => {})
+  } catch {
+    /* relance refusée */
+  }
+}
+
+function contexteAudio(): AudioContext | null {
+  if (contexteSon && etat(contexteSon) !== 'closed') return contexteSon
+  const Contexte = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!Contexte) return null
+  const c = new Contexte()
+  contexteSon = c
+  tamponSon = null
+  // Fin d'interruption (caméra prise, appel terminé) : Safari repasse en « suspended » ; on relance aussitôt.
+  c.onstatechange = () => {
+    if (etat(c) === 'suspended') relancer(c)
+  }
+  return c
+}
+
+/**
+ * Prépare le bip. À appeler pendant un geste de l'utilisateur, de façon synchrone et avant tout await (toucher le
+ * bouton « Scanner », toucher l'écran du scanner) : Safari ne laisse jouer le son qu'à un contexte audio ouvert ou
+ * relancé pendant un geste. Sans effet si le navigateur n'a pas Web Audio.
+ * Web Audio plutôt qu'un élément <audio> : sur iPhone il se tait quand le bouton silence est activé.
+ * `geste` faux : appel hors geste (ouverture du scanner) ; le repli <audio> n'est alors pas déverrouillé.
+ */
+export function preparerSon(geste = true) {
+  try {
+    const ambiante = sessionAmbiante()
+    const contexte = contexteAudio()
+    if (contexte) {
+      relancer(contexte)
+      // Un son vide joué pendant le geste déverrouille la sortie audio de Safari, même si resume() tarde.
+      try {
+        const vide = contexte.createBufferSource()
+        vide.buffer = contexte.createBuffer(1, 1, 22050)
+        vide.connect(contexte.destination)
+        vide.start(0)
+      } catch {
+        /* déverrouillage impossible : le repli prendra le relais */
+      }
+      tamponSon ??= fetch(urlBip)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((octets) => new Promise<AudioBuffer>((ok, ko) => contexte.decodeAudioData(octets, ok, ko)))
+        .catch(() => {
+          tamponSon = null
+          return null
+        })
+    }
+    // Repli seulement sous session ambiante : sans elle, un élément <audio> couperait la musique sur iPhone
+    // et sonnerait malgré le mode silence.
+    if (ambiante && geste) preparerRepli()
   } catch {
     /* pas de son : la lecture reste valable */
   }
 }
 
-async function jouerBip() {
+function preparerRepli() {
+  if (repliDebloque || typeof Audio === 'undefined') return
+  if (!elementSon) {
+    elementSon = new Audio(urlBip)
+    elementSon.preload = 'auto'
+  }
+  const el = elementSon
+  // Lecture muette pendant le geste : l'élément est ensuite autorisé à sonner hors geste (Safari).
+  el.muted = true
+  try {
+    Promise.resolve(el.play())
+      .then(() => {
+        el.pause()
+        el.currentTime = 0
+        repliDebloque = true
+      })
+      .catch(() => {})
+  } catch {
+    /* repli indisponible */
+  }
+}
+
+/**
+ * Hors geste, au mieux : à appeler après l'ouverture de la caméra, qui peut laisser le contexte audio « interrupted »
+ * ou « suspended » sur iPhone.
+ */
+export function relancerSon() {
+  if (contexteSon) relancer(contexteSon)
+}
+
+const attendre = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms))
+
+/** Vrai si le contexte est en marche, après une relance au besoin (bornée dans le temps). */
+async function enMarche(c: AudioContext) {
+  if (etat(c) === 'running') return true
+  if (etat(c) === 'closed') return false
+  await Promise.race([c.resume().catch(() => {}), attendre(DELAI_RELANCE_MS)])
+  return etat(c) === 'running'
+}
+
+async function jouerRepli() {
+  const el = elementSon
+  if (!el || !sessionAmbiante()) return
+  el.muted = false
+  el.currentTime = 0
+  await el.play()
+}
+
+export async function jouerBip() {
   const contexte = contexteSon
   const tampon = await tamponSon
-  if (!contexte || !tampon) return
-  if (contexte.state !== 'running') await contexte.resume()
-  const source = contexte.createBufferSource()
-  source.buffer = tampon
-  source.connect(contexte.destination)
-  source.start()
+  if (contexte && tampon && (await enMarche(contexte))) {
+    const source = contexte.createBufferSource()
+    source.buffer = tampon
+    source.connect(contexte.destination)
+    source.start()
+    return
+  }
+  // Web Audio muet (contexte resté interrompu, tampon non chargé) : l'élément <audio> sonne à sa place.
+  await jouerRepli()
+}
+
+/**
+ * Vibre si le navigateur le permet. Chrome refuse vibrate() tant que l'utilisateur n'a pas touché la page : on ne
+ * tente pas l'appel dans ce cas (il serait refusé avec un avertissement). Rend vrai si la vibration est acceptée.
+ */
+export function vibrer() {
+  try {
+    if (typeof navigator.vibrate !== 'function') return false
+    const activation = (navigator as unknown as { userActivation?: { hasBeenActive: boolean } }).userActivation
+    if (activation && !activation.hasBeenActive) return false
+    return navigator.vibrate(MOTIF_VIBRATION)
+  } catch {
+    return false
+  }
 }
 
 /** Une vibration et un bip : appelé une seule fois par lecture confirmée (voir confirmateur). */
 export function retourLecture() {
-  try {
-    navigator.vibrate?.(40)
-  } catch {
-    /* vibration refusée */
-  }
+  vibrer()
   jouerBip().catch(() => {})
 }
 
@@ -246,8 +372,9 @@ export async function demarrerScanner(o: Options): Promise<Scanner> {
     return scannerVide()
   }
 
-  // Android (Chrome) accepte le son après une première interaction avec le site ; sur iPhone, voir preparerSon.
-  preparerSon()
+  // Android (Chrome) accepte le son après une première interaction avec le site ; sur iPhone, le contexte a été
+  // préparé au toucher du bouton « Scanner » (voir preparerSon) : ici, hors geste, on ne fait que le compléter.
+  preparerSon(false)
 
   let flux: MediaStream | null = null
   try {
@@ -262,6 +389,8 @@ export async function demarrerScanner(o: Options): Promise<Scanner> {
 
   o.video.srcObject = flux
   await o.video.play().catch(() => {})
+  // Sur iPhone, prendre la caméra peut interrompre le contexte audio préparé au toucher : on le relance.
+  relancerSon()
 
   o.surEtat(moteurNatif() ? 'Cadre le code-barres' : 'Préparation du lecteur…')
   let detecteur: Detecteur
