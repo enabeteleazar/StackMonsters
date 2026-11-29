@@ -276,6 +276,27 @@ La photo de canette dans `public/images/` provient de Wikimedia Commons et est a
 
 Photos sous licence [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/).
 
+## Son de lecture du scanner
+Son d'ouverture de canette : Joseph SARDIN – [LaSonotheque.org](https://lasonotheque.org/) (« Canette de soda,
+ouverture », ID 0116), « Gratuit et Libre de droits » (équivalent CC0, usage commercial permis, crédit facultatif,
+donné par courtoisie, aussi dans le pied de l'accueil public).
+
+`src/assets/ouverture-canette.wav` (#50) est joué à chaque lecture confirmée (`src/scanner.ts`). Seule la version
+préparée est versionnée ; l'original (WAV mono 16 bits 44,1 kHz, 0,73 s, 65 496 o, SHA-256 `5c578abc…bf987f43`)
+n'est pas dans le dépôt. Préparation (ffmpeg statique, build N-129349) :
+```bash
+ffmpeg -i canette-ouverture-0116-lasonotheque.wav -af "atrim=start_sample=3925:end_sample=30385,\
+asetpts=PTS-STARTPTS,afade=t=in:d=0.001,afade=t=out:st=0.54:d=0.06,volume=-5dB" \
+  -ac 1 -ar 44100 -c:a pcm_s16le -map_metadata -1 -fflags +bitexact -flags:a +bitexact ouverture-canette.wav
+```
+- Début à 89 ms (1,8 ms avant l'attaque : silence initial coupé, clic de la languette gardé), 0,600 s gardées : le
+  craquement et le pschitt, puis le claquement de la languette et le pétillement ; fondu de 60 ms sur la fin, déjà
+  sous −45 dB.
+- Niveau : −5 dB, soit le même niveau perçu que l'ancien bip (RMS pondéré K, UIT-R BS.1770, de la fenêtre de
+  100 ms la plus forte : −14,2 dB pour les deux) ; crête à −5 dBFS.
+- 44,1 kHz gardés : 38 % de l'énergie du pschitt est au-dessus de 11 kHz, qu'un passage à 22,05 kHz supprimerait
+  (son étouffé). WAV PCM (52 964 o) : aucun délai de décodage, lu partout par Web Audio comme par `<audio>`.
+
 ## Boîte de contact (e-mails des clients)
 Tout le courrier de `stackmonsters.fr` (dont **`contact@stackmonsters.fr`, l'adresse affichée par l'appli**, `CONTACT`
 dans `src/config.ts`) et de `mail.stackmonsters.fr` (dont `contact@mail.stackmonsters.fr`, l'ancienne) arrive chez Resend. DNS chez IONOS :

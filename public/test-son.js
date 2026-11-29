@@ -1,9 +1,10 @@
-// Page TEMPORAIRE des tickets #50 et #51 : écoute des variantes de « pschitt » et aperçu de l'onde de validation.
+// Page TEMPORAIRE des tickets #50 et #51 : écoute du son d'ouverture de canette et aperçu de l'onde de validation.
 // À supprimer avant fusion.
 ;(function () {
   var etat = document.getElementById('etat')
   var ctx = null
   var tampons = {}
+  var SON = 'test-son/ouverture-canette.wav'
 
   function dire(t) { etat.textContent = t }
 
@@ -73,7 +74,7 @@
   }
 
   function voirAnimation() {
-    var url = document.getElementById('anim-son').value
+    var url = SON
     var reduit = document.getElementById('anim-reduit').checked
     var c = url ? contexte() : null // synchrone, pendant le geste
     // Le son est chargé avant de jouer l'ensemble, comme dans l'appli (bip préchargé) : son, onde et vibration
@@ -93,7 +94,7 @@
           onde(scene, reduit)
           if (buf) lancer(c, buf)
           try { if (navigator.vibrate) navigator.vibrate([80, 60, 80]) } catch (e) { /* sans vibration */ }
-          dire('Animation ' + (reduit ? 'réduite (fondu)' : 'onde') + (url ? ' + ' + url : ' sans son'))
+          dire('Animation ' + (reduit ? 'réduite (fondu)' : 'onde') + (buf ? ' + son' : ' (son indisponible)'))
           // Fond sombre gardé le temps de l'onde, pour la juger comme sur l'appli (sombre) ; dans l'appli, l'écran
           // caméra se ferme aussitôt et l'onde se joue par-dessus le résultat.
           setTimeout(function () {

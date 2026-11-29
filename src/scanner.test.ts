@@ -342,6 +342,26 @@ describe('bip (iPhone)', () => {
     expect(nav.lectures).toEqual([{ muted: true }])
   })
 
+  it('son de lecture (#50) : Web Audio et repli <audio> chargent le même enregistrement d’ouverture de canette', () => {
+    navigateur(piste(IPHONE), async () => [], { audioSession: { type: 'auto' } })
+    const urls: string[] = []
+    const Element = (globalThis as unknown as { Audio: new (src: string) => object }).Audio
+    vi.stubGlobal(
+      'Audio',
+      class extends (Element as new (src: string) => object) {
+        constructor(src: string) {
+          super(src)
+          urls.push(src)
+        }
+      },
+    )
+    scanner.preparerSon()
+    const appels = vi.mocked(fetch).mock.calls
+    expect(appels).toHaveLength(1)
+    expect(String(appels[0][0])).toMatch(/ouverture-canette.*\.wav$/)
+    expect(urls).toEqual([String(appels[0][0])])
+  })
+
   it('caméra ouverte : contexte « interrupted » relancé après l’obtention du flux, puis bip Web Audio', async () => {
     vi.useFakeTimers()
     const nav = navigateur(piste(IPHONE), async () => [{ rawValue: '3017620422003', format: 'ean_13' }], {

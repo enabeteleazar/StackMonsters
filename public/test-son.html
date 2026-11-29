@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Test son pschitt (temporaire)</title>
+<title>Test son canette (temporaire)</title>
 <style>
   :root { color-scheme: light dark; --fond: #f6f6f4; --texte: #1b1b1b; --carte: #fff; --bord: #d8d8d2; --accent: #1f6feb; --alerte: #b3261e; }
   @media (prefers-color-scheme: dark) { :root { --fond: #151515; --texte: #eee; --carte: #222; --bord: #3a3a3a; --accent: #6ea8ff; --alerte: #ff8a80; } }
@@ -19,7 +19,6 @@
   button.second { background: transparent; color: var(--accent); }
   #etat { font-size: .85rem; opacity: .8; min-height: 1.4em; }
   .anim label { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: .95rem; }
-  .anim select { flex: 1; min-height: 40px; font: inherit; border-radius: 8px; }
   /* Fond simulant l'écran caméra, le temps de l'animation. */
   .scene { position: fixed; inset: 0; z-index: 100; background: radial-gradient(60% 40% at 50% 45%, #2b2f26, #050603); display: flex; align-items: center; justify-content: center; transition: opacity .25s ease-out; }
   .scene.fin { opacity: 0; }
@@ -38,35 +37,16 @@
 </head>
 <body>
 <main>
-  <p class="bandeau">Page TEMPORAIRE — tickets #50 et #51 (choix du son de lecture, onde de validation). Elle sera supprimée avant fusion.</p>
-  <h1>Écoute : « pschitt » de canette</h1>
-  <p>« Web Audio » joue le son comme le lecteur (decodeAudioData) ; « &lt;audio&gt; » teste le repli. Sur iPhone, le bouton silence coupe Web Audio.</p>
-  <section class="son" data-fichier="test-son/pschitt-a.wav">
-    <h2>A — sec et court</h2>
-    <p>Clic de languette + pschitt bref. 0,24 s · 10,4 ko</p>
-  </section>
-  <section class="son" data-fichier="test-son/pschitt-b.wav">
-    <h2>B — gazeux et plus long</h2>
-    <p>Clic doux, souffle large qui s'éteint lentement, pétillement. 0,45 s · 14,1 ko</p>
-  </section>
-  <section class="son" data-fichier="test-son/pschitt-c.wav">
-    <h2>C — clic métallique + souffle léger</h2>
-    <p>Résonances d'aluminium nettes, souffle discret. 0,30 s · 13,0 ko</p>
-  </section>
-  <section class="son" data-fichier="test-son/bip-actuel.wav">
-    <h2>Bip actuel (référence)</h2>
-    <p>Son utilisé aujourd'hui par le lecteur. 0,09 s · 3,9 ko</p>
+  <p class="bandeau">Page TEMPORAIRE — tickets #50 et #51 (son de lecture, onde de validation). Elle sera supprimée avant fusion.</p>
+  <h1>Écoute : son d'ouverture de canette</h1>
+  <p>Enregistrement réel retenu par Eleazar (Joseph SARDIN – LaSonotheque.org), préparé pour l'appli. « Web Audio » le joue comme le lecteur (decodeAudioData) ; « &lt;audio&gt; » teste le repli. Sur iPhone, le bouton silence coupe Web Audio.</p>
+  <section class="son" data-fichier="test-son/ouverture-canette.wav">
+    <h2>Ouverture de canette</h2>
+    <p>Clic de la languette, pschitt, claquement et pétillement. 0,60 s · 51,7 ko · 44,1 kHz mono</p>
   </section>
   <section class="anim">
     <h2>Voir l'animation (#51)</h2>
-    <p>Onde verte de validation, jouée comme dans le lecteur, avec le son choisi.</p>
-    <label>Son <select id="anim-son">
-      <option value="test-son/pschitt-a.wav">A — sec et court</option>
-      <option value="test-son/pschitt-b.wav">B — gazeux et plus long</option>
-      <option value="test-son/pschitt-c.wav">C — clic métallique + souffle léger</option>
-      <option value="test-son/bip-actuel.wav">Bip actuel</option>
-      <option value="">Sans son</option>
-    </select></label>
+    <p>Onde verte de validation, jouée comme dans le lecteur, avec ce son et la vibration.</p>
     <label><input type="checkbox" id="anim-reduit"> Simuler « réduire les animations » (fondu vert seul)</label>
     <div class="boutons"><button type="button" id="anim-jouer">Voir l'animation</button></div>
   </section>
