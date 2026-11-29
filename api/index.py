@@ -1465,14 +1465,20 @@ def supprimer(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection =
 # --- Wiki : catalogue partagé, en lecture pour tous les comptes connectés ---------
 
 
+# Signalements ouverts et historique de modération d'une fiche : lus seulement par le propriétaire (_fiche).
+_SIGNALEMENTS_FICHE = (
+    "COALESCE((SELECT json_agg(json_build_object('id', s.id, 'motif', s.motif, 'cree', s.cree) ORDER BY s.id) "
+    "FROM wiki_signalements s WHERE s.fiche = wiki.ean AND s.traite IS NULL), '[]')"
+)
+_MODERATIONS_FICHE = (
+    "COALESCE((SELECT json_agg(json_build_object('decision', m.decision, 'motif', m.motif, 'cree', m.cree) "
+    "ORDER BY m.id) FROM wiki_moderations m WHERE m.fiche = wiki.ean), '[]')"
+)
 COLONNES_FICHE = (
     "ean, nom, volume, categorie, gamme, flavor, " + _statut("") + " AS status, region, variante, description, "
     "(photo IS NOT NULL) AS a_photo, maj, source, cree, corrigee, "
     "COALESCE((SELECT array_agg(k.ean ORDER BY k.ean) FROM wiki_codes k WHERE k.fiche = wiki.ean), '{}') AS codes, "
-    "COALESCE((SELECT json_agg(json_build_object('id', s.id, 'motif', s.motif, 'cree', s.cree) ORDER BY s.id) "
-    "FROM wiki_signalements s WHERE s.fiche = wiki.ean AND s.traite IS NULL), '[]') AS signalements, moderation, "
-    "COALESCE((SELECT json_agg(json_build_object('decision', m.decision, 'motif', m.motif, 'cree', m.cree) "
-    "ORDER BY m.id) FROM wiki_moderations m WHERE m.fiche = wiki.ean), '[]') AS moderations, "
+    + _SIGNALEMENTS_FICHE + " AS signalements, moderation, " + _MODERATIONS_FICHE + " AS moderations, "
     # Échanges : nombre de collectionneurs qui en ont des doubles (2 exemplaires ou plus, code principal ou
     # secondaire) avec le partage activé dans leurs Réglages, et nombre de ceux qui la cherchent.
     "(SELECT COUNT(DISTINCT c.user_id) FROM collection c WHERE c.nb >= 2 "
@@ -1480,6 +1486,13 @@ COLONNES_FICHE = (
     "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = wiki.ean))) AS doubles, "
     "(SELECT COUNT(*) FROM recherches r WHERE r.fiche = wiki.ean AND " + RECHERCHE_ACTIVE + ") AS recherches"
 )
+# Vue d'un membre : mêmes colonnes, sans calculer les deux agrégats que _fiche() ne lui montre pas (P-API-07).
+COLONNES_FICHE_MEMBRE = COLONNES_FICHE.replace(_SIGNALEMENTS_FICHE, "NULL").replace(_MODERATIONS_FICHE, "NULL")
+assert COLONNES_FICHE_MEMBRE.count("NULL AS ") == 2
+
+
+def _colonnes_fiche(proprietaire: bool) -> str:
+    return COLONNES_FICHE if proprietaire else COLONNES_FICHE_MEMBRE
 
 
 def _fiche(r: dict, proprietaire: bool = False) -> dict:
@@ -1633,7 +1646,7 @@ def wiki_recherche(
 
     with cx.transaction():
         lignes = cx.execute(
-            f"SELECT {COLONNES_FICHE}, COUNT(*) OVER () AS total_filtre FROM wiki{ou} ORDER BY {ordre} "
+            f"SELECT {_colonnes_fiche(proprio)}, COUNT(*) OVER () AS total_filtre FROM wiki{ou} ORDER BY {ordre} "
             "LIMIT %s OFFSET %s",
             (*params, *params_ordre, par_page, (page - 1) * par_page),
         ).fetchall()
@@ -1683,7 +1696,7 @@ def wiki_liste(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(
         proprio = u["proprietaire"]
         visibles = "" if proprio else " WHERE moderation <> 'refusee'"
         lignes = cx.execute(
-            f"SELECT {COLONNES_FICHE} FROM wiki{visibles} ORDER BY (nom = ''), lower(nom), ean"
+            f"SELECT {_colonnes_fiche(proprio)} FROM wiki{visibles} ORDER BY (nom = ''), lower(nom), ean"
         ).fetchall()
         fiches = _marquer_recherches(cx, [_fiche(r, proprio) for r in lignes], u["id"])
     return {"peut_editer": proprio, "fiches": fiches}
@@ -1704,7 +1717,7 @@ def wiki_chercher(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connecti
             raise HTTPException(409, "cette canette est déjà dans ta collection")
         cx.execute("INSERT INTO recherches (user_id, fiche, ajout) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
                    (u["id"], ean, maintenant()))
-        r = cx.execute(f"SELECT {COLONNES_FICHE} FROM wiki WHERE ean = %s", (ean,)).fetchone()
+        r = cx.execute(f"SELECT {_colonnes_fiche(proprio)} FROM wiki WHERE ean = %s", (ean,)).fetchone()
         return _marquer_recherches(cx, [_fiche(r, proprio)], u["id"])[0]
 
 
@@ -1714,7 +1727,7 @@ def wiki_ne_plus_chercher(ean: str, u: dict = Depends(utilisateur), cx: psycopg.
     proprio = u["proprietaire"]
     with cx.transaction():
         cx.execute("DELETE FROM recherches WHERE user_id = %s AND fiche = %s", (u["id"], ean))
-        r = cx.execute(f"SELECT {COLONNES_FICHE} FROM wiki WHERE ean = %s", (ean,)).fetchone()
+        r = cx.execute(f"SELECT {_colonnes_fiche(proprio)} FROM wiki WHERE ean = %s", (ean,)).fetchone()
         if r is None or (r["moderation"] == "refusee" and not proprio):
             raise HTTPException(404, "fiche inconnue")
         return _marquer_recherches(cx, [_fiche(r, proprio)], u["id"])[0]
@@ -2506,7 +2519,7 @@ def wiki_associer_code(
                 )
                 cx.execute("DELETE FROM wiki_exclus WHERE ean = %s", (nouveau,))
                 principal = ean
-            r = cx.execute(f"SELECT {COLONNES_FICHE} FROM wiki WHERE ean = %s", (principal,)).fetchone()
+            r = cx.execute(f"SELECT {_colonnes_fiche(u["proprietaire"])} FROM wiki WHERE ean = %s", (principal,)).fetchone()
             # Même forme que les autres routes de fiche (je_cherche, je_possede, partage_doubles ; vue du propriétaire).
             fiche = _marquer_recherches(cx, [_fiche(r, u["proprietaire"])], u["id"])[0]
     except psycopg.errors.UniqueViolation:  # deux associations simultanées du même code
@@ -2613,7 +2626,7 @@ def wiki_proposer(
         r = cx.execute(
             """INSERT INTO wiki (ean, nom, volume, categorie, flavor, region, variante, photo, source, moderation, cree, maj)
                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'proposition', %s, %s, %s)
-               RETURNING """ + COLONNES_FICHE,
+               RETURNING """ + _colonnes_fiche(proprio),
             (ean, prop.nom, prop.volume, prop.categorie, prop.flavor, prop.region, prop.variante,
              prop.photo, "acceptee" if proprio else "en_attente", maintenant(), maintenant()),
         ).fetchone()
