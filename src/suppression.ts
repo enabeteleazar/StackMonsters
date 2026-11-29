@@ -4,9 +4,6 @@
 /** Délai de grâce, identique à DELAI_SUPPRESSION_JOURS dans api/index.py. */
 export const DELAI_SUPPRESSION_JOURS = 30
 
-/** Réponse 403 du serveur pour toute autre action d'un compte en attente de suppression. */
-export const SUPPRESSION_PROGRAMMEE = 'suppression du compte programmée'
-
 /** Date au format JJ/MM/AAAA, en heure de Paris. */
 export function dateCourte(date: Date): string {
   return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Paris' })
