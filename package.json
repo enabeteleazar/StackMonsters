@@ -1,9 +1,9 @@
 {
   "name": "stackmonster",
   "private": true,
-  "version": "0.7.1",
+  "version": "0.7.2",
   "type": "module",
-  "packageManager": "pnpm@11.13.1",
+  "packageManager": "pnpm@12.24.0",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
