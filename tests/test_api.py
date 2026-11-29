@@ -2278,7 +2278,7 @@ def test_echange_complet_jusqu_a_la_messagerie(env):
     n = eb["notifications"][0]
     assert (n["role"], n["statut"], n["action"], n["fiche"]["nom"]) == ("chercheur", "signalee", True, "Mango")
     assert A not in str(eb)
-    assert _echanges(c, ha) == {"notifications": [], "conversations": [], "annonces": [], "non_lus": 0}
+    assert _echanges(c, ha) == {"notifications": [], "conversations": [], "annonces": [], "annonce": None, "non_lus": 0}
     assert _echanges(c, hb)["notifications"][0]["id"] == n["id"]  # pas de doublon d'une lecture à l'autre
 
     # Un tiers ne peut rien faire sur cet échange.
@@ -2886,8 +2886,10 @@ def test_message_a_tous_popup_une_fois_et_notifications(env, monkeypatch):
     # Popup : une fois par compte, jamais pour l'auteur.
     a = c.get("/api/annonce", headers=ha).json()["annonce"]
     assert a["texte"] == "Nouvelle version disponible !" and a["titre"] == "Mise à jour"
+    assert _echanges(c, ha)["annonce"] == a  # P-F-03 : aussi portée par /echanges, que l'appli relit seule
     assert c.post(f"/api/annonce/{a['id']}/vue", headers=ha).status_code == 204
     assert c.get("/api/annonce", headers=ha).json()["annonce"] is None
+    assert _echanges(c, ha)["annonce"] is None
     assert c.get("/api/annonce", headers=hb).json()["annonce"]["id"] == a["id"]
     assert c.get("/api/annonce", headers=hc).json()["annonce"] is None
     # Le message reste aussi dans l'onglet Notifications (hors pastille), même une fois vu.

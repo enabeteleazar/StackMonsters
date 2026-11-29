@@ -102,6 +102,10 @@ export default function App() {
 
   // Échanges : notifications et conversations, relues régulièrement pour la pastille de l'en-tête.
   const [echanges, setEchanges] = useState<EtatEchanges | null>(null)
+  // Message du propriétaire pas encore vu : porté par la relecture des échanges (à la connexion, au retour au premier
+  // plan, chaque minute), et relu dès qu'une notification arrive pendant que l'appli est ouverte (le service worker la
+  // prévient) : la popup s'affiche donc aussi à la réception, pas seulement à l'ouverture.
+  const [annonce, setAnnonce] = useState<{ id: number; titre: string; texte: string; cree: number } | null>(null)
   // Popups des nouvelles notifications d'échange : la première pas encore vue sur cet appareil.
   const [popupsMontrees, setPopupsMontrees] = useState(0)
   const popupEchange = useMemo(() => {
@@ -122,9 +126,19 @@ export default function App() {
     setPopupsMontrees((n) => n + 1)
   }
   const [erreurEchanges, setErreurEchanges] = useState(false)
+  // Dernière réponse reçue : une relecture identique ne rerend pas toute l'appli (P-F-03).
+  const derniersEchanges = useRef('')
   const chargerEchanges = useCallback(async () => {
     try {
-      setEchanges(await api.echanges())
+      const r = await api.echanges()
+      // Message du propriétaire pas encore vu : porté par la même relecture (une requête par minute au lieu de deux).
+      const aLire = r.annonce
+      if (aLire) setAnnonce((a) => (a?.id === aLire.id ? a : aLire))
+      const json = JSON.stringify(r)
+      if (json !== derniersEchanges.current) {
+        derniersEchanges.current = json
+        setEchanges(r)
+      }
       setErreurEchanges(false)
     } catch (e) {
       if (e instanceof NonAutorise) verrouiller()
@@ -231,10 +245,6 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', auRetour)
   }, [etatAcces])
 
-  // Message du propriétaire pas encore vu : lu à la connexion, au retour au premier plan, chaque minute, et dès
-  // qu'une notification arrive pendant que l'appli est ouverte (le service worker la prévient) : la popup
-  // s'affiche donc aussi à la réception, pas seulement à l'ouverture.
-  const [annonce, setAnnonce] = useState<{ id: number; titre: string; texte: string; cree: number } | null>(null)
   // Message d'accueil (#34) : lu une fois à la connexion ; un compte qui l'a déjà vu (ailleurs aussi) ne l'a plus.
   // undefined tant que la réponse n'est pas arrivée : les autres popups (invitation à installer, messages, échanges)
   // attendent, pour ne pas s'afficher puis disparaître sous l'accueil.
@@ -247,31 +257,17 @@ export default function App() {
   }, [etatAcces])
   useEffect(() => {
     if (etatAcces !== 'prive') return
-    const lire = () => {
-      if (document.visibilityState === 'visible') {
-        api.annonce().then((r) => r.annonce && setAnnonce(r.annonce)).catch(() => {})
-      }
-    }
     const surMessageSW = (e: MessageEvent) => {
-      if (e.data?.type === 'notification') {
-        lire()
-        void chargerEchanges()
-      }
+      if (e.data?.type === 'notification') void chargerEchanges()
     }
-    lire()
-    const minuterie = window.setInterval(lire, RELECTURE_ECHANGES_MS)
-    document.addEventListener('visibilitychange', lire)
     navigator.serviceWorker?.addEventListener('message', surMessageSW)
-    return () => {
-      window.clearInterval(minuterie)
-      document.removeEventListener('visibilitychange', lire)
-      navigator.serviceWorker?.removeEventListener('message', surMessageSW)
-    }
+    return () => navigator.serviceWorker?.removeEventListener('message', surMessageSW)
   }, [etatAcces, chargerEchanges])
 
   // Échanges : lus à la connexion, au retour au premier plan, puis chaque minute tant que l'appli est affichée.
   useEffect(() => {
     if (etatAcces !== 'prive') {
+      derniersEchanges.current = ''
       setEchanges(null)
       return
     }
