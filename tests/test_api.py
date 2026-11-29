@@ -60,8 +60,12 @@ def test_sans_session_tout_est_refuse(env):
 def test_connexion_et_collection(env):
     c, codes = env
     h = connecter(c, codes, A)
-    assert c.get("/api/auth/moi", headers=h).json() == {"email": A, "partage_doubles": True, "suppression_prevue_le": None}
+    assert c.get("/api/auth/moi", headers=h).json() == {
+        "email": A, "partage_doubles": True, "suppression_prevue_le": None,
+        "proprietaire": False, "version": ix.VERSION, "references": 0,
+    }
     assert c.put("/api/cans", json=canette(), headers=h).status_code == 200
+    assert c.get("/api/auth/moi", headers=h).json()["references"] == 1  # P-F-02 : même nombre que /health
     assert [x["ean"] for x in c.get("/api/cans", headers=h).json()] == ["2000000000015"]
     assert c.patch("/api/cans/2000000000015/nb", json={"delta": 2}, headers=h).json()["nb"] == 3
 
@@ -460,11 +464,21 @@ def test_version_lue_dans_package_json(env):
     h = connecter(c, codes, A)
     attendue = json.loads((ix.Path(ix.__file__).resolve().parent.parent / "package.json").read_text())["version"]
     assert c.get("/api/health", headers=h).json()["version"] == attendue != "0.0.0"
+    assert c.get("/api/auth/moi", headers=h).json()["version"] == attendue  # lue par les Réglages (P-F-02)
 
 
 def test_documentation_fermee(env):
     c, _ = env
     assert all(c.get(p).status_code == 404 for p in ("/docs", "/redoc", "/openapi.json"))
+
+
+def test_moi_donne_le_statut_de_proprietaire(env, monkeypatch):
+    """P-F-02 : les Réglages lisent le statut d'administrateur dans /auth/moi (plus besoin de /stats)."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", A)
+    ha, hb = connecter(c, codes, A), connecter(c, codes, B)
+    assert c.get("/api/auth/moi", headers=ha).json()["proprietaire"] is True
+    assert c.get("/api/auth/moi", headers=hb).json()["proprietaire"] is False
 
 
 def test_stats_reservees_au_proprietaire(env, monkeypatch):

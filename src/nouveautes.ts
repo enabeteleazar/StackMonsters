@@ -10,7 +10,7 @@
 //   « ␣␣- détail » : sous-liste de l'élément précédent. Le reste (« --- », titre « # ») est ignoré.
 //
 // Rubrique « Coulisses… » : réservée à l'administration (règle produit). Le contenu n'est pas confidentiel,
-// il est seulement masqué aux membres (voir pourLecteur) ; le statut d'admin vient du serveur (réponse de /api/stats).
+// il est seulement masqué aux membres (voir pourLecteur) ; le statut d'admin vient du serveur (champ « proprietaire » de /api/auth/moi).
 import changelog from '../CHANGELOG.md?raw'
 
 export type TypeElement = 'nouveaute' | 'correction' | 'a-savoir' | 'coulisses'

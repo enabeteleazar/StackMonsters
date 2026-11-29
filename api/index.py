@@ -1147,10 +1147,16 @@ router = Routeur(dependencies=[Depends(utilisateur)])
 
 @router.get("/auth/moi")
 def moi(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
+    """Compte connecté. Porte aussi ce que les Réglages affichent (P-F-02) : statut de propriétaire, version du
+    service et nombre de canettes du compte, en une seule requête (avant : /health et /stats en plus)."""
     with cx.transaction():
-        r = cx.execute("SELECT partage_doubles FROM users WHERE id = %s", (u["id"],)).fetchone()
+        r = cx.execute(
+            "SELECT partage_doubles, (SELECT COUNT(*) FROM collection WHERE user_id = %s) AS nb_canettes "
+            "FROM users WHERE id = %s", (u["id"], u["id"]),
+        ).fetchone()
     return {"email": u["email"], "partage_doubles": r["partage_doubles"],
-            "suppression_prevue_le": _date_iso(u["suppression_prevue_le"])}
+            "suppression_prevue_le": _date_iso(u["suppression_prevue_le"]),
+            "proprietaire": u["proprietaire"], "version": VERSION, "references": r["nb_canettes"]}
 
 
 @router.patch("/auth/partage-doubles")

@@ -178,7 +178,16 @@ export const api = {
       body: JSON.stringify({ email, code }),
     }),
   /** suppression_prevue_le : compte en attente de suppression (#3), seul l'écran d'annulation est disponible. */
-  moi: () => requete<{ email: string; partage_doubles?: boolean; suppression_prevue_le?: string | null }>('/auth/moi'),
+  moi: () =>
+    requete<{
+      email: string
+      partage_doubles?: boolean
+      suppression_prevue_le?: string | null
+      /** P-F-02 : ce que les Réglages affichent, sans /health ni /stats. */
+      proprietaire?: boolean
+      version?: string
+      references?: number
+    }>('/auth/moi'),
   /** Réglage du compte : partager ou non ses doubles (interrupteur général). */
   reglerPartageDoubles: (actif: boolean) =>
     requete<{ partage_doubles: boolean }>('/auth/partage-doubles', { method: 'PATCH', body: JSON.stringify({ echange: actif }) }),
