@@ -1001,7 +1001,8 @@ def utilisateur(
         if u["suppression_prevue_le"] is not None and route not in ROUTES_PENDANT_LA_SUPPRESSION:
             raise HTTPException(403, SUPPRESSION_PROGRAMMEE)
         return {"id": u["id"], "email": u["email"], "hash": h, "cree": u["cree"], "emis": u["emis"],
-                "remplacee": u["remplacee"], "suppression_prevue_le": u["suppression_prevue_le"]}
+                "remplacee": u["remplacee"], "suppression_prevue_le": u["suppression_prevue_le"],
+                "proprietaire": _est_proprietaire(u["email"])}
     raise HTTPException(401, "connexion requise")
 
 
@@ -1226,7 +1227,7 @@ def supprimer_compte(
     ses échanges en cours sont annulés, et les autres membres ne voient plus rien de lui. En se reconnectant d'ici
     là, le membre peut annuler. Au-delà, purger_comptes() fait l'effacement définitif (Vercel Cron, quotidien).
     """
-    if _est_proprietaire(u["email"]):  # il récupérerait la collection historique à sa prochaine connexion
+    if u["proprietaire"]:  # il récupérerait la collection historique à sa prochaine connexion
         raise HTTPException(403, "le compte propriétaire ne peut pas être supprimé")
     if s.confirmation.strip().lower() != u["email"]:
         raise HTTPException(422, "confirmation différente de l'adresse du compte")
@@ -1271,8 +1272,7 @@ def sante(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(conne
 @router.get("/stats")
 def statistiques(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Chiffres globaux de l'application, réservés à OWNER_EMAIL (403 pour les autres)."""
-    if not _est_proprietaire(u["email"]):
-        raise HTTPException(403, "réservé au propriétaire")
+    _reserve_au_proprietaire(u)
     with cx.transaction():
         n_users = cx.execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"]
         t = cx.execute("SELECT COUNT(*) AS refs FROM collection").fetchone()
@@ -1366,7 +1366,7 @@ def enregistrer(c: Canette, u: dict = Depends(utilisateur), cx: psycopg.Connecti
                 raise HTTPException(409, "cette canette est déjà dans ta collection, sous un autre code-barres")
             ean = principal
         # Seul le propriétaire valide une « Nouveauté » ; venue d'un autre compte, elle est ignorée.
-        statut = c.status if c.status != "Nouveauté" or _est_proprietaire(u["email"]) else ""
+        statut = c.status if c.status != "Nouveauté" or u["proprietaire"] else ""
         # Le Wiki est le seul endroit où une canette existe : ajouter une canette crée sa fiche si besoin,
         # sans écraser les champs déjà remplis.
         # Ancienne ligne enregistrée sous un code devenu secondaire ou remplacé : sa fiche existe déjà.
@@ -1401,7 +1401,7 @@ def enregistrer(c: Canette, u: dict = Depends(utilisateur), cx: psycopg.Connecti
              # Provenance anonyme, fixée à la création de la fiche (jamais modifiée ensuite).
              "sans-code" if c.ean.startswith("LOCAL-") else "code-barres",
              # Une fiche créée par un membre est « à vérifier » ; une fiche existante garde son statut.
-             "acceptee" if _est_proprietaire(u["email"]) else "en_attente", maintenant(), maintenant()),
+             "acceptee" if u["proprietaire"] else "en_attente", maintenant(), maintenant()),
         )
         # Une photo envoyée devient celle de la fiche du Wiki si elle n'en a pas encore (visible par tous).
         if c.photo:
@@ -1572,7 +1572,7 @@ def wiki_recherche(
     compte des accents ni des majuscules ; un code-barres exact trouve aussi la fiche par ses codes secondaires.
     Sans résultat, des noms proches sont proposés (« Tu cherchais… ? »).
     """
-    proprio = _est_proprietaire(u["email"])
+    proprio = u["proprietaire"]
     q = " ".join(q.split())
     mots = q.split(" ") if q else []
     conditions, params = [], []
@@ -1669,7 +1669,7 @@ def wiki_recherche(
 def wiki_liste(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Toutes les fiches, sans les photos (servies à part, pour garder la réponse légère)."""
     with cx.transaction():
-        proprio = _est_proprietaire(u["email"])
+        proprio = u["proprietaire"]
         visibles = "" if proprio else " WHERE moderation <> 'refusee'"
         lignes = cx.execute(
             f"SELECT {COLONNES_FICHE} FROM wiki{visibles} ORDER BY (nom = ''), lower(nom), ean"
@@ -1681,7 +1681,7 @@ def wiki_liste(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(
 @router.post("/wiki/{ean}/recherche")
 def wiki_chercher(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Note la canette comme recherchée par ce compte (pour les échanges). Sans effet si elle l'est déjà."""
-    proprio = _est_proprietaire(u["email"])
+    proprio = u["proprietaire"]
     with cx.transaction():
         f = cx.execute("SELECT moderation FROM wiki WHERE ean = %s", (ean,)).fetchone()
         if f is None or (f["moderation"] == "refusee" and not proprio):
@@ -1700,7 +1700,7 @@ def wiki_chercher(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connecti
 @router.delete("/wiki/{ean}/recherche")
 def wiki_ne_plus_chercher(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Retire la canette des recherchées de ce compte. Sans effet si elle n'y était pas."""
-    proprio = _est_proprietaire(u["email"])
+    proprio = u["proprietaire"]
     with cx.transaction():
         cx.execute("DELETE FROM recherches WHERE user_id = %s AND fiche = %s", (u["id"], ean))
         r = cx.execute(f"SELECT {COLONNES_FICHE} FROM wiki WHERE ean = %s", (ean,)).fetchone()
@@ -1997,7 +1997,7 @@ def signaler_membre(
 
 
 def _reserve_au_proprietaire(u: dict) -> None:
-    if not _est_proprietaire(u["email"]):
+    if not u["proprietaire"]:
         raise HTTPException(403, "réservé au propriétaire")
 
 
@@ -2372,7 +2372,7 @@ def wiki_photo(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection 
     tous les comptes, même celui qui l'a ajoutée, sauf le propriétaire."""
     with cx.transaction():
         r = cx.execute("SELECT photo, moderation FROM wiki WHERE ean = %s", (ean,)).fetchone()
-    if r and r["moderation"] == "refusee" and not _est_proprietaire(u["email"]):
+    if r and r["moderation"] == "refusee" and not u["proprietaire"]:
         raise HTTPException(404, "photo inconnue")
     m = PHOTO_RE.match(r["photo"]) if r and r["photo"] else None
     if not m:
@@ -2390,8 +2390,7 @@ def wiki_photo(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection 
 @router.put("/wiki/{ean}/photo")
 def wiki_photo_remplacer(ean: str, p: PhotoFiche, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Ajoute ou remplace la photo d'une fiche : réservé à OWNER_EMAIL."""
-    if not _est_proprietaire(u["email"]):
-        raise HTTPException(403, "réservé au propriétaire")
+    _reserve_au_proprietaire(u)
     if not _photo_valide(p.photo):
         raise HTTPException(422, "format de photo refusé")
     with cx.transaction():
@@ -2407,8 +2406,7 @@ def wiki_photo_remplacer(ean: str, p: PhotoFiche, u: dict = Depends(utilisateur)
 @router.delete("/wiki/{ean}/photo")
 def wiki_photo_retirer(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Retire la photo d'une fiche sans toucher au reste : réservé à OWNER_EMAIL."""
-    if not _est_proprietaire(u["email"]):
-        raise HTTPException(403, "réservé au propriétaire")
+    _reserve_au_proprietaire(u)
     with cx.transaction():
         r = cx.execute(
             f"UPDATE wiki SET photo = NULL, maj = %s WHERE ean = %s RETURNING {COLONNES_FICHE}",
@@ -2422,8 +2420,7 @@ def wiki_photo_retirer(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Con
 @router.put("/wiki/{ean}")
 def wiki_modifier(ean: str, f: FicheWiki, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Complète ou corrige une fiche (description, champs descriptifs…) : réservé à OWNER_EMAIL."""
-    if not _est_proprietaire(u["email"]):
-        raise HTTPException(403, "réservé au propriétaire")
+    _reserve_au_proprietaire(u)
     nouvel_ean = f.ean.strip() if f.ean is not None else ean
     if not nouvel_ean:
         raise HTTPException(422, "code-barres obligatoire")
@@ -2519,8 +2516,7 @@ def wiki_retirer_code(
     ean: str, code: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion),
 ) -> dict:
     """Retire un code-barres supplémentaire associé par erreur : réservé à OWNER_EMAIL."""
-    if not _est_proprietaire(u["email"]):
-        raise HTTPException(403, "réservé au propriétaire")
+    _reserve_au_proprietaire(u)
     with cx.transaction():
         n = cx.execute("DELETE FROM wiki_codes WHERE ean = %s AND fiche = %s", (code, ean)).rowcount
         if n == 0:
@@ -2532,8 +2528,7 @@ def wiki_retirer_code(
 @router.delete("/wiki/{ean}", status_code=204)
 def wiki_supprimer(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> Response:
     """Supprime une fiche du catalogue partagé : réservé à OWNER_EMAIL."""
-    if not _est_proprietaire(u["email"]):
-        raise HTTPException(403, "réservé au propriétaire")
+    _reserve_au_proprietaire(u)
     with cx.transaction():
         # Une canette n'existe que dans le Wiki : une fiche encore dans une collection ne se supprime pas.
         if cx.execute(
@@ -2597,7 +2592,7 @@ def wiki_proposer(
     d'une fiche existante demande une confirmation (confirmer_doublon) pour éviter les doublons.
     """
     _limiter_ip(cx, request, "proposition", 30, int(time.time()))
-    proprio = _est_proprietaire(u["email"])
+    proprio = u["proprietaire"]
     if prop.ean.strip():
         ean = _normaliser_code(prop.ean.strip())
         if ean is None or ean.startswith("LOCAL-"):
@@ -2625,8 +2620,7 @@ def wiki_proposer(
 @router.post("/wiki/{ean}/moderation")
 def wiki_moderer(ean: str, d: Decision, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Le propriétaire accepte ou refuse une fiche ; chaque décision est gardée dans l'historique."""
-    if not _est_proprietaire(u["email"]):
-        raise HTTPException(403, "réservé au propriétaire")
+    _reserve_au_proprietaire(u)
     with cx.transaction():
         if cx.execute("UPDATE wiki SET moderation = %s, maj = %s WHERE ean = %s", (d.decision, maintenant(), ean)).rowcount == 0:
             raise HTTPException(404, "fiche inconnue")
@@ -2641,8 +2635,7 @@ def wiki_moderer(ean: str, d: Decision, u: dict = Depends(utilisateur), cx: psyc
 @router.post("/wiki/signalements/{ident}/traite")
 def wiki_signalement_traite(ident: int, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Le propriétaire classe un signalement (corrigé ou rejeté) ; renvoie la fiche à jour."""
-    if not _est_proprietaire(u["email"]):
-        raise HTTPException(403, "réservé au propriétaire")
+    _reserve_au_proprietaire(u)
     with cx.transaction():
         s = cx.execute(
             "UPDATE wiki_signalements SET traite = %s WHERE id = %s AND traite IS NULL RETURNING fiche",
