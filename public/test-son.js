@@ -94,9 +94,12 @@
           if (buf) lancer(c, buf)
           try { if (navigator.vibrate) navigator.vibrate([80, 60, 80]) } catch (e) { /* sans vibration */ }
           dire('Animation ' + (reduit ? 'réduite (fondu)' : 'onde') + (url ? ' + ' + url : ' sans son'))
-          // Comme dans l'appli : l'écran caméra se ferme aussitôt et l'onde continue par-dessus la page (le résultat).
-          scene.classList.add('fin')
-          setTimeout(function () { scene.remove() }, 300)
+          // Fond sombre gardé le temps de l'onde, pour la juger comme sur l'appli (sombre) ; dans l'appli, l'écran
+          // caméra se ferme aussitôt et l'onde se joue par-dessus le résultat.
+          setTimeout(function () {
+            scene.classList.add('fin')
+            setTimeout(function () { scene.remove() }, 300)
+          }, (reduit ? DUREE_FLASH : DUREE_ONDE) + 80)
         })
       })
     }).catch(function (e) { delete tampons[url]; dire('Échec : ' + e) })
