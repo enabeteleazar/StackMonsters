@@ -1176,6 +1176,10 @@ test.describe('PWA hors ligne : cache privé isolé par compte (#38)', () => {
 
   test('ouvrir /robots.txt ou /sitemap.xml ne remplace pas l’appli hors ligne (K-01)', async ({ page }) => {
     await activerServiceWorker(page)
+    // Rechargement en ligne sous le service worker (comme rechargerEnLigne) : les fichiers du build sont gardés tels
+    // que la page les demande ; ceux du préchargement ne suffisent pas sous vite preview (en-tête Vary: Origin).
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
     // Dernières pages ouvertes en ligne : deux fichiers qui ne sont pas l'appli (navigation, comme un lien).
     await page.goto('/robots.txt')
     await page.goto('/sitemap.xml')
