@@ -398,6 +398,10 @@ l'ordre, et appliquées une seule fois par `DATABASE_URL=… python scripts/migr
 chaque base avant de déployer une version qui ajoute une migration** : sinon l'API répond 503. Ne jamais
 modifier une migration déjà déployée, en ajouter une nouvelle, et ne jamais réattribuer un numéro, même
 retiré avant livraison (une base de développement a pu l'enregistrer).
+Avant d'appliquer quoi que ce soit, le script affiche la base visée (identifiant d'endpoint masqué, jamais l'URL)
+et la version du schéma, actuelle → cible. **Base distante : il attend la saisie de `OUI`** (`--confirmer` la
+donne d'avance, sans terminal ; sans terminal ni `--confirmer`, il refuse). Base locale, ou déjà à jour : aucune
+question, sortie inchangée (« Base déjà à jour. »). `./dev.sh --migrer` sur une base distante pose donc la question.
 
 Mise à jour automatique **seulement avec `SM_MIGRATION_AUTO=1`** : une Preview Vercel (`VERCEL_ENV=preview`)
 se migre alors elle-même, et `./dev.sh` lance le script au démarrage. Sans cette variable (cas par défaut,
