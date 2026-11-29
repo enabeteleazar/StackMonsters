@@ -483,7 +483,15 @@ Dans `.env.local`, mets chaque valeur entre **guillemets simples** (`DATABASE_UR
 `./dev.sh` lit le fichier comme un script shell, et un `&` non protégé coupe la ligne (la variable reste vide).
 Les migrations de production passent par `scripts/migrer_schema.py`, avec le feu vert d'Eleazar, pas par `./dev.sh`.
 En local, saisis un e-mail : le code s'affiche dans le terminal (ligne `[dev]`).
-Tests : `pnpm test` ; `TEST_DATABASE_URL=… python -m pytest tests` (jamais sur la production).
+Tests : `pnpm test` ; `TEST_DATABASE_URL=… python -m pytest tests` (jamais sur la production) ;
+`python -m pytest scripts/tests` (scripts d'exploitation, faux `vercel`, sans base ni réseau).
+
+**Contrôle avant push (facultatif, gratuit)** : `.githooks/pre-push` ne se déclenche que pour un push vers
+`develop`, `main` ou `release/*` et enchaîne `pnpm typecheck`, `pnpm test`, les tests des scripts et, si
+`TEST_DATABASE_URL` est définie (base **locale** exigée, la sienne), pytest sous `flock /tmp/sm-pytest.lock` ;
+sans elle, simple avertissement. Environ 15 s sans pytest, 2 à 3 min avec. Pas d'e2e dans le hook.
+Activation, une seule fois, **commune à tous les worktrees du dépôt** : `git config core.hooksPath .githooks`
+(retrait : `git config --unset core.hooksPath`). En urgence seulement : `git push --no-verify`, à signaler.
 
 **Bases de test : une par agent** (décision d'Eleazar, 24/11/2026). Dans le conteneur local `stackmonsters-test-pg`
 (port 55432), chacun lance pytest sur **sa** base, `test_<prénom>`, par exemple
