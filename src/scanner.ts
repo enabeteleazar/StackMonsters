@@ -1,6 +1,7 @@
 import { normaliserLecture } from './codeBarres'
 import { LECTURES_CONFIRMATION } from './config'
-import urlBip from './assets/bip.wav?url'
+import urlSon from './assets/ouverture-canette.wav?url'
+import { amorcer } from './animationResultat'
 
 /**
  * Lecture de code-barres, un seul chemin de code.
@@ -15,7 +16,8 @@ import urlBip from './assets/bip.wav?url'
  *
  * Réglages de la caméra (#47) : lampe, zoom et mise au point continue ne sont proposés que si la piste vidéo
  * les annonce (getCapabilities). Rien d'inactif n'est affiché : Safari sur iPhone n'en annonce qu'une partie.
- * Retour à la lecture confirmée : une vibration (si le navigateur sait vibrer) et un bip court servi par le site.
+ * Retour à la lecture confirmée : une vibration (si le navigateur sait vibrer) et le son d'ouverture
+ * d'une canette (« pschitt » enregistré, #50), servi par le site ; les fonctions gardent le nom « bip » (jouerBip…).
  */
 
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'] as const
@@ -210,7 +212,7 @@ export function preparerSon(geste = true) {
       } catch {
         /* déverrouillage impossible : le repli prendra le relais */
       }
-      tamponSon ??= fetch(urlBip)
+      tamponSon ??= fetch(urlSon)
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
         .then((octets) => new Promise<AudioBuffer>((ok, ko) => contexte.decodeAudioData(octets, ok, ko)))
         .catch(() => {
@@ -229,7 +231,7 @@ export function preparerSon(geste = true) {
 function preparerRepli() {
   if (repliDebloque || typeof Audio === 'undefined') return
   if (!elementSon) {
-    elementSon = new Audio(urlBip)
+    elementSon = new Audio(urlSon)
     elementSon.preload = 'auto'
   }
   const el = elementSon
@@ -314,7 +316,7 @@ type Options = {
   surCode: (ean: string) => void
   surEtat: (message: string) => void
   surErreur: (message: string) => void
-  /** Retour sensoriel à la lecture confirmée ; par défaut vibration et bip. */
+  /** Retour sensoriel à la lecture confirmée ; par défaut amorce du badge (#51), vibration et son. */
   retour?: () => void
 }
 
@@ -409,7 +411,16 @@ export async function demarrerScanner(o: Options): Promise<Scanner> {
   const reglage = piste ? regleur(piste, capacites) : null
   if (capacites.miseAuPoint) void reglage?.appliquer()
 
-  const confirmer = confirmateur(o.surCode, o.retour ?? retourLecture)
+  // Retour par défaut, au même instant : amorce neutre du badge (#51, le cas suit le RÉSULTAT du scan, voir
+  // src/animationResultat.ts), vibration et son.
+  const confirmer = confirmateur(
+    o.surCode,
+    o.retour ??
+      (() => {
+        amorcer()
+        retourLecture()
+      }),
+  )
   const debut = Date.now()
   let actif = true
   let minuteur: number | undefined

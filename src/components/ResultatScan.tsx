@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera as CameraIcon, CheckCircle2, ImageOff, Loader2, Plus, Sparkles, X } from 'lucide-react'
 import { categorieDuNom, varianteDuNom } from '../categories'
+import { abandonner, conclure } from '../animationResultat'
 import { api, ErreurAPI, NonAutorise } from '../api'
 import { estCodeInterne, normaliserCodeBarres } from '../codeBarres'
 import { reduirePhoto } from '../photo'
@@ -100,9 +101,12 @@ export default function ResultatScan(p: Props) {
   const ajouterDoublon = async (canette: Canette) => {
     try {
       const { nb: total } = await api.ajuster(canette.ean, 1)
+      // Le +1 est enregistré : l'animation de scan (#51) peut l'annoncer.
+      conclure('doublon', { total })
       await p.surCollectionChangee()
       p.surTermine(`Double ajouté · ${canette.nom || 'Canette'} × ${total}`)
     } catch (e) {
+      abandonner()
       setConnue(canette)
       setNb(canette.nb)
       setEtape({ nom: 'possedee' })
@@ -136,6 +140,7 @@ export default function ResultatScan(p: Props) {
         }
         await ajouterDepuisFiche(fiche)
       } catch (e) {
+        abandonner()
         if (e instanceof NonAutorise) p.surNonAutorise()
         else setEtape({ nom: 'erreur' })
       }
@@ -143,6 +148,19 @@ export default function ResultatScan(p: Props) {
     // Une seule recherche par scan : le composant est recréé pour chaque code.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Animation de scan (#51, Badge) : elle ne suit que ce que l'écran constate. Elle ne joue qu'une fois, et
+  // seulement après une lecture du scanner (sinon conclure ne fait rien).
+  useEffect(() => {
+    if (etape.nom === 'etat') conclure('nouvelle')
+    else if (etape.nom === 'inconnue') conclure('inconnue')
+    else if (etape.nom === 'erreur') abandonner()
+  }, [etape])
+
+  const fermer = () => {
+    abandonner()
+    p.surFermeture()
+  }
 
   /** Canette de la collection sous ce code ; null si elle n'y est pas. */
   const lirePossedee = async (ean: string) => {
@@ -206,7 +224,7 @@ export default function ResultatScan(p: Props) {
     <div className="verdict" role="dialog" aria-modal="true" aria-label="Résultat du scan">
       <div className="scan-entete">
         <span className="ean">{p.ean}</span>
-        <button className="btn-icone" onClick={p.surFermeture} aria-label="Fermer">
+        <button className="btn-icone" onClick={fermer} aria-label="Fermer">
           <X size={20} />
         </button>
       </div>

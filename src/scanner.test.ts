@@ -200,6 +200,52 @@ describe('scanner complet (piste simulée)', () => {
     s.arreter()
   })
 
+  it('amorce du badge (#51) : une seule par lecture, au même instant que la vibration, avant l’ouverture du résultat', async () => {
+    vi.useFakeTimers()
+    const p = piste(ANDROID)
+    const nav = navigateur(p, async () => [{ rawValue: '3017620422003', format: 'ean_13' }])
+    const poses: { className: string }[] = []
+    let posesALaVibration = -1
+    nav.vibrate.mockImplementation(() => {
+      posesALaVibration = poses.length
+      return true
+    })
+    vi.stubGlobal('document', {
+      body: { appendChild: (e: { className: string }) => poses.push(e) },
+      createElement: () => ({
+        className: '',
+        style: { setProperty: () => {} },
+        setAttribute: () => {},
+        appendChild: () => {},
+        remove: () => {},
+      }),
+    })
+    let posesAuCode = -1
+    const s = await scanner.demarrerScanner(options(nav.video, vi.fn(() => (posesAuCode = poses.length))))
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(poses).toHaveLength(1)
+    expect(poses[0].className).toBe('anim-amorce')
+    expect(posesALaVibration).toBe(1)
+    expect(posesAuCode).toBe(1)
+    s.arreter()
+  })
+
+  it('aucune lecture confirmée : aucune animation', async () => {
+    vi.useFakeTimers()
+    const p = piste(ANDROID)
+    const nav = navigateur(p, async () => [])
+    const appendChild = vi.fn()
+    vi.stubGlobal('document', {
+      body: { appendChild },
+      createElement: () => ({ style: { setProperty: () => {} }, setAttribute: () => {}, appendChild: () => {} }),
+    })
+    const s = await scanner.demarrerScanner(options(nav.video))
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(appendChild).not.toHaveBeenCalled()
+    expect(nav.vibrate).not.toHaveBeenCalled()
+    s.arreter()
+  })
+
   it('Android : mise au point continue demandée, lampe et zoom réglés sans s’effacer l’un l’autre', async () => {
     const p = piste(ANDROID)
     const nav = navigateur(p, () => new Promise(() => {}))
@@ -303,6 +349,26 @@ describe('bip (iPhone)', () => {
     expect(nav.start).toHaveBeenCalledWith(VIDE)
     // Repli <audio> déverrouillé par une lecture muette, jamais audible à ce moment.
     expect(nav.lectures).toEqual([{ muted: true }])
+  })
+
+  it('son de lecture (#50) : Web Audio et repli <audio> chargent le même enregistrement d’ouverture de canette', () => {
+    navigateur(piste(IPHONE), async () => [], { audioSession: { type: 'auto' } })
+    const urls: string[] = []
+    const Element = (globalThis as unknown as { Audio: new (src: string) => object }).Audio
+    vi.stubGlobal(
+      'Audio',
+      class extends (Element as new (src: string) => object) {
+        constructor(src: string) {
+          super(src)
+          urls.push(src)
+        }
+      },
+    )
+    scanner.preparerSon()
+    const appels = vi.mocked(fetch).mock.calls
+    expect(appels).toHaveLength(1)
+    expect(String(appels[0][0])).toMatch(/ouverture-canette.*\.wav$/)
+    expect(urls).toEqual([String(appels[0][0])])
   })
 
   it('caméra ouverte : contexte « interrupted » relancé après l’obtention du flux, puis bip Web Audio', async () => {
