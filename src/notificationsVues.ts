@@ -1,3 +1,4 @@
+import { lire, ecrire } from './stockage'
 import type { EtatEchanges } from './types'
 import { texteNotification } from './components/Echanges'
 
@@ -24,19 +25,16 @@ const cle = (email: string) => `sm-notifs-vues:${email}`
 
 export function popupsVues(email: string): Set<string> {
   try {
-    return new Set(JSON.parse(localStorage.getItem(cle(email)) ?? '[]') as string[])
+    return new Set(JSON.parse(lire(cle(email)) ?? '[]') as string[])
   } catch {
+    // valeur illisible
     return new Set()
   }
 }
 
 export function marquerPopupVue(email: string, id: string): void {
-  try {
-    const vues = [...popupsVues(email), id].slice(-300)
-    localStorage.setItem(cle(email), JSON.stringify(vues))
-  } catch {
-    // stockage indisponible (navigation privée) : la popup pourra revenir, sans gravité
-  }
+  // Stockage indisponible (navigation privée) : la popup pourra revenir, sans gravité.
+  ecrire(cle(email), JSON.stringify([...popupsVues(email), id].slice(-300)))
 }
 
 /** Compte supprimé : efface de l'appareil toutes les clés locales qui contiennent son adresse
