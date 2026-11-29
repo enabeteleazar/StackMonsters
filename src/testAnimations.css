@@ -13,6 +13,8 @@ body.ta{min-height:100vh;overflow:hidden}
 .ta-case{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--blanc)}
 .ta-case input{width:20px;height:20px;accent-color:var(--acide)}
 .ta-etat{margin:0;font-size:12px;color:var(--alu)}
-.ta-nav{z-index:45}
+nav.nav-bas.ta-nav{z-index:45}
+/* À la lecture, l'appli ferme aussitôt l'écran caméra : le cadre de visée disparaît sous l'animation. */
+body.ta-lu .viseur{opacity:0}
 .ta-icone{display:block;width:19px;height:19px;border-radius:5px;border:2px solid currentColor;box-sizing:border-box}
 .ta-nav button[aria-current="true"] .ta-icone{color:var(--acide)}

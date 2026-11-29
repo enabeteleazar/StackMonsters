@@ -35,8 +35,13 @@ const animations: Record<string, () => HTMLElement | null> = {
 preparerSon(false)
 
 /** Joue une animation par son nom (aussi utilisé par les captures automatiques : window.jouerAnimation). */
+let minuteurLu: ReturnType<typeof setTimeout> | undefined
 function jouer(nom: string) {
   const el = animations[nom]?.()
+  // Comme dans l'appli : l'animation part du cadre de visée, puis l'écran caméra se ferme.
+  document.body.classList.add('ta-lu')
+  clearTimeout(minuteurLu)
+  minuteurLu = setTimeout(() => document.body.classList.remove('ta-lu'), 1100)
   retourLecture()
   etat.textContent = el ? `${nom} : jouée${reduit.checked ? ' (mouvement réduit)' : ''}` : `${nom} : non jouée`
 }

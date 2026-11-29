@@ -1306,7 +1306,7 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
   12%{transform:scale(1.16);opacity:1;animation-timing-function:ease-in-out}
   20%{transform:scale(.94)}
   27%{transform:scale(1.04)}
-  35%{transform:scale(1.1) rotate(0);animation-timing-function:cubic-bezier(.5,0,.75,.4)}
+  35%{transform:scale(1.1) rotate(0);animation-timing-function:cubic-bezier(.45,0,.4,1)}
   66%{transform:scale(.16) rotate(-14deg);opacity:1}
   70%,100%{transform:scale(.1) rotate(-14deg);opacity:0}}
 @keyframes pop-x{0%,35%{transform:translateX(0);animation-timing-function:cubic-bezier(.45,0,.6,1)}
