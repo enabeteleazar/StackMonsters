@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Active ou désactive le mode maintenance de STACKMONSTERS en production.
 
-Utilisation :
-  ./status.py -- maintenance
-  ./status.py -- production
+Utilisation (depuis la racine du projet) :
+  scripts/status.py maintenance
+  scripts/status.py production
+  (l'ancienne forme « scripts/status.py -- maintenance » reste acceptée)
 
 Options via variables d'environnement :
   SIMULATION=1          affiche les commandes Vercel sans rien modifier
@@ -15,6 +16,7 @@ dernier déploiement de production pour appliquer le changement de mode.
 
 from __future__ import annotations
 
+import argparse
 import os
 import re
 import shutil
@@ -110,6 +112,12 @@ def enregistrer(valeur: str) -> bool:
         text=True,
         check=False,
     )
+    if resultat.returncode != 0:
+        print(
+            f"Attention : {VARIABLE} n'existe peut-être plus en {ENVIRONNEMENT}. "
+            "Le site en ligne ne change pas ; sans variable, "
+            "le prochain build serait en PRODUCTION."
+        )
     return resultat.returncode == 0
 
 
@@ -138,24 +146,30 @@ def trouver_dernier_deploiement() -> str | None:
     return correspondance.group(0) if correspondance else None
 
 
-def main() -> int:
-    if len(sys.argv) != 3 or sys.argv[1] != "--":
-        print("Utilisation :")
-        print("  ./status.py -- maintenance")
-        print("  ./status.py -- production")
-        return 2
+VALEURS = {
+    "maintenance": "MAINTENANCE",
+    "production": "PRODUCTION",
+}
 
-    mode = sys.argv[2].strip().lower()
-    valeurs = {
-        "maintenance": "MAINTENANCE",
-        "production": "PRODUCTION",
-    }
-    if mode not in valeurs:
-        print(f"Mode inconnu : {mode}")
-        print("Modes acceptés : maintenance, production.")
-        return 2
 
-    valeur = valeurs[mode]
+def lire_arguments(arguments: list[str] | None = None) -> argparse.Namespace:
+    """Lit la ligne de commande ; « -- » avant le mode reste accepté (ancienne forme)."""
+    parseur = argparse.ArgumentParser(
+        prog="scripts/status.py",
+        description="Active ou désactive le mode maintenance de STACKMONSTERS en production.",
+        epilog="Variables : SIMULATION=1 (aucune modification), SANS_REDEPLOIEMENT=1 (variable seule).",
+    )
+    parseur.add_argument(
+        "mode",
+        type=lambda texte: texte.strip().lower(),
+        choices=sorted(VALEURS),
+        help="mode demandé",
+    )
+    return parseur.parse_args(arguments)
+
+
+def main(arguments: list[str] | None = None) -> int:
+    valeur = VALEURS[lire_arguments(arguments).mode]
 
     os.chdir(RACINE_PROJET)
 
