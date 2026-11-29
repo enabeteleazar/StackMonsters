@@ -1524,15 +1524,24 @@ def _marquer_recherches(cx: psycopg.Connection, fiches: list[dict], user_id: int
     """Ajoute, pour ce compte : « je_cherche » (notée comme recherchée) et « je_possede » (dans sa collection,
     sous son code principal ou un code secondaire), et « partage_doubles », le réglage du compte (désactivé, la
     fiche masque son bloc Échanges)."""
-    partage = cx.execute("SELECT partage_doubles FROM users WHERE id = %s", (user_id,)).fetchone()
-    miennes = {r["fiche"] for r in cx.execute("SELECT fiche FROM recherches WHERE user_id = %s", (user_id,))}
-    possedees = {r["fiche"] for r in cx.execute(
-        "SELECT COALESCE((SELECT k.fiche FROM wiki_codes k WHERE k.ean = c.ean), c.ean) AS fiche "
-        "FROM collection c WHERE c.user_id = %s", (user_id,))}
+    if not fiches:
+        return fiches
+    # Une seule requête, limitée aux fiches demandées (P-API-08) : une ligne de collection compte pour une fiche si
+    # elle porte son code principal ou l'un de ses codes secondaires.
+    eans = [f["ean"] for f in fiches]
+    r = cx.execute(
+        "SELECT (SELECT partage_doubles FROM users WHERE id = %(u)s) AS partage, "
+        "ARRAY(SELECT fiche FROM recherches WHERE user_id = %(u)s AND fiche = ANY(%(f)s)) AS miennes, "
+        "ARRAY(SELECT COALESCE((SELECT k.fiche FROM wiki_codes k WHERE k.ean = c.ean), c.ean) FROM collection c "
+        "WHERE c.user_id = %(u)s AND (c.ean = ANY(%(f)s) "
+        "OR c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = ANY(%(f)s)))) AS possedees",
+        {"u": user_id, "f": eans},
+    ).fetchone()
+    miennes, possedees = set(r["miennes"]), set(r["possedees"])
     for f in fiches:
         f["je_cherche"] = f["ean"] in miennes
         f["je_possede"] = f["ean"] in possedees
-        f["partage_doubles"] = bool(partage and partage["partage_doubles"])
+        f["partage_doubles"] = bool(r["partage"])
     return fiches
 
 
@@ -1653,7 +1662,18 @@ def wiki_recherche(
         total = lignes[0]["total_filtre"] if lignes else (
             cx.execute(f"SELECT COUNT(*) AS n FROM wiki{ou}", params).fetchone()["n"] if page > 1 else 0
         )
-        total_catalogue = cx.execute(f"SELECT COUNT(*) AS n FROM wiki{visibles}").fetchone()["n"]
+        # Compteurs de la page en un seul aller-retour (P-API-08). Les « Je la cherche » d'une fiche refusée sont
+        # gardés mais invisibles pour un membre (comme la fiche) ; signalées et à vérifier : propriétaire seulement.
+        compteurs = cx.execute(
+            f"SELECT (SELECT COUNT(*) FROM wiki{visibles}) AS total_catalogue, "
+            "(SELECT COUNT(*) FROM recherches r JOIN wiki w ON w.ean = r.fiche WHERE r.user_id = %s"
+            + ("" if proprio else " AND w.moderation <> 'refusee'") + ") AS je_cherche, "
+            + ("(SELECT COUNT(DISTINCT fiche) FROM wiki_signalements WHERE traite IS NULL) AS signalees, "
+               "(SELECT COUNT(*) FROM wiki WHERE moderation = 'en_attente') AS a_verifier" if proprio
+               else "0 AS signalees, 0 AS a_verifier"),
+            (u["id"],),
+        ).fetchone()
+        total_catalogue = compteurs["total_catalogue"]
         suggestions = []
         if total == 0 and q:
             suggestions = [r["nom"] for r in cx.execute(
@@ -1663,29 +1683,18 @@ def wiki_recherche(
                 + " ORDER BY score DESC, lower(nom) LIMIT 3",
                 (q, q, q),
             ).fetchall() if r["score"] >= 0.3]
-        nb_signalees = cx.execute(
-            "SELECT COUNT(DISTINCT fiche) AS n FROM wiki_signalements WHERE traite IS NULL"
-        ).fetchone()["n"] if proprio else 0
-        nb_a_verifier = cx.execute(
-            "SELECT COUNT(*) AS n FROM wiki WHERE moderation = 'en_attente'"
-        ).fetchone()["n"] if proprio else 0
         fiches = _marquer_recherches(cx, [_fiche(r, proprio) for r in lignes], u["id"])
-        # Les « Je la cherche » d'une fiche refusée sont gardés mais invisibles pour un membre (comme la fiche).
-        nb_je_cherche = cx.execute(
-            "SELECT COUNT(*) AS n FROM recherches r JOIN wiki w ON w.ean = r.fiche WHERE r.user_id = %s"
-            + ("" if proprio else " AND w.moderation <> 'refusee'"), (u["id"],),
-        ).fetchone()["n"]
     return {
         "peut_editer": proprio,
         "fiches": fiches,
-        "je_cherche": nb_je_cherche,
+        "je_cherche": compteurs["je_cherche"],
         "total": total,
         "total_catalogue": total_catalogue,
         "page": page,
         "pages": max(1, -(-total // par_page)),
         "suggestions": suggestions,
-        "signalees": nb_signalees,
-        "a_verifier": nb_a_verifier,
+        "signalees": compteurs["signalees"],
+        "a_verifier": compteurs["a_verifier"],
     }
 
 
