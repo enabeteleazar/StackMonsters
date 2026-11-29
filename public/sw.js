@@ -9,7 +9,7 @@ const FICHIERS_BUILD = []
 // L'ancien cache « sm-donnees », commun à toutes les sessions (clé = adresse seule), est supprimé à l'activation
 // comme tout cache autre que V et PRIVE.
 const PRIVE = 'sm-prive'
-const COQUILLE = ['/', '/favicon.svg', '/manifest.webmanifest', '/icon-192.png', ...FICHIERS_BUILD]
+const COQUILLE = ['/', '/navigateur.js', '/favicon.svg', '/manifest.webmanifest', '/icon-192.png', ...FICHIERS_BUILD]
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(V).then((c) => c.addAll(COQUILLE)))

@@ -73,9 +73,9 @@ export default defineConfig(({ mode }) => {
     ],
     build: {
       outDir: 'dist',
-      // Mêmes navigateurs qu'avec Vite 5 (son ancienne valeur par défaut « modules ») : Vite 8 relève sa cible par
-      // défaut à Safari 16.4 / Chrome 111, ce qui écarterait sans décision produit les iPhone en iOS 14 à 16.3.
-      target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
+      // Cible par défaut de Vite 8 (baseline-widely-available : Safari 16.4, Chrome et Edge 111, Firefox 114) :
+      // iOS 14 à 16.3 n'est plus pris en charge (décision du 29/11). Un navigateur plus ancien reçoit un message
+      // au lieu d'une page blanche (public/navigateur.js, appelé par index.html).
       assetsInlineLimit: 0,
       // ZXing part dans son propre morceau, chargé au premier scan seulement.
       // Vite 8 (Rolldown) : la forme objet de manualChunks n'existe plus, remplacée par codeSplitting.groups.
