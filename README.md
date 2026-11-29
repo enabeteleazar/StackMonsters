@@ -405,9 +405,19 @@ Restauration d'une ancienne « Sauvegarde JSON » (export retiré de l'appli) da
 
 ## Développer
 ```bash
-export DATABASE_URL=postgresql://postgres:dev@127.0.0.1:55432/postgres
+export DATABASE_URL=postgresql://postgres@127.0.0.1:55432/postgres
 pnpm install && ./dev.sh      # http://localhost:5273 ; ./dev.sh --migrer applique d'abord les migrations
 ```
+Les URL de la base locale ne contiennent **pas de mot de passe** : libpq (donc psycopg) le lit dans `~/.pgpass`.
+Pour le conteneur `stackmonsters-test-pg`, crée ce fichier une fois, en y lisant la valeur du conteneur sans la
+recopier ailleurs (ni dans le dépôt, ni dans un `.env`) :
+```bash
+umask 077
+printf '127.0.0.1:55432:*:postgres:%s\n' \
+  "$(docker inspect stackmonsters-test-pg --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^POSTGRES_PASSWORD=//p')" >> ~/.pgpass
+chmod 600 ~/.pgpass
+```
+Le port publié est vu du conteneur comme la passerelle Docker (172.17.0.1) : le mot de passe est toujours exigé.
 Si Vite s'arrête sur `ENOSPC: System limit for number of file watchers reached`, la limite de fichiers surveillés du
 système est atteinte (VS Code et les autres outils ouverts en consomment beaucoup). Solution durable :
 ```bash
@@ -438,7 +448,7 @@ Tests : `pnpm test` ; `TEST_DATABASE_URL=… python -m pytest tests` (jamais sur
 
 **Bases de test : une par agent** (décision d'Eleazar, 24/11/2026). Dans le conteneur local `stackmonsters-test-pg`
 (port 55432), chacun lance pytest sur **sa** base, `test_<prénom>`, par exemple
-`TEST_DATABASE_URL=postgresql://postgres:…@127.0.0.1:55432/test_donald .venv/bin/python -m pytest -q tests`.
+`TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/test_donald .venv/bin/python -m pytest -q tests`.
 - **Jamais deux pytest en même temps sur la même base.** Les tests vident et recréent des tables : deux lancements
   simultanés se perturbent, avec des échecs au hasard (« connexion requise »…). C'est la cause probable des échecs
   isolés observés le 23/11 (voir #36).
