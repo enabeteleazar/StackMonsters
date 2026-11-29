@@ -4,7 +4,7 @@ Toutes les évolutions notables de l'application, de la plus récente à la plus
 
 ---
 
-## 0.7.2 — prévue le lundi 30 novembre 2026
+## 0.7.2 — 30 novembre 2026
 
 Cette version regroupe tout le travail de la 0.7.1 (jamais publiée séparément) et les améliorations du lecteur de code-barres.
 
