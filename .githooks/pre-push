@@ -9,6 +9,7 @@
 # Étapes : 1) pnpm typecheck ; 2) pnpm test (Vitest) ; 3) tests des scripts (faux vercel, sans base) ;
 # 4) pytest si TEST_DATABASE_URL est définie : base LOCALE exigée (scripts/garde_prod.py, sans exception),
 #    sous le verrou /tmp/sm-pytest.lock (jamais deux pytest sur la même base) ; sinon simple avertissement.
+# Python : SM_PYTHON, sinon .venv du worktree, sinon .venv du checkout principal.
 # Pas d'e2e ici (plusieurs minutes) : ils restent à lancer à la main avant une fusion.
 # Les contrôles portent sur l'arbre de travail du worktree qui pousse : un avertissement s'affiche s'il diffère
 # du commit poussé.
@@ -47,8 +48,16 @@ if [ ! -d node_modules ]; then
   echo "pre-push : node_modules absent, lance d'abord : pnpm install --frozen-lockfile" >&2
   exit 1
 fi
+# Python avec pytest : SM_PYTHON, sinon le .venv du worktree, sinon celui du checkout principal (dépôt commun).
+PRINCIPAL="$(git rev-parse --path-format=absolute --git-common-dir)/.."
 PY=python3
-[ -x .venv/bin/python ] && PY=.venv/bin/python
+for candidat in "${SM_PYTHON:-}" .venv/bin/python "$PRINCIPAL/.venv/bin/python"; do
+  if [ -n "$candidat" ] && [ -x "$candidat" ]; then PY=$candidat; break; fi
+done
+if ! "$PY" -c "import pytest" 2>/dev/null; then
+  echo "pre-push : aucun Python avec pytest (SM_PYTHON, .venv du worktree ou du checkout principal)." >&2
+  exit 1
+fi
 
 etape() {
   local nom=$1; shift
