@@ -1250,6 +1250,9 @@ def test_fiche_a_plusieurs_codes_barres(env, monkeypatch):
 
     r = c.post(f"/api/wiki/{REELS[0]}/code-barres", json={"ean": REELS[2]}, headers=hb)
     assert r.status_code == 200 and r.json()["ean"] == REELS[0] and r.json()["codes"] == [REELS[2]]
+    # D-13 : même forme que les autres routes de fiche (marques du compte, sans la vue du propriétaire).
+    assert {"je_cherche", "je_possede", "partage_doubles"} <= r.json().keys() and "moderation" not in r.json()
+    assert r.json()["je_possede"] is True  # la canette de B, enregistrée sous le second code, a rejoint la fiche
     assert fiche(c, hb, REELS[0])["codes"] == [REELS[2]]
     # La canette de B rejoint la fiche ; scanner le second code ne crée plus de doublon.
     assert [x["ean"] for x in c.get("/api/cans", headers=hb).json()] == [REELS[0]]

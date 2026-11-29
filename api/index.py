@@ -2507,9 +2507,11 @@ def wiki_associer_code(
                 cx.execute("DELETE FROM wiki_exclus WHERE ean = %s", (nouveau,))
                 principal = ean
             r = cx.execute(f"SELECT {COLONNES_FICHE} FROM wiki WHERE ean = %s", (principal,)).fetchone()
+            # Même forme que les autres routes de fiche (je_cherche, je_possede, partage_doubles ; vue du propriétaire).
+            fiche = _marquer_recherches(cx, [_fiche(r, u["proprietaire"])], u["id"])[0]
     except psycopg.errors.UniqueViolation:  # deux associations simultanées du même code
         raise HTTPException(409, "ce code-barres est déjà dans le Wiki") from None
-    return _fiche(r)
+    return fiche
 
 
 @router.delete("/wiki/{ean}/code-barres/{code}")
