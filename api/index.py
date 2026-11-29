@@ -28,6 +28,7 @@ from typing import Iterator, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi.datastructures import DefaultPlaceholder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg.rows import dict_row
@@ -1020,9 +1021,24 @@ def _ouvrir_session(cx: psycopg.Connection, user_id: int, cree: int, now: int) -
     return token
 
 
+class Routeur(APIRouter):
+    """Routeur sans response_model déduit des annotations de retour (P-API-04).
+
+    Par défaut, FastAPI transforme chaque « -> dict » ou « -> list[...] » en modèle Pydantic (TypeAdapter construit à
+    l'import, puis validation et sérialisation de chaque réponse). Les routes renvoient déjà du JSON simple (dict,
+    list, str, int, bool, None ; les dates passent par _date_iso) : la sérialisation par défaut donne le même JSON,
+    pour un démarrage à froid plus court. Un response_model explicite reste possible route par route.
+    """
+
+    def add_api_route(self, path: str, endpoint, **kw) -> None:  # noqa: ANN001
+        if isinstance(kw.get("response_model"), DefaultPlaceholder):
+            kw["response_model"] = None
+        super().add_api_route(path, endpoint, **kw)
+
+
 # --- routes publiques : connexion ----------------------------------------------
 
-auth = APIRouter(prefix="/auth")
+auth = Routeur(prefix="/auth")
 
 
 @auth.post("/demande")
@@ -1124,7 +1140,7 @@ def verification(v: Verification, request: Request) -> dict:
 
 # --- routes protégées : la collection de l'utilisateur connecté -----------------
 
-router = APIRouter(dependencies=[Depends(utilisateur)])
+router = Routeur(dependencies=[Depends(utilisateur)])
 
 
 @router.get("/auth/moi")
@@ -2678,7 +2694,7 @@ def wiki_signalement_traite(ident: int, u: dict = Depends(utilisateur), cx: psyc
 # jointes sont relus par l'API Receiving, puis l'e-mail est renvoyé à MAIL_TRANSFERT, avec l'adresse du client
 # en « Répondre à ». Route publique, protégée par la signature Svix (RESEND_WEBHOOK_SECRET).
 
-courrier = APIRouter(prefix="/mail")
+courrier = Routeur(prefix="/mail")
 TOLERANCE_WEBHOOK = 300  # secondes d'écart admises sur svix-timestamp (rejeu d'une vieille requête)
 PIECES_JOINTES_MAX = 30 * 1024 * 1024  # au-delà, les pièces jointes ne sont pas recopiées (limite d'envoi 40 Mo)
 
@@ -2813,7 +2829,7 @@ async def mail_entrant(request: Request) -> dict:
 
 # --- tâches planifiées (Vercel Cron) ---------------------------------------------------
 
-taches = APIRouter(prefix="/cron")
+taches = Routeur(prefix="/cron")
 
 
 @taches.get("/purge-comptes")
