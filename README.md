@@ -505,7 +505,10 @@ Activation, une seule fois, **commune à tous les worktrees du dépôt** : `git 
   commun : du code non commité ne doit jamais être chargé par le `./dev.sh` d'un autre (incident du 23/11).
 
 Bout en bout : `pnpm exec playwright install chromium`, migrer une base **jetable**, puis
-`E2E_DATABASE_URL=… E2E_PYTHON=.venv/bin/python pnpm exec playwright test`.
+`flock /tmp/sm-e2e.lock env E2E_DATABASE_URL=… E2E_PYTHON=.venv/bin/python pnpm exec playwright test`.
+Une seule config (`playwright.config.ts`) : profil `mobile-pixel7` par défaut ; `SM_E2E_ORDINATEUR=1` ajoute
+`desktop-1366` (parcours « ordinateur ») et `desktop-1024` (les autres parcours en fenêtre 1024×768) ;
+`--project=<nom>` en choisit un. `SM_E2E_SORTIE` change le dossier des résultats (défaut `test-results`).
 **Une seule suite e2e à la fois sur la machine** : les ports 5273 et 8055 sont fixes, et il n'y a qu'une base e2e
 partagée, `sm_e2e`. Prévenir les autres avant d'en lancer une. Pas de base e2e par agent sans l'accord d'Eleazar.
 Elle est **remise à zéro automatiquement avant chaque suite**, juste avant le démarrage de l'API de test (`scripts/reinit_e2e.py` :
