@@ -504,7 +504,7 @@ async function scannerCode(page: Page, code: string) {
 const poses = (page: Page) =>
   page.evaluate(() => (window as unknown as { __poses: { classe: string; t: number }[] }).__poses)
 
-/** Amorce neutre puis badge du cas, au moins 0,5 s après, sans retarder l'écran de résultat ; DOM nettoyé ensuite. */
+/** Amorce neutre puis badge du cas, au moins 1,2 s après (AMORCE_MIN), sans retarder l'écran de résultat ; DOM nettoyé ensuite. */
 async function verifierBadge(page: Page, cas: 'nouvelle' | 'doublon' | 'inconnue', avecEcran = true) {
   await expect(page.locator(`.anim-badge.badge-${cas}`)).toHaveCount(1)
   await expect(page.locator('.anim-badge, .anim-amorce')).toHaveCount(0)
@@ -514,7 +514,7 @@ async function verifierBadge(page: Page, cas: 'nouvelle' | 'doublon' | 'inconnue
   expect(amorce, JSON.stringify(p)).toBeTruthy()
   expect(amorce!.classe).toContain('anim-amorce-reduit') // profil e2e : mouvement réduit → fondus
   expect(badge.map((x) => x.classe)).toEqual([`anim-badge anim-badge-reduit badge-${cas}`])
-  expect(badge[0].t - amorce!.t).toBeGreaterThanOrEqual(480)
+  expect(badge[0].t - amorce!.t).toBeGreaterThanOrEqual(1180)
   if (avecEcran) {
     const ecran = p.find((x) => x.classe.startsWith('verdict'))
     expect(ecran, JSON.stringify(p)).toBeTruthy()

@@ -191,9 +191,11 @@ describe('badge : joueurs', () => {
 })
 
 describe('enchaînement lecture → résultat (animationResultat)', () => {
-  it('durée minimale d’amorce lisible sans paraître lente (0,4 à 0,6 s)', () => {
-    expect(res.AMORCE_MIN).toBeGreaterThanOrEqual(400)
-    expect(res.AMORCE_MIN).toBeLessThanOrEqual(600)
+  it('amorce de 1,2 s (décision d’Eleazar), animation complète d’environ 2 s, bien sous le plafond', () => {
+    expect(res.AMORCE_MIN).toBe(1200)
+    expect(res.AMORCE_MIN + badge.DUREE_BADGE).toBeLessThanOrEqual(2100)
+    expect(res.AMORCE_MIN).toBeLessThan(res.PLAFOND_AMORCE)
+    expect(res.PLAFOND_AMORCE).toBeLessThan(badge.DUREE_AMORCE_MAX)
   })
 
   it('lecture → amorce neutre aussitôt, cadre relevé sur l’écran caméra', () => {
@@ -269,14 +271,30 @@ describe('enchaînement lecture → résultat (animationResultat)', () => {
     expect(res.conclure('nouvelle')).toBe(false)
   })
 
-  it('fermeture avant la fin de l’amorce minimale : rien n’est annoncé', () => {
+  it.each([0, 1100])(
+    'fermeture %i ms après la lecture, résultat déjà connu, avant la fin de l’amorce : rien n’est annoncé',
+    (ms) => {
+      vi.useFakeTimers()
+      const { corps } = dom()
+      res.amorcer()
+      vi.advanceTimersByTime(50)
+      res.conclure('nouvelle')
+      vi.advanceTimersByTime(Math.max(0, ms - 50))
+      res.abandonner()
+      vi.advanceTimersByTime(res.PLAFOND_AMORCE)
+      expect(corps).toHaveLength(0)
+    },
+  )
+
+  it('réponse juste avant le plafond : le cas est joué aussitôt, l’amorce ne dépasse pas 6 s', () => {
     vi.useFakeTimers()
     const { corps } = dom()
     res.amorcer()
-    res.conclure('nouvelle')
-    res.abandonner()
-    vi.advanceTimersByTime(2000)
-    expect(corps).toHaveLength(0)
+    vi.advanceTimersByTime(res.PLAFOND_AMORCE - 10)
+    expect(res.conclure('doublon', { total: 2 })).toBe(true)
+    expect(racines(corps)).toEqual(['anim-amorce', 'anim-badge'])
+    vi.advanceTimersByTime(200)
+    expect(racines(corps)).toEqual(['anim-badge'])
   })
 
   it('résultat qui n’arrive jamais : l’amorce s’efface au plafond', () => {

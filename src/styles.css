@@ -1227,7 +1227,7 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
 
 /* ============ animation de validation du scan : Badge (#51, voir src/badge.ts et src/animationResultat.ts) ============ */
 /* Calque fixe au-dessus de tout, sans pointeur ; seuls transform et opacity sont animés (sauf le tracé de la coche).
-   1. Amorce neutre, à chaque lecture : coins du cadre de visée resserrés, anneau qui tourne (≥ 0,5 s à l'écran).
+   1. Amorce neutre, à chaque lecture : coins du cadre de visée resserrés, anneau qui tourne (≥ 1,2 s à l'écran).
    2. Résultat, à la place de l'amorce : A nouvelle (coche verte + reflet), B doublon (orange, puce « ×N », reflet),
       C inconnue (« ? » neutre qui oscille, ni coche ni reflet).
    En mouvement réduit, seuls des fondus, rétablis malgré la règle générale « animation:none!important ». */

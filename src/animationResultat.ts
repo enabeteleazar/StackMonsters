@@ -19,8 +19,12 @@
 import { jouerAmorceBadge, jouerBadge } from './badge'
 import { type Cas, cadreDeVisee, type Rect } from './superposition'
 
-/** Durée minimale d'affichage de l'amorce : lisible (coins resserrés, anneau qui a tourné) sans paraître lent. */
-export const AMORCE_MIN = 500
+/**
+ * Durée minimale d'affichage de l'amorce (décision d'Eleazar, 29/11) : 1,2 s, comme la « réponse lente » de l'ancienne
+ * page de test, jouée à chaque lecture. Avec le badge (DUREE_BADGE, 0,82 s), l'animation complète dure environ 2 s ;
+ * l'écran de résultat et les données n'attendent pas.
+ */
+export const AMORCE_MIN = 1200
 /** Au-delà, l'attente est abandonnée : l'amorce s'efface, l'écran de résultat prend le relais seul. */
 export const PLAFOND_AMORCE = 6000
 
