@@ -969,9 +969,11 @@ def _jeton(authorization: str | None) -> str:
     return (authorization or "").removeprefix("Bearer ").strip()
 
 
-def connexion(authorization: str | None = Header(default=None)) -> Iterator[psycopg.Connection]:
+# utilisateur() et connexion() lisent l'en-tête Authorization dans la requête plutôt que par Header() : même valeur,
+# mais FastAPI n'a plus à construire un champ Pydantic par route pour cet en-tête (P-API-05, démarrage à froid).
+def connexion(request: Request) -> Iterator[psycopg.Connection]:
     """Unique connexion d'une requête protégée ; sans jeton, la base n'est même pas contactée."""
-    if not _jeton(authorization):
+    if not _jeton(request.headers.get("authorization")):
         raise HTTPException(401, "connexion requise")
     with base() as cx:
         yield cx
@@ -983,9 +985,9 @@ SUPPRESSION_PROGRAMMEE = "suppression du compte programmée"
 
 
 def utilisateur(
-    request: Request, authorization: str | None = Header(default=None), cx: psycopg.Connection = Depends(connexion),
+    request: Request, cx: psycopg.Connection = Depends(connexion),
 ) -> dict:
-    h, now = _hash_session(_jeton(authorization)), int(time.time())
+    h, now = _hash_session(_jeton(request.headers.get("authorization"))), int(time.time())
     # Un compte dont la date d'effacement est passée n'a plus de session valable (la purge suit).
     u = cx.execute(
         "SELECT u.id, u.email, u.suppression_prevue_le, s.expire, s.cree, s.emis, s.remplacee FROM sessions s "
