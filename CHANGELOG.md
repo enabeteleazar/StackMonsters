@@ -19,6 +19,7 @@ Cette version regroupe tout le travail de la 0.7.1 (jamais publiée séparément
 - Une vibration est envoyée à la lecture sur les téléphones Android qui l'acceptent. L'iPhone ne permet pas aux sites de vibrer.
 
 ### Compte et accueil
+- **Page « Nouveautés »** dans les Réglages : l'historique des évolutions de l'application.
 - **Message d'accueil** affiché automatiquement aux nouveaux membres après la création de leur compte (#34).
 - **Suppression de compte avec un délai de grâce de 30 jours** : le compte peut être réactivé pendant ce délai, puis il est supprimé automatiquement (#3).
 
