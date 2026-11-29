@@ -985,6 +985,47 @@ test('administration : notification de test vers ses propres appareils, rien che
   await expect(membre.locator('.annonce-notif')).toHaveCount(0)
 })
 
+/** Page Nouveautés, ouverte depuis les réglages (contenu de CHANGELOG.md). */
+async function ouvrirNouveautes(page: Page) {
+  await nav(page, 'Réglages').click()
+  // Statut d'administrateur connu des réglages (réponse de /api/stats) avant d'ouvrir la page.
+  await expect(page.getByRole('button', { name: 'Se déconnecter', exact: true })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await page.getByRole('button', { name: 'Nouveautés', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Nouveautés' })).toBeVisible()
+}
+
+test('nouveautés : visibles par un membre sans la rubrique Coulisses, que l’admin voit', async ({ page, browser }) => {
+  const membre = await nouvellePage(browser)
+  await connecter(membre, email())
+  await ouvrirNouveautes(membre)
+  await expect(membre.getByRole('heading', { level: 2, name: 'Version 0.7.2' })).toBeVisible()
+  await expect(membre.getByRole('heading', { level: 4, name: 'Lampe' })).toBeVisible()
+  // Compatibilité iOS : « à savoir », visible par tous.
+  const ios = membre.locator('.nv-carte').filter({ hasText: 'iOS 16.4' })
+  await expect(ios).toBeVisible()
+  await expect(ios.locator('.nv-type')).toHaveText('À savoir')
+  await expect(membre.getByText(/Coulisses/)).toHaveCount(0)
+  await expect(membre.getByText(/Outils de construction|Notification de test/)).toHaveCount(0)
+  // Anciennes versions repliées, dépliables.
+  const v070 = membre.locator('details').filter({ hasText: 'Version 0.7.0' })
+  await expect(v070.getByText('Messagerie')).toBeHidden()
+  await v070.locator('summary').click()
+  await expect(v070.getByText('Messagerie')).toBeVisible()
+  await expect(membre.getByText('Version 0.7.1')).toBeVisible()
+  // Retour aux réglages.
+  await membre.getByRole('button', { name: 'Réglages', exact: true }).first().click()
+  await expect(membre.getByRole('button', { name: 'Nouveautés', exact: true })).toBeVisible()
+
+  await connecter(page, PROPRIETAIRE)
+  await ouvrirNouveautes(page)
+  const coulisses = page.getByRole('region', { name: '0.7.2 — Coulisses (sans effet visible)' })
+  await expect(coulisses).toBeVisible()
+  await expect(coulisses.getByText('Admin seulement')).toBeVisible()
+  await expect(coulisses.locator('.nv-carte')).toHaveCount(3)
+  await expect(coulisses.getByText(/Notification de test réservée/)).toBeVisible()
+})
+
 // Dernier du fichier : tant qu'il est actif, le message d'accueil s'affiche à chaque nouveau compte.
 test('message d’accueil : désactivé par défaut, puis une seule fois pour un nouveau compte', async ({ page, browser }) => {
   test.setTimeout(60_000)
@@ -1108,6 +1149,19 @@ test.describe('PWA hors ligne : cache privé isolé par compte (#38)', () => {
     await expect(page.getByText(nomA)).toHaveCount(0)
     // Seule la session de B a des données en cache.
     expect(new Set(await sessionsEnCache(page))).toEqual(new Set([await empreinteDuJeton(page)]))
+    await page.context().setOffline(false)
+  })
+
+  test('la page Nouveautés s’ouvre hors ligne (contenu dans le bundle)', async ({ page }) => {
+    await activerServiceWorker(page)
+    await connecter(page, email())
+    await rechargerEnLigne(page)
+    await rechargerHorsLigne(page)
+    await nav(page, 'Réglages').click()
+    await page.getByRole('button', { name: 'Nouveautés', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 2, name: 'Version 0.7.2' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 4, name: 'Lampe' })).toBeVisible()
+    await expect(page.getByText(/Coulisses/)).toHaveCount(0)
     await page.context().setOffline(false)
   })
 

@@ -22,12 +22,13 @@ import PopupEchange from './components/PopupEchange'
 import { marquerPopupVue, notificationsAMontrer, popupsVues } from './notificationsVues'
 import Stats from './components/Stats'
 import Verdict from './components/Verdict'
+import Nouveautes from './components/Nouveautes'
 import Wiki from './components/Wiki'
 import { inviterAInstaller } from './installation'
 import { suivre } from './suivi'
 import type { Canette, EtatEchanges } from './types'
 
-type Vue = 'accueil' | 'collec' | 'wiki' | 'reglages' | 'stats' | 'echanges' | 'admin'
+type Vue = 'accueil' | 'collec' | 'wiki' | 'reglages' | 'stats' | 'echanges' | 'admin' | 'nouveautes'
 
 /** Relecture des échanges (notifications, messages non lus) tant que l'appli est affichée. */
 const RELECTURE_ECHANGES_MS = 60_000
@@ -41,6 +42,8 @@ export default function App() {
   const [nomUtilisateur, setNomUtilisateur] = useState('')
   const [emailUtilisateur, setEmailUtilisateur] = useState('')
   const [vue, setVue] = useState<Vue>('accueil')
+  // Page Nouveautés : statut d'administrateur connu des réglages (réponse du serveur), pour la rubrique Coulisses.
+  const [nouveautesAdmin, setNouveautesAdmin] = useState(false)
   const [camera, setCamera] = useState(false)
   // Ouvrir le scanner se fait toujours d'un toucher : c'est le moment où Safari permet de préparer le bip (#47).
   const ouvrirCamera = () => {
@@ -438,6 +441,10 @@ export default function App() {
               setInfoAccueil(`Demande enregistrée : ton compte sera supprimé le ${date}. Reconnecte-toi d’ici là pour annuler.`)
             }
             surAdministration={() => setVue('admin')}
+            surNouveautes={(admin) => {
+              setNouveautesAdmin(admin)
+              setVue('nouveautes')
+            }}
             nbCanettes={canettes.length}
             surPreferencesChangees={recharger}
             surCollectionVidee={(retirees) => {
@@ -448,6 +455,7 @@ export default function App() {
           />
         )}
         {vue === 'stats' && <Stats surRetour={() => setVue('admin')} />}
+        {vue === 'nouveautes' && <Nouveautes admin={nouveautesAdmin} surRetour={() => setVue('reglages')} />}
         {vue === 'admin' && (
           <Administration
             surRetour={() => setVue('reglages')}
@@ -498,7 +506,7 @@ export default function App() {
           <BookOpen size={19} />
           Wiki
         </button>
-        <button aria-current={vue === 'reglages' || vue === 'stats' || vue === 'admin'} onClick={() => setVue('reglages')}>
+        <button aria-current={vue === 'reglages' || vue === 'stats' || vue === 'admin' || vue === 'nouveautes'} onClick={() => setVue('reglages')}>
           <Settings2 size={19} />
           Réglages
         </button>

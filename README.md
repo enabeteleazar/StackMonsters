@@ -330,6 +330,14 @@ Gmail, test). DNS à ajouter (valeurs de Resend prioritaires, rien à modifier n
 Contrôle en lecture seule (DNS public) : `scripts/verifier_dns_contact.sh`. Validation finale : « Afficher
 l'original » d'un e-mail de test montre `spf=pass`, `dkim=pass` et `dmarc=pass` pour `contact@stackmonsters.fr`.
 
+## Nouveautés (Réglages)
+Réglages → **Nouveautés** (tous les membres connectés) : page générée depuis `CHANGELOG.md`, inclus dans le bundle au
+build (`src/nouveautes.ts`, import `?raw`) et donc disponible hors ligne. Modifier `CHANGELOG.md` suffit, sans autre
+saisie. Format attendu : `## version — date`, `### Rubrique`, `- **Titre** : texte (#ticket)`, sous-listes indentées.
+La rubrique `### Coulisses…` n'est montrée qu'au propriétaire (statut donné par la réponse de `/api/stats` dans
+les Réglages) ; c'est un masquage d'interface : ce contenu n'est pas confidentiel et reste dans le bundle.
+`### Compatibilité` est classée « À savoir », visible par tous.
+
 ## Administration (propriétaire)
 Réglages → **Administration** (visible seulement pour `OWNER_EMAIL`, routes `/api/admin/*` en 403 pour les autres),
 migration 20 :
