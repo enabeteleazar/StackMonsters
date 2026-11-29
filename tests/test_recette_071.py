@@ -415,6 +415,10 @@ def test_n4_fiche_refusee_inaccessible_aux_membres_par_toutes_les_routes(env, mo
         assert c.post(f"/api/wiki/{MANGO}/recherche", headers=h).status_code == 404
         assert c.delete(f"/api/wiki/{MANGO}/recherche", headers=h).status_code == 404
         assert c.get(f"/api/wiki/{MANGO}/photo", headers=h).status_code == 404
+        # S-01 : un membre ne rattache pas de code-barres à une fiche refusée (le catalogue n'est pas modifié).
+        assert c.post(f"/api/wiki/{MANGO}/code-barres", json={"ean": "4006381333931"}, headers=h).status_code == 404
+    with ix.base() as cx:
+        assert cx.execute("SELECT 1 FROM wiki_codes WHERE ean = '4006381333931'").fetchone() is None
     assert c.get(f"/api/wiki/{MANGO}/photo", headers=hc).status_code == 200
     assert fiche(c, hc, MANGO)["moderation"] == "refusee"
     # Le membre peut-il signaler une fiche qu'il ne voit plus ? (fuite d'existence mineure)
