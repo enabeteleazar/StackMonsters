@@ -32,7 +32,7 @@ type Etape =
 
 /**
  * Résultat d'un scan, sans cul-de-sac :
- * 1. déjà possédée : un exemplaire est ajouté tout de suite et « Doublon ajouté » est notifié (sans réseau,
+ * 1. déjà possédée : un exemplaire est ajouté tout de suite et « Double ajouté » est notifié (sans réseau,
  *    la fiche miniature et le « +1 » restent proposés) ;
  * 2. présente dans le Wiki : ajout immédiat, lueur de succès, choix rapide de l'état ;
  * 3. inconnue : invitation à créer la fiche, formulaire court (nom et photo). Si le nom correspond à une
@@ -101,12 +101,12 @@ export default function ResultatScan(p: Props) {
     try {
       const { nb: total } = await api.ajuster(canette.ean, 1)
       await p.surCollectionChangee()
-      p.surTermine(`Doublon ajouté · ${canette.nom || 'Canette'} × ${total}`)
+      p.surTermine(`Double ajouté · ${canette.nom || 'Canette'} × ${total}`)
     } catch (e) {
       setConnue(canette)
       setNb(canette.nb)
       setEtape({ nom: 'possedee' })
-      echec(e, 'Doublon non ajouté')
+      echec(e, 'Double non ajouté')
     }
   }
 
@@ -215,7 +215,7 @@ export default function ResultatScan(p: Props) {
         {etape.nom === 'recherche' && (
           <div className="vide">
             <Loader2 size={30} className="anim-tourne" />
-            {p.existante ? 'Ajout du doublon…' : 'Recherche dans le Wiki…'}
+            {p.existante ? 'Ajout du double…' : 'Recherche dans le Wiki…'}
           </div>
         )}
 
@@ -238,7 +238,7 @@ export default function ResultatScan(p: Props) {
             <p className="sous">Un exemplaire de plus pour tes échanges ?</p>
             <div className="actions">
               <button className="btn btn-primaire actions-principal" disabled={occupe} onClick={() => void plusUn()}>
-                <Plus size={19} /> Ajouter un doublon / +1
+                <Plus size={19} /> Ajouter un double / +1
               </button>
               <button className="btn btn-fantome" onClick={p.surFicheComplete}>Voir la fiche</button>
               <button className="btn btn-fantome" onClick={p.surScanner}>Scanner la suivante</button>
@@ -280,7 +280,7 @@ export default function ResultatScan(p: Props) {
               <h2>Canette inconnue&nbsp;!</h2>
               <p>
                 {codeValide
-                  ? 'Sois le premier pionnier à l’ajouter au Wiki Monster.'
+                  ? 'Sois le premier à l’ajouter au Wiki Monster.'
                   : 'Ce code-barres n’a pas pu être lu correctement. Vérifie-le dans le formulaire complet.'}
               </p>
             </div>

@@ -77,6 +77,8 @@ export default function App() {
     minuterieToast.current = window.setTimeout(() => setMessage(null), 2400)
   }, [])
 
+  // Message affiché sur l'accueil public (m2 : demande de suppression enregistrée), jusqu'à la prochaine connexion.
+  const [infoAccueil, setInfoAccueil] = useState<string | null>(null)
   // Retour à l'écran d'accès. « refuse » distingue un jeton rejeté d'un jeton absent.
   const verrouiller = useCallback(() => {
     const sessionExistante = jeton.lire() !== ''
@@ -278,6 +280,7 @@ export default function App() {
 
   const ouvrirConnexion = () => {
     setServiceIndisponible(false)
+    setInfoAccueil(null)
     setEtatAcces('connexion')
   }
 
@@ -349,6 +352,7 @@ export default function App() {
       <AccueilPublic
         surConnexion={ouvrirConnexion}
         serviceIndisponible={serviceIndisponible}
+        information={infoAccueil}
       />
     )
   }
@@ -424,6 +428,9 @@ export default function App() {
             emailUtilisateur={emailUtilisateur}
             joignable={joignable}
             surVerrouiller={verrouiller}
+            surSuppressionDemandee={(date) =>
+              setInfoAccueil(`Demande enregistrée : ton compte sera supprimé le ${date}. Reconnecte-toi d’ici là pour annuler.`)
+            }
             surAdministration={() => setVue('admin')}
             nbCanettes={canettes.length}
             surPreferencesChangees={recharger}

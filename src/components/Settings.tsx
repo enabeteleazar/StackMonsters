@@ -7,7 +7,7 @@ import { moteurNatif } from '../scanner'
 import { activerNotifications, desactiverNotifications, notificationsActives, notificationsPossibles } from '../notifications'
 import LienInstagram from './LienInstagram'
 import { oublierDonneesLocales } from '../notificationsVues'
-import { dateSuppressionSiDemandee, DELAI_SUPPRESSION_JOURS } from '../suppression'
+import { dateSuppression, dateSuppressionSiDemandee, DELAI_SUPPRESSION_JOURS } from '../suppression'
 
 type Props = {
   emailUtilisateur: string
@@ -18,13 +18,16 @@ type Props = {
   /** Nombre de canettes de la collection (pour la confirmation du vidage). */
   nbCanettes: number
   surCollectionVidee: (retirees: number) => void
-  /** Après un changement de réglage qui touche la collection (partage des doublons) : la recharger. */
+  /** Après un changement de réglage qui touche la collection (partage des doubles) : la recharger. */
   surPreferencesChangees: () => Promise<void>
+  /** Suppression demandée (m2) : date d'effacement (JJ/MM/AAAA), annoncée sur l'accueil public après la déconnexion. */
+  surSuppressionDemandee?: (date: string) => void
 }
 
 
 export default function Settings({
   emailUtilisateur, joignable, surVerrouiller, surAdministration, nbCanettes, surCollectionVidee, surPreferencesChangees,
+  surSuppressionDemandee,
 }: Props) {
   const [sante, setSante] = useState<{ status: string; version: string; references: number } | null>(null)
 
@@ -61,8 +64,9 @@ export default function Settings({
     try {
       // Suppression programmée dans 30 jours (#3) : toutes les sessions sont révoquées côté serveur ; cet appareil
       // oublie ses données locales et vide sa copie hors ligne (jeton.effacer → viderCachePrive, #38).
-      await api.supprimerCompte(saisieSuppression)
+      const r = await api.supprimerCompte(saisieSuppression)
       oublierDonneesLocales(emailUtilisateur)
+      surSuppressionDemandee?.(r?.suppression_prevue_le ? dateSuppression(r.suppression_prevue_le) : dateSuppressionSiDemandee())
       quitter()
     } catch (e) {
       if (e instanceof NonAutorise) surVerrouiller()
@@ -95,7 +99,7 @@ export default function Settings({
     }
   }
 
-  // Partage des doublons (réglage du compte) : null tant que le serveur n'a pas répondu.
+  // Partage des doubles (réglage du compte) : null tant que le serveur n'a pas répondu.
   const [partage, setPartage] = useState<boolean | null>(null)
   const [partageOccupe, setPartageOccupe] = useState(false)
   useEffect(() => {
@@ -230,7 +234,7 @@ export default function Settings({
             onClick={() => void basculerPartage()}
           >
             <Repeat2 size={18} />
-            Partage des doublons
+            Partage des doubles
             <span className="reglages-bascule-etat">{partage === null ? '…' : partage ? 'Activé' : 'Désactivé'}</span>
           </button>
           {/* Notifications système : sur iPhone, seulement dans l'appli installée (sinon le bouton n'apparaît pas). */}
@@ -352,7 +356,7 @@ export default function Settings({
               <li>tes échanges en cours sont annulés.</li>
             </ul>
             <p>
-              Tu as changé d’avis ? Reconnecte-toi avec ton adresse avant cette date : tu pourras annuler la
+              Si tu changes d’avis, reconnecte-toi avec ton adresse avant cette date : tu pourras annuler la
               suppression et retrouver ton compte (les échanges annulés le restent).
             </p>
             <p>

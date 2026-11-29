@@ -195,7 +195,7 @@ export default function Collection({ canettes, surOuvrir, surNonAutorise }: Prop
               <PackageSearch size={34} />
               {canettes.length
                 ? 'Aucune canette ne correspond à ces critères.'
-                : "Rien ici pour l'instant. Scanne ta première canette."}
+                : 'Rien ici pour l’instant. Scanne ta première canette.'}
             </p>
           )
         ) : rechercheesVues.length ? (

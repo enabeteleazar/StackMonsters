@@ -70,7 +70,11 @@ def _statut(prefixe: str) -> str:
 PHOTO_WIKI_VISIBLE = "(w.photo IS NOT NULL AND w.moderation <> 'refusee')"
 # Compte en attente de suppression (#3, délai de grâce) : invisible des autres membres. Ses recherches ne comptent
 # plus, ses doubles non plus, et aucun échange avec lui (même terminé) ni ses messages ne s'affichent.
-RECHERCHE_ACTIVE = "NOT EXISTS (SELECT 1 FROM users ru WHERE ru.id = r.user_id AND ru.suppression_prevue_le IS NOT NULL)"
+# Compte bloqué par le propriétaire (BUG-06) : traité de même pour les doubles, les recherches et les mises en relation
+# (il ne peut plus se connecter) ; ses conversations déjà ouvertes restent lisibles. Débloqué, tout redevient visible.
+RECHERCHE_ACTIVE = (
+    "NOT EXISTS (SELECT 1 FROM users ru WHERE ru.id = r.user_id AND (ru.suppression_prevue_le IS NOT NULL OR ru.bloque IS NOT NULL))"
+)
 DEUX_COMPTES_ACTIFS = (
     "NOT EXISTS (SELECT 1 FROM users ux WHERE ux.id IN (e.chercheur, e.possesseur) AND ux.suppression_prevue_le IS NOT NULL)"
 )
@@ -100,7 +104,7 @@ INACTIVITE_SESSION, DUREE_MAX_SESSION = 30 * 86400, 90 * 86400
 ROTATION_SESSION, GRACE_ROTATION = 86400, 600
 PROLONGATION_MIN = 3600  # une session n'est réécrite en base qu'une fois par heure d'usage au plus
 FENETRE_DEMANDES = 3600
-DEMANDES_MAX_IP, VERIFICATIONS_MAX_IP = 20, 60
+DEMANDES_MAX_IP, VERIFICATIONS_MAX_IP = 20, 60  # par IP et par heure ; SM_DEMANDES_MAX_IP, SM_VERIFICATIONS_MAX_IP
 # Limites complémentaires (issue #2). Voir « Limites anti-abus » dans le README pour les seuils et le déblocage.
 FENETRE_JOUR = 86400
 DEMANDES_MAX_IP_JOUR = 60  # demandes de code par IP sur 24 h ; SM_DEMANDES_MAX_IP(_JOUR) pour l'heure et le jour
@@ -1061,7 +1065,7 @@ def verification(v: Verification, request: Request) -> dict:
     email, now = v.email.strip().lower(), int(time.time())
     with base() as cx:
         # Avant de consommer un essai : une IP bloquée ne peut pas épuiser les essais d'un autre compte.
-        _limiter_ip(cx, request, "verification", VERIFICATIONS_MAX_IP, now)
+        _limiter_ip(cx, request, "verification", _seuil("SM_VERIFICATIONS_MAX_IP", VERIFICATIONS_MAX_IP), now)
         # Vérification et incrément en une seule requête : des appels simultanés ne dépassent pas la limite.
         c = cx.execute(
             "UPDATE codes SET essais = essais + 1 WHERE essais < %s AND id = ("
@@ -1192,12 +1196,17 @@ def _effacer_compte(cx: psycopg.Connection, user_id: int, email: str) -> None:
 
 def purger_comptes(cx: psycopg.Connection) -> int:
     """Efface les comptes dont le délai de grâce est écoulé ; un compte par transaction. Idempotent : relancé, il ne
-    trouve plus rien ; deux lancements simultanés ne se gênent pas (SKIP LOCKED). Jamais le compte propriétaire."""
+    trouve plus rien ; deux lancements simultanés ne se gênent pas (SKIP LOCKED). Jamais le compte propriétaire.
+
+    BUG-01 (recette 0.7.1, décision option a) : l'effacement d'un compte est reporté tant qu'un signalement qu'il a
+    écrit n'est pas traité, sinon la cascade effacerait le signalement et sa conversation avant l'examen. Le compte
+    reste désactivé ; la purge suivante le reprend une fois le signalement traité."""
     effaces = 0
     while True:
         with cx.transaction():
             r = cx.execute(
                 "SELECT id, email FROM users WHERE suppression_prevue_le <= now() AND email <> %s "
+                "AND NOT EXISTS (SELECT 1 FROM signalements_membres s WHERE s.auteur = users.id AND s.traite IS NULL) "
                 "ORDER BY suppression_prevue_le, id LIMIT 1 FOR UPDATE SKIP LOCKED",
                 (os.environ.get("OWNER_EMAIL", "").strip().lower(),),  # "" : aucune adresse ne correspond
             ).fetchone()
@@ -1456,7 +1465,7 @@ COLONNES_FICHE = (
     # Échanges : nombre de collectionneurs qui en ont des doubles (2 exemplaires ou plus, code principal ou
     # secondaire) avec le partage activé dans leurs Réglages, et nombre de ceux qui la cherchent.
     "(SELECT COUNT(DISTINCT c.user_id) FROM collection c WHERE c.nb >= 2 "
-    "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL FROM users u WHERE u.id = c.user_id) AND (c.ean = wiki.ean OR "
+    "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL FROM users u WHERE u.id = c.user_id) AND (c.ean = wiki.ean OR "
     "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = wiki.ean))) AS doubles, "
     "(SELECT COUNT(*) FROM recherches r WHERE r.fiche = wiki.ean AND " + RECHERCHE_ACTIVE + ") AS recherches"
 )
@@ -1589,7 +1598,7 @@ def wiki_recherche(
         params.append(u["id"])
     if doubles:  # au moins un collectionneur en a des doubles, partage activé
         conditions.append("EXISTS (SELECT 1 FROM collection c WHERE c.nb >= 2 "
-                          "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL FROM users u WHERE u.id = c.user_id) AND (c.ean = wiki.ean OR "
+                          "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL FROM users u WHERE u.id = c.user_id) AND (c.ean = wiki.ean OR "
                           "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = wiki.ean)))")
     if signalees and proprio:
         conditions.append("EXISTS (SELECT 1 FROM wiki_signalements s WHERE s.fiche = wiki.ean AND s.traite IS NULL)")
@@ -1711,8 +1720,8 @@ _EN_RELATION_VALIDE = (
     "EXISTS (SELECT 1 FROM recherches r WHERE r.user_id = e.chercheur AND r.fiche = e.fiche) "
     "AND EXISTS (SELECT 1 FROM collection c WHERE c.user_id = e.possesseur AND c.nb >= 2 AND (c.ean = e.fiche OR "
     "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = e.fiche))) "
-    "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL FROM users u WHERE u.id = e.chercheur) "
-    "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL FROM users u WHERE u.id = e.possesseur) "
+    "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL FROM users u WHERE u.id = e.chercheur) "
+    "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL FROM users u WHERE u.id = e.possesseur) "
     "AND NOT EXISTS (SELECT 1 FROM signalements_membres s WHERE "
     "(s.auteur = e.chercheur AND s.signale = e.possesseur) OR (s.auteur = e.possesseur AND s.signale = e.chercheur)) "
     # Fiche refusée par le propriétaire (#9) : les mises en relation pas encore acceptées sont masquées ; les
@@ -1731,10 +1740,10 @@ def _reperer_paires(cx: psycopg.Connection, user_id: int) -> None:
         "INSERT INTO echanges (fiche, chercheur, possesseur, statut, cree, maj) "
         "SELECT DISTINCT r.fiche, r.user_id, c.user_id, 'signalee', %s, %s FROM recherches r "
         "JOIN wiki w ON w.ean = r.fiche AND w.moderation <> 'refusee' "  # aucune mise en relation sur une fiche refusée
-        "JOIN users ur ON ur.id = r.user_id AND ur.partage_doubles AND ur.suppression_prevue_le IS NULL "
+        "JOIN users ur ON ur.id = r.user_id AND ur.partage_doubles AND ur.suppression_prevue_le IS NULL AND ur.bloque IS NULL "
         "JOIN collection c ON c.nb >= 2 AND c.user_id <> r.user_id AND (c.ean = r.fiche OR "
         "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = r.fiche)) "
-        "JOIN users uc ON uc.id = c.user_id AND uc.partage_doubles AND uc.suppression_prevue_le IS NULL "
+        "JOIN users uc ON uc.id = c.user_id AND uc.partage_doubles AND uc.suppression_prevue_le IS NULL AND uc.bloque IS NULL "
         "WHERE r.user_id = %s AND NOT EXISTS (SELECT 1 FROM signalements_membres s WHERE "
         "(s.auteur = r.user_id AND s.signale = c.user_id) OR (s.auteur = c.user_id AND s.signale = r.user_id)) "
         "ON CONFLICT DO NOTHING",
@@ -1906,11 +1915,15 @@ def envoyer_message(
 SIGNALEMENTS_MEMBRES_MAX_JOUR = 10
 
 
-def _ligne_de_collection(cx: psycopg.Connection, user_id: int, fiche: str) -> dict | None:
-    """La canette de ce compte pour cette fiche (code principal ou secondaire)."""
+def _ligne_de_collection(cx: psycopg.Connection, user_id: int, fiche: str, en_double: bool = False) -> dict | None:
+    """La canette de ce compte pour cette fiche (code principal ou secondaire), le code principal d'abord.
+
+    en_double (côté possesseur, BUG-03) : d'abord une ligne à 2 exemplaires ou plus, quel que soit son code, comme la
+    règle de mise en relation (_EN_RELATION_VALIDE) : un double rangé sous un code secondaire est bien cédé."""
+    ordre = "(nb >= 2) DESC, (ean = %s) DESC, ean" if en_double else "(ean = %s) DESC, ean"
     return cx.execute(
         "SELECT ean, nb FROM collection WHERE user_id = %s AND (ean = %s OR ean IN "
-        "(SELECT k.ean FROM wiki_codes k WHERE k.fiche = %s)) ORDER BY (ean = %s) DESC LIMIT 1",
+        f"(SELECT k.ean FROM wiki_codes k WHERE k.fiche = %s)) ORDER BY {ordre} LIMIT 1",
         (user_id, fiche, fiche, fiche),
     ).fetchone()
 
@@ -1933,7 +1946,7 @@ def valider_echange(echange_id: int, u: dict = Depends(utilisateur), cx: psycopg
         e[colonne] = True
         if e["valide_chercheur"] and e["valide_possesseur"]:
             now = maintenant()
-            donnee = _ligne_de_collection(cx, e["possesseur"], e["fiche"])
+            donnee = _ligne_de_collection(cx, e["possesseur"], e["fiche"], en_double=True)
             # Décrément conditionnel : jamais sous un exemplaire, même si la collection a changé entre-temps.
             retire = donnee and cx.execute(
                 "UPDATE collection SET nb = nb - 1, maj = %s WHERE user_id = %s AND ean = %s AND nb >= 2 RETURNING nb",
@@ -2188,8 +2201,7 @@ def admin_annoncer(a: Annonce, u: dict = Depends(utilisateur), cx: psycopg.Conne
         # Le propriétaire a écrit le message : pas de popup pour lui.
         cx.execute("UPDATE users SET annonce_vue = %s WHERE id = %s", (annonce["id"], u["id"]))
         abonnements = cx.execute(
-            "SELECT a.endpoint, a.p256dh, a.auth FROM abonnements_push a JOIN users us ON us.id = a.user_id "
-            "WHERE us.bloque IS NULL AND us.suppression_prevue_le IS NULL",
+            "SELECT a.endpoint, a.p256dh, a.auth FROM abonnements_push a " + ABONNEMENTS_VISES,
         ).fetchall()
     cles = _cles_vapid()
     notifies, perimes = 0, []
@@ -2256,13 +2268,18 @@ def admin_push_test(u: dict = Depends(utilisateur), cx: psycopg.Connection = Dep
             "erreurs": erreurs, "expires": len(perimes)}
 
 
+# Appareils visés par un message à tous : ceux des comptes ni bloqués ni en attente de suppression (envoi et décompte).
+ABONNEMENTS_VISES = "JOIN users us ON us.id = a.user_id WHERE us.bloque IS NULL AND us.suppression_prevue_le IS NULL"
+
+
 @router.get("/admin/annonces")
 def admin_annonces(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Derniers messages envoyés, et nombre d'appareils abonnés aux notifications."""
     _reserve_au_proprietaire(u)
     with cx.transaction():
         annonces = cx.execute("SELECT id, titre, texte, cree, notifies FROM annonces ORDER BY id DESC LIMIT 20").fetchall()
-        n = cx.execute("SELECT COUNT(*) AS n FROM abonnements_push").fetchone()["n"]
+        # BUG-04 : mêmes appareils que ceux réellement visés par l'envoi (ni comptes bloqués, ni en attente).
+        n = cx.execute("SELECT COUNT(*) AS n FROM abonnements_push a " + ABONNEMENTS_VISES).fetchone()["n"]
     return {"annonces": annonces, "appareils": n, "push": _cles_vapid() is not None, "notif_test": _notif_test_active()}
 
 

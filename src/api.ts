@@ -194,7 +194,7 @@ export const api = {
     }),
   /** suppression_prevue_le : compte en attente de suppression (#3), seul l'écran d'annulation est disponible. */
   moi: () => requete<{ email: string; partage_doubles?: boolean; suppression_prevue_le?: string | null }>('/auth/moi'),
-  /** Réglage du compte : partager ou non ses doublons (interrupteur général). */
+  /** Réglage du compte : partager ou non ses doubles (interrupteur général). */
   reglerPartageDoubles: (actif: boolean) =>
     requete<{ partage_doubles: boolean }>('/auth/partage-doubles', { method: 'PATCH', body: JSON.stringify({ echange: actif }) }),
   deconnexion: () => requete<void>('/auth/deconnexion', { method: 'POST' }),

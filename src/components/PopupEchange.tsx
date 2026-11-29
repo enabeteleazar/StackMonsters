@@ -11,11 +11,13 @@ export default function PopupEchange({ texte, surVoir, surFermeture }: Props) {
   return (
     <div className="filtres-fond annonce-fond">
       <section className="annonce" role="dialog" aria-modal="true" aria-labelledby="popup-echange-titre">
-        <span className="annonce-icone" aria-hidden="true">
-          <Repeat2 size={26} />
-        </span>
-        <h2 id="popup-echange-titre">Échanges</h2>
-        <p className="annonce-texte">{texte}</p>
+        <div className="annonce-corps" tabIndex={0}>
+          <span className="annonce-icone" aria-hidden="true">
+            <Repeat2 size={26} />
+          </span>
+          <h2 id="popup-echange-titre">Échanges</h2>
+          <p className="annonce-texte">{texte}</p>
+        </div>
         <div className="annonce-actions">
           <button className="btn btn-primaire" onClick={surVoir}>
             Voir

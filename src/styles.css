@@ -184,6 +184,8 @@ html:has(.connexion),html:has(.connexion) body{height:100%;overflow:hidden;overs
 .accueil-public-hero.accueil-public-hero-seul{grid-template-columns:minmax(0,1fr)}
 .accueil-public-alerte{max-width:480px;margin:6px auto 0;padding:10px 14px;border:1px solid rgba(255,77,77,.25);
   border-radius:var(--r-md);background:rgba(255,77,77,.08);color:#ffb3b3;font-size:13px;text-align:center}
+.accueil-public-info{max-width:480px;margin:6px auto 0;padding:10px 14px;border:1px solid rgba(158,232,24,.35);
+  border-radius:var(--r-md);background:rgba(158,232,24,.08);color:var(--blanc);font-size:13px;line-height:1.4;text-align:center}
 .accueil-public-action{position:relative;z-index:2;text-align:center;flex:0 0 auto;margin-top:min(14px,1.6vh)}
 .accueil-public-cta{display:inline-flex;align-items:center;justify-content:center;gap:14px;width:100%;max-width:520px;
   min-height:min(64px,7.4vh);padding:8px 22px;border-radius:999px;background:var(--acide);color:#0A0C07;white-space:nowrap;
@@ -446,7 +448,8 @@ body:has(nav.nav-bas) #racine{min-height:100vh}
 /* Membres : fiche pas encore validée (#9), distincte du « À vérifier » orange du propriétaire. */
 .badge-moderation.verification{right:6px;background:rgba(10,12,7,.82);color:#cfe9ff;border:1px solid rgba(120,190,255,.55);
   white-space:normal;line-height:1.15;text-align:center;padding:3px 5px;letter-spacing:.03em;border-radius:8px}
-@media (max-width:360px){.badge-moderation.verification{font-size:8px;letter-spacing:0}}
+/* c6 : 9 px au plus petit (8 px était à peine lisible) ; en casse normale, « vérification » tient dans la vignette. */
+@media (max-width:360px){.badge-moderation.verification{font-size:9px;letter-spacing:0;padding:3px 2px;text-transform:none}}
 .verdict .fiche-moderation{display:flex;align-items:flex-start;gap:10px;margin:0 0 14px;padding:12px 14px;border-radius:14px;
   font-size:14px;line-height:1.45;border:1px solid rgba(255,159,26,.5);background:rgba(255,159,26,.08);color:#ffcf8a}
 .verdict .fiche-moderation svg{flex:0 0 auto;margin-top:1px}
@@ -496,9 +499,10 @@ body:has(nav.nav-bas) #racine{min-height:100vh}
 .connexion-code{font-family:var(--mono)!important;font-size:26px!important;letter-spacing:.5em;text-align:center}
 .connexion-cta{max-width:none}
 .connexion-cta:disabled{opacity:.6;cursor:wait}
-.connexion-lien{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px;color:var(--alu);
+.connexion-lien{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 10px;min-height:44px;color:var(--alu);
   font-size:13px;text-decoration:underline;text-underline-offset:3px}
 .connexion-lien:hover{color:var(--acide)}
+/* m7 : liens-boutons (« Me déconnecter », « Changer d’adresse », « Retour ») : cible tactile de 44 px de haut. */
 .connexion-retour{min-height:44px;margin:18px auto 0;text-decoration:none;font:600 12px var(--display);text-transform:uppercase;letter-spacing:.1em}
 /* Pied de page : phrase d'accroche avec le lien Instagram. */
 .pied-instagram{display:flex;flex-direction:column;align-items:center;gap:10px;margin:22px auto 0;
@@ -549,6 +553,16 @@ nav.nav-bas button.nav-scan[aria-current="true"] svg{color:#0A0C07}
   background:var(--graphite);border:1px solid var(--ligne);border-radius:var(--r-md);padding:14px;font-size:14px}
 .consentement div{display:flex;gap:10px;margin-top:10px}
 .consentement .btn{flex:1}
+/* m1 : sur l'accueil public (pas de barre de navigation), le bandeau se cale en bas, par-dessus le pied de page, et
+   le pied réserve au moins sa hauteur : le bouton d’entrée reste visible et cliquable au-dessus. Sans :has(), comportement
+   précédent. Sur petit écran, bandeau plus compact (les boutons gardent 44 px). */
+body:has(.accueil-public) .consentement{bottom:calc(12px + env(safe-area-inset-bottom))}
+body:has(.consentement) .accueil-public-pied{min-height:calc(var(--consentement-h,0px) + 20px + env(safe-area-inset-bottom))}
+@media (max-width:420px){
+  .consentement{padding:10px 12px;font-size:13px;line-height:1.4}
+  .consentement div{margin-top:8px}
+  .consentement .btn{min-height:44px;padding-top:8px;padding-bottom:8px}
+}
 /* Invitation à installer l'appli (après la première connexion), dans l'univers de l'accueil public. */
 .invitation-fond{position:fixed;inset:0;z-index:90;display:grid;place-items:end center;padding:16px 16px calc(16px + env(safe-area-inset-bottom));
   background:rgba(0,0,0,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
@@ -1066,7 +1080,7 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
 .fiche-echanges .etiquette{font:600 11px var(--display);text-transform:uppercase;letter-spacing:.09em;color:var(--acide)}
 .fiche-echanges p{display:flex;align-items:center;gap:10px;margin:0;font-size:15px}
 .fiche-echanges p svg{flex:0 0 auto;color:var(--acide)}
-.fiche-echanges .btn{justify-self:start;gap:8px}
+.fiche-echanges .btn{justify-self:start;gap:8px;min-height:44px} /* m7 : cible tactile de 44 px */
 .fiche-echanges .fiche-echanges-note{color:var(--alu);font-size:13.5px}
 /* Badges des cartes du Wiki : « je la cherche » et nombre de doubles proposés. */
 .wiki-cherche{position:absolute;bottom:6px;left:6px;z-index:2;width:24px;height:24px;display:grid;place-items:center;
@@ -1172,15 +1186,22 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
 .admin-annonce-texte{margin:0 0 4px;white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* ============ message du propriétaire (popup à l'ouverture) ============ */
-.annonce-fond{display:flex;align-items:center;justify-content:center;padding:18px;z-index:60}
-.annonce{width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center;gap:12px;padding:26px 20px 20px;
+.annonce-fond{display:flex;align-items:center;justify-content:center;padding:18px;z-index:60;
+  padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:max(18px,env(safe-area-inset-bottom,0px))}
+/* B2 : jamais plus haute que l'écran visible ; le corps défile, les boutons restent toujours visibles en bas. */
+.annonce{width:100%;max-width:420px;max-height:100%;max-height:min(100%,calc(100dvh - 36px));min-height:0;display:flex;flex-direction:column;overflow:hidden;
   border-radius:24px;border:1px solid rgba(158,232,24,.45);background:linear-gradient(170deg,#171a14,#080906);
   box-shadow:0 0 40px -10px rgba(158,232,24,.5);text-align:center}
+.annonce-corps{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  display:flex;flex-direction:column;align-items:center;gap:12px;padding:26px 20px 6px;outline:none}
+.annonce-corps:focus-visible{box-shadow:inset 0 0 0 2px var(--acide);border-radius:24px 24px 0 0}
+.annonce-corps>.annonce-icone{flex:0 0 auto}
 .annonce-icone{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:var(--acide);color:#0A0C07;
   box-shadow:0 0 22px rgba(158,232,24,.55)}
 .annonce h2{margin:0;font:600 14px var(--display);text-transform:uppercase;letter-spacing:.1em;color:var(--alu)}
 .annonce-texte{margin:0;font-size:16px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-.annonce-actions{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:6px}
+.annonce-actions{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;width:100%;padding:12px 20px 20px;
+  border-top:1px solid rgba(158,232,24,.18)}
 .annonce-actions .btn{min-height:46px}
 /* Message du service dans l'onglet Notifications : même style que la popup, en petit. */
 .annonce-notif{align-items:flex-start}
