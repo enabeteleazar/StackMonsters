@@ -622,12 +622,12 @@ def test_ajuster_une_canette_dont_la_fiche_est_protegee(env, monkeypatch):
 
 
 def restaurer(monkeypatch, tmp_path, fiches, email):
-    from scripts import migrer
+    from scripts import importer_collection
 
     fichier = tmp_path / "sauvegarde.json"
     fichier.write_text(json.dumps(fiches), encoding="utf-8")
-    monkeypatch.setattr(sys, "argv", ["migrer.py", str(fichier), "--email", email])
-    migrer.main()
+    monkeypatch.setattr(sys, "argv", ["importer_collection.py", str(fichier), "--email", email])
+    importer_collection.main()
 
 
 def test_restauration_dans_un_compte_existant(env, monkeypatch, tmp_path):

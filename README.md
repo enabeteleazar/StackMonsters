@@ -427,10 +427,10 @@ v0.4.1, qui ne savait plus créer de session ; la migration 13 rend ces colonnes
 5. `vercel --prod`, puis connecte-toi avec `OWNER_EMAIL` : l'ancienne collection (table
    `canettes`) est copiée dans ton compte, une seule fois, à la création de ton utilisateur.
 
-Import d'anciennes données : `scripts/migrer.py` écrit dans `canettes` ; fais-le **avant** la
+Import d'anciennes données : `scripts/importer_collection.py` écrit dans `canettes` ; fais-le **avant** la
 première connexion du propriétaire.
 Restauration d'une ancienne « Sauvegarde JSON » (export retiré de l'appli) dans un compte existant :
-`python scripts/migrer.py sauvegarde.json --email moi@exemple.fr`.
+`python scripts/importer_collection.py sauvegarde.json --email moi@exemple.fr`.
 
 ## Développer
 ```bash
