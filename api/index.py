@@ -527,7 +527,7 @@ CREATE INDEX IF NOT EXISTS users_suppression_prevue ON users (suppression_prevue
 # « wiki » est le catalogue partagé : une fiche par EAN, sans propriétaire ni donnée de collection
 # (ni quantité, ni état, ni notes). Il est rempli à l'ajout d'une canette ; à la première création de
 # la table, il est amorcé depuis les collections existantes.
-# « canettes » est la table historique (collection unique) : scripts/migrer.py y écrit encore,
+# « canettes » est la table historique (collection unique) : scripts/importer_collection.py y écrit encore,
 # et elle est reprise dans la collection de OWNER_EMAIL à sa toute première connexion.
 
 
