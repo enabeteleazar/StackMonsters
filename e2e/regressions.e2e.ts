@@ -1,5 +1,7 @@
 // Non-régressions issues de la recette 0.7.1 (SM-020 et SM-023) : N1 à N7 et interactions, sur mobile (Pixel 7) et,
 // avec SM_E2E_ORDINATEUR=1, en fenêtre d'ordinateur 1024×768. Regroupées en 0.7.3 (I-35, ex-recette-071.e2e.ts).
+// Le nom les fait passer après parcours.e2e.ts, comme avant : N7 laisse une ligne « accueil » (désactivée), et le
+// parcours « message d'accueil : désactivé par défaut » de parcours.e2e.ts suppose qu'elle n'existe pas encore.
 import { expect, request as requete, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import {
