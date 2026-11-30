@@ -61,6 +61,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Type check
         run: pnpm typecheck
+      - name: Typecheck e2e
+        run: pnpm typecheck:e2e
       - name: Frontend unit tests
         run: pnpm test
       - name: Script tests (fake vercel, no network)
