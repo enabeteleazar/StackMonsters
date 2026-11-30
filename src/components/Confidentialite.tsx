@@ -123,7 +123,9 @@ export default function Confidentialite() {
               <p>
                 Modération des comptes : le responsable peut bloquer un compte (plus aucune connexion possible) ou le
                 supprimer, par exemple après des signalements ; la suppression par le responsable est immédiate et
-                efface les mêmes données que celle que tu demandes toi-même.
+                efface les mêmes données que celle que tu demandes toi-même. Si un compte bloqué est supprimé, une
+                empreinte chiffrée (HMAC) de son adresse e-mail est conservée, jamais l’adresse elle-même, pour
+                empêcher une nouvelle inscription avec cette adresse.
               </p>
             </Bloc>
 
@@ -135,6 +137,7 @@ export default function Confidentialite() {
                   définitivement, sauf signalement en cours d’examen : si tu as signalé un membre et que ce
                   signalement n’est pas encore traité, l’effacement attend la fin de son examen.
                 </li>
+                <li>Empreinte d’une adresse e-mail bloquée : jusqu’à la levée du blocage par le responsable.</li>
                 <li>Sessions : 30 jours sans utilisation, 90 jours au plus après la connexion, ou jusqu’à la déconnexion.</li>
                 <li>Codes de connexion : une heure environ ; compteurs de limitation (empreintes, jamais l’IP en clair) : 24 heures au plus.</li>
                 <li>Empreintes d’IP des connexions uniques : 13 mois.</li>

@@ -367,7 +367,7 @@ describe('bip (iPhone)', () => {
     scanner.preparerSon()
     const appels = vi.mocked(fetch).mock.calls
     expect(appels).toHaveLength(1)
-    expect(String(appels[0][0])).toMatch(/ouverture-canette.*\.wav$/)
+    expect(String(appels[0][0])).toMatch(/ouverture-canette.*\.m4a$/)
     expect(urls).toEqual([String(appels[0][0])])
   })
 

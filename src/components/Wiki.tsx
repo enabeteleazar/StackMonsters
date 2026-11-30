@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { BookOpen, Flag, Loader2, Plus, Search, SearchCheck, ShieldQuestion, SlidersHorizontal, WifiOff, X } from 'lucide-react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { BookOpen, Flag, Loader2, Plus, SearchCheck, ShieldQuestion, WifiOff } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import { estCodeInterne, normaliserCodeBarres } from '../codeBarres'
 import type { FicheWiki as Fiche, ResultatRechercheWiki, TriWiki } from '../types'
 import FicheWiki from './FicheWiki'
+import BarreFiltres, { type Pastille } from './BarreFiltres'
 import FiltresWiki, { libelleGamme, NOUVEAUTES, SANS_CATEGORIE, TRIS } from './FiltresWiki'
 import PhotoWiki from './PhotoWiki'
 import PropositionWiki from './PropositionWiki'
@@ -30,7 +31,7 @@ function typeCode(ean: string): TypeCode {
  * Catalogue global : toutes les canettes répertoriées, tous comptes confondus. La recherche, les filtres,
  * le tri et la pagination se font côté serveur (le catalogue peut compter beaucoup de fiches).
  */
-export default function Wiki({ surNonAutorise }: Props) {
+function Wiki({ surNonAutorise }: Props) {
   const [resultat, setResultat] = useState<ResultatRechercheWiki | null>(null)
   const [fiches, setFiches] = useState<Fiche[]>([])
   const [erreur, setErreur] = useState(false)
@@ -123,7 +124,7 @@ export default function Wiki({ surNonAutorise }: Props) {
     tri !== 'pertinence' && {
       cle: 'tri', libelle: TRIS.find((t) => t.valeur === tri)?.libelle ?? tri, retirer: () => setTri('pertinence'),
     },
-  ].filter((p): p is { cle: string; libelle: string; retirer: () => void } => !!p)
+  ].filter((p): p is Pastille => !!p)
   const effacerFiltres = () => {
     setGamme('')
     setRegion('')
@@ -162,45 +163,15 @@ export default function Wiki({ surNonAutorise }: Props) {
           )}
         </div>
 
-        {/* Recherche et bouton Filtres, collés en haut de l'écran quand on fait défiler. */}
-        <div className="wiki-barre">
-          <label className="collec-recherche wiki-recherche">
-            <Search size={18} />
-            <input
-              value={q}
-              name="recherche-wiki"
-              type="search"
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Nom, saveur, pays, gamme, code"
-              aria-label="Chercher dans le Wiki"
-            />
-          </label>
-          <button
-            className={`wiki-filtres${pastilles.length ? ' actif' : ''}`}
-            aria-haspopup="dialog"
-            aria-label={pastilles.length ? `Filtres, ${pastilles.length} actif${pastilles.length > 1 ? 's' : ''}` : 'Filtres'}
-            onClick={() => setFiltresOuverts(true)}
-          >
-            <SlidersHorizontal size={18} />
-            <span>Filtres</span>
-            {!!pastilles.length && <b>{pastilles.length}</b>}
-          </button>
-        </div>
-        {!!pastilles.length && (
-          <div className="wiki-pastilles" aria-label="Filtres actifs">
-            {pastilles.map((p) => (
-              <button key={p.cle} onClick={p.retirer} aria-label={`Retirer le filtre ${p.libelle}`}>
-                {p.libelle}
-                <X size={14} aria-hidden="true" />
-              </button>
-            ))}
-            {pastilles.length > 1 && (
-              <button className="wiki-pastilles-effacer" onClick={effacerFiltres}>
-                Tout effacer
-              </button>
-            )}
-          </div>
-        )}
+        <BarreFiltres
+          q={q}
+          surSaisie={setQ}
+          nom="recherche-wiki"
+          libelle="Chercher dans le Wiki"
+          pastilles={pastilles}
+          surOuvrirFiltres={() => setFiltresOuverts(true)}
+          surEffacer={effacerFiltres}
+        />
 
         {peutEditer && (resultat?.a_verifier ?? 0) > 0 && (
           <button
@@ -394,3 +365,7 @@ export default function Wiki({ surNonAutorise }: Props) {
     </section>
   )
 }
+
+// Mémorisée (P-F-11) : les rendus de App (message temporaire, relectures) ne la recalculent plus si ses props
+// n'ont pas changé.
+export default memo(Wiki)

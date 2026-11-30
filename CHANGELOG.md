@@ -8,6 +8,12 @@ Toutes les évolutions notables de l'application, de la plus récente à la plus
 
 Optimisation et nettoyage du code (en préparation).
 
+### Fiabilité et sécurité
+- Un compte bloqué puis supprimé ne peut plus se réinscrire avec la même adresse e-mail : seule une empreinte chiffrée de l'adresse est conservée, jamais l'adresse elle-même (politique de confidentialité mise à jour).
+
+### Lecteur de code-barres
+- Son d'ouverture de canette plus léger (7 Ko au lieu de 53 Ko), même enregistrement.
+
 ## 0.7.2 — 30 novembre 2026
 
 Cette version regroupe tout le travail de la 0.7.1 (jamais publiée séparément) et les améliorations du lecteur de code-barres.

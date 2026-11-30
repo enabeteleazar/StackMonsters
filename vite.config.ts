@@ -21,6 +21,10 @@ function serviceWorkerDuBuild(): Plugin {
     closeBundle(erreur?: Error) {
       if (erreur) return
       const fichiers = readdirSync(resolve(sortie, 'assets')).sort().map((nom) => `/assets/${nom}`)
+      // Les polices .woff ne servent qu'aux navigateurs sans woff2 (antérieurs à la cible Safari 16.4) : jamais
+      // demandées par l'appli, elles ne sont pas préchargées (−75 Ko par installation et par déploiement, P-F-05).
+      // Elles restent dans le build et dans le CSS, et sont servies normalement si un navigateur les demande.
+      const aPrecharger = fichiers.filter((nom) => !nom.endsWith('.woff'))
       const version = createHash('sha256')
         .update(fichiers.join())
         .update(readFileSync(resolve(sortie, 'index.html')))
@@ -30,7 +34,7 @@ function serviceWorkerDuBuild(): Plugin {
       const source = readFileSync(chemin, 'utf8')
       const final = source
         .replace("const V = 'sm-dev'", `const V = 'sm-${version}'`)
-        .replace('const FICHIERS_BUILD = []', `const FICHIERS_BUILD = ${JSON.stringify(fichiers)}`)
+        .replace('const FICHIERS_BUILD = []', `const FICHIERS_BUILD = ${JSON.stringify(aPrecharger)}`)
       if (!final.includes(version) || final.includes('FICHIERS_BUILD = []')) {
         throw new Error('sw.js : emplacements de version ou de fichiers introuvables.')
       }

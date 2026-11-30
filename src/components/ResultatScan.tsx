@@ -7,7 +7,7 @@ import { estCodeInterne, normaliserCodeBarres } from '../codeBarres'
 import { reduirePhoto } from '../photo'
 import { suivre } from '../suivi'
 import { CANETTE_VIDE, ETATS, type Canette, type FicheWiki } from '../types'
-import { fichesCorrespondantes, trouverFicheParCodeBarres } from '../wiki'
+import { fichesCorrespondantes } from '../wiki'
 import PhotoWiki from './PhotoWiki'
 
 type Props = {
@@ -123,10 +123,11 @@ export default function ResultatScan(p: Props) {
         return
       }
       try {
-        const liste = codeValide ? (await api.wiki()).fiches : []
-        setFiches(liste)
-        const fiche = trouverFicheParCodeBarres(liste, code)
+        // Fiche cherchée par son code sur le serveur (P-F-01) : le catalogue complet n'est plus téléchargé à chaque scan.
+        const fiche = codeValide ? (await api.wikiParCode(code)).fiche : null
         if (!fiche) {
+          // Code inconnu : le catalogue sert aux propositions d'association par le nom saisi, comme avant.
+          if (peutAssocier) setFiches((await api.wiki()).fiches)
           setEtape({ nom: 'inconnue' })
           return
         }

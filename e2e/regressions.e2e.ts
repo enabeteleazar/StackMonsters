@@ -1,32 +1,14 @@
-// Recette 0.7.1 (SM-020) : scénarios ciblés N1 à N7 et interactions, sur mobile (Pixel 7) et ordinateur (1366×768).
-// Fichier de campagne : ne modifie pas l'application. Lancement : SM_E2E_ORDINATEUR=1 pnpm exec playwright test
-// (une seule config depuis la 0.7.3). Les captures sont préfixées par le nom du profil (mobile-pixel7, desktop-1024…).
+// Non-régressions issues de la recette 0.7.1 (SM-020 et SM-023) : N1 à N7 et interactions, sur mobile (Pixel 7) et,
+// avec SM_E2E_ORDINATEUR=1, en fenêtre d'ordinateur 1024×768. Regroupées en 0.7.3 (I-35, ex-recette-071.e2e.ts).
+// Le nom les fait passer après parcours.e2e.ts, comme avant : N7 laisse une ligne « accueil » (désactivée), et le
+// parcours « message d'accueil : désactivé par défaut » de parcours.e2e.ts suppose qu'elle n'existe pas encore.
 import { expect, request as requete, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
+import {
+  API, capture, cheminPreuve, codes, ean13, fermerInvitation, nav, PNG_1PX, PROPRIETAIRE, PWA, saisirCodeDeConnexion, unique,
+} from './aides'
 
-const JOURNAL_API = 'e2e-results/api.log'
-const API = 'http://127.0.0.1:8055'
-const PWA = 'http://127.0.0.1:5274'
-const PROPRIETAIRE = 'proprietaire-e2e@example.com'
-const PREUVES = process.env.RECETTE_PREUVES ?? 'e2e-results/recette-preuves'
-mkdirSync(PREUVES, { recursive: true })
-
-let compteur = 0
-const unique = () => `${Date.now()}${++compteur}`
 const email = () => `r071-${unique()}@example.com`
-function avecCle(corps: string): string {
-  const total = [...corps].reverse().reduce((s, c, i) => s + Number(c) * (i % 2 === 0 ? 3 : 1), 0)
-  return `${corps}${(10 - (total % 10)) % 10}`
-}
-const ean13 = () => avecCle(`20${unique().slice(-10).padStart(10, '0')}`)
-const PNG_1PX =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=='
-
-const codes = (adresse: string) =>
-  [...readFileSync(JOURNAL_API, 'utf8').matchAll(new RegExp(`code de connexion pour ${adresse} : (\\d{6})`, 'g'))].map((m) => m[1])
-const nav = (page: Page, nom: string) => page.locator('nav.nav-bas').getByRole('button', { name: nom })
-const capture = (page: Page, nom: string) =>
-  page.screenshot({ path: `${PREUVES}/${test.info().project.name}-${nom}.png`, fullPage: true })
 
 /** Pas de défilement horizontal (mise en page mobile-first). */
 async function sansDebordement(page: Page) {
@@ -84,23 +66,6 @@ async function ouvrir(browser: Browser, jeton: string, base?: string) {
   await page.goto('/')
   return page
 }
-async function fermerInvitation(page: Page) {
-  const invitation = page.getByRole('dialog', { name: /Installe StackMonsters/ })
-  await invitation.waitFor({ timeout: 1500 }).catch(() => {})
-  if (await invitation.isVisible()) await invitation.getByRole('button', { name: /Compris|Plus tard/ }).click()
-}
-async function saisirCodeDeConnexion(page: Page, adresse: string) {
-  const avant = codes(adresse).length
-  await page.goto('/')
-  await page.getByRole('button', { name: 'C’est parti' }).click()
-  await page.fill('#f-email', adresse)
-  await page.getByRole('button', { name: 'Recevoir le code' }).click()
-  await page.waitForSelector('#f-code')
-  await expect.poll(() => codes(adresse).length).toBeGreaterThan(avant)
-  await page.fill('#f-code', codes(adresse).at(-1)!)
-  await page.getByRole('button', { name: 'Se connecter' }).click()
-}
-
 async function accueil(jetonProprio: string, corps: { titre: string; texte: string; actif: boolean }) {
   expect((await appel('put', '/admin/accueil', jetonProprio, corps)).status()).toBe(200)
 }
@@ -173,7 +138,7 @@ test('B2 : message d’accueil réel à 320×568, popup dans l’écran, corps d
     await corps.evaluate((e) => e.scrollTo(0, e.scrollHeight))
     await expect(popup.getByText('L’équipe StackMonsters', { exact: false }).or(popup.getByText("L'équipe StackMonsters"))).toBeInViewport()
     await popupDansLEcran(page, popup)
-    await page.screenshot({ path: `${PREUVES}/${test.info().project.name}-b2-accueil-320x568-bas.png` })
+    await page.screenshot({ path: cheminPreuve('b2-accueil-320x568-bas.png') })
     const ok = popup.getByRole('button', { name: 'OK' })
     await ok.dblclick()
     await expect(popup).toHaveCount(0)

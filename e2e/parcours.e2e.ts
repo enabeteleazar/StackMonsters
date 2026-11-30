@@ -1,53 +1,15 @@
 import { devices, expect, test, type Browser, type Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
+import { avecCle, codes, ean13, fermerInvitation, nav, PROPRIETAIRE, PWA, saisirCodeDeConnexion, unique } from './aides'
 
-const JOURNAL_API = 'e2e-results/api.log' // écrit par le serveur d'API (playwright.config.ts)
-const PROPRIETAIRE = 'proprietaire-e2e@example.com'
-let compteur = 0
-const unique = () => `${Date.now()}${++compteur}`
 const email = () => `e2e-${unique()}@example.com`
-
-function avecCle(corps: string): string {
-  const total = [...corps].reverse().reduce((s, c, i) => s + Number(c) * (i % 2 === 0 ? 3 : 1), 0)
-  return `${corps}${(10 - (total % 10)) % 10}`
-}
-const ean13 = () => avecCle(`20${unique().slice(-10).padStart(10, '0')}`)
 const codeReel = () => avecCle(`3${unique().slice(-11).padStart(11, '0')}`) // hors préfixe interne 20
 const upcA = () => avecCle(`2${unique().slice(-10).padStart(10, '0')}`)
-
-const codes = (adresse: string) =>
-  [...readFileSync(JOURNAL_API, 'utf8').matchAll(new RegExp(`code de connexion pour ${adresse} : (\\d{6})`, 'g'))].map(
-    (m) => m[1],
-  )
-
-/** Connexion par code, jusqu'au clic sur « Se connecter » (sans présumer de l'écran qui suit). */
-async function saisirCodeDeConnexion(page: Page, adresse: string) {
-  const avant = codes(adresse).length
-  await page.goto('/')
-  await page.getByRole('button', { name: 'C’est parti' }).click()
-  await page.fill('#f-email', adresse)
-  await page.getByRole('button', { name: 'Recevoir le code' }).click()
-  await page.waitForSelector('#f-code')
-  await expect.poll(() => codes(adresse).length).toBeGreaterThan(avant)
-  await page.fill('#f-code', codes(adresse).at(-1)!)
-  await page.getByRole('button', { name: 'Se connecter' }).click()
-}
-
-/** Invitation à installer l'appli (première connexion sur cet appareil) : refermée pour la suite du parcours. */
-async function fermerInvitation(page: Page) {
-  // Elle attend la réponse du message d'accueil (#34) : on lui laisse un court instant pour apparaître.
-  const invitation = page.getByRole('dialog', { name: /Installe StackMonsters/ })
-  await invitation.waitFor({ timeout: 1500 }).catch(() => {})
-  if (await invitation.isVisible()) await invitation.getByRole('button', { name: /Compris|Plus tard/ }).click()
-}
 
 async function connecter(page: Page, adresse: string) {
   await saisirCodeDeConnexion(page, adresse)
   await expect(nav(page, 'Réglages')).toBeVisible()
   await fermerInvitation(page)
 }
-
-const nav = (page: Page, nom: string) => page.locator('nav.nav-bas').getByRole('button', { name: nom })
 
 async function saisirCode(page: Page, code: string) {
   await nav(page, 'Accueil').click()
@@ -992,7 +954,7 @@ test('message à tous : la popup s’affiche aussi à la réception, appli déj�
   await nav(page, 'Réglages').click()
   await page.getByRole('button', { name: 'Administration' }).click()
   await page.getByRole('tab', { name: 'Message' }).click()
-  await page.getByLabel('Titre du message').fill('Info du jour')
+  await page.getByLabel('Titre du message', { exact: true }).fill('Info du jour')
   await page.getByLabel('Message à tous les membres').fill(texte)
   page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Envoyer à tous' }).click()
@@ -1128,7 +1090,6 @@ test('message d’accueil : désactivé par défaut, puis une seule fois pour un
 })
 
 // PWA hors ligne (#38) : appli construite comme en production, service worker actif (playwright.config.ts, port 5274).
-const PWA = 'http://127.0.0.1:5274'
 
 /** Attend que le service worker contrôle la page : sans lui, rien n'est gardé hors ligne. */
 async function activerServiceWorker(page: Page) {

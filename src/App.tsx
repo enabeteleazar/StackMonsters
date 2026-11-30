@@ -9,24 +9,27 @@ import InvitationInstallation from './components/InvitationInstallation'
 import Camera from './components/Camera'
 import { preparerSon } from './scanner'
 import Collection from './components/Collection'
-import Confidentialite from './components/Confidentialite'
 import Dashboard from './components/Dashboard'
-import Echanges from './components/Echanges'
 import ResultatScan from './components/ResultatScan'
 import { viderPhotos } from './components/PhotoWiki'
 import Settings from './components/Settings'
 import SuppressionProgrammee from './components/SuppressionProgrammee'
-import Administration from './components/Administration'
 import Annonce from './components/Annonce'
 import PopupEchange from './components/PopupEchange'
 import { marquerPopupVue, notificationsAMontrer, popupsVues } from './notificationsVues'
-import Stats from './components/Stats'
 import Verdict from './components/Verdict'
-import Nouveautes from './components/Nouveautes'
 import Wiki from './components/Wiki'
 import { inviterAInstaller } from './installation'
 import { suivre } from './suivi'
 import type { Canette, EtatEchanges } from './types'
+import { aLaDemande, Ecran } from './aLaDemande'
+
+// Écrans peu ouverts, chargés à la demande (P-F-04) : hors du bundle initial.
+const Administration = aLaDemande(() => import('./components/Administration'))
+const Confidentialite = aLaDemande(() => import('./components/Confidentialite'))
+const Echanges = aLaDemande(() => import('./components/Echanges'))
+const Nouveautes = aLaDemande(() => import('./components/Nouveautes'))
+const Stats = aLaDemande(() => import('./components/Stats'))
 
 type Vue = 'accueil' | 'collec' | 'wiki' | 'reglages' | 'stats' | 'echanges' | 'admin' | 'nouveautes'
 
@@ -46,10 +49,12 @@ export default function App() {
   const [nouveautesAdmin, setNouveautesAdmin] = useState(false)
   const [camera, setCamera] = useState(false)
   // Ouvrir le scanner se fait toujours d'un toucher : c'est le moment où Safari permet de préparer le bip (#47).
-  const ouvrirCamera = () => {
+  // Gestionnaires stables (useCallback, P-F-11) : Dashboard et Collection, mémorisées, ne se recalculent pas à
+  // chaque rendu de App.
+  const ouvrirCamera = useCallback(() => {
     preparerSon()
     setCamera(true)
-  }
+  }, [])
   const [ean, setEan] = useState<string | null>(null)
   // Un code venu du scanner (ou saisi à la main) ouvre le résultat de scan ; une carte de la collection, la fiche.
   const [depuisScan, setDepuisScan] = useState(false)
@@ -148,7 +153,10 @@ export default function App() {
 
   const recharger = useCallback(async () => {
     try {
-      setCanettes(await api.liste())
+      const liste = await api.liste()
+      // Liste identique à celle affichée : même objet gardé, ni l'accueil ni la collection ne se recalculent (P-F-11).
+      const json = JSON.stringify(liste)
+      setCanettes((actuelle) => (JSON.stringify(actuelle) === json ? actuelle : liste))
       setJoignable(true)
     } catch (e) {
       if (e instanceof NonAutorise) verrouiller()
@@ -317,20 +325,25 @@ export default function App() {
     }
   }
 
-  const ajouterSansCode = () => {
+  const ajouterSansCode = useCallback(() => {
     setDepuisScan(false)
     setEan('LOCAL-' + Date.now().toString(36).toUpperCase())
-  }
+  }, [])
   const ouvrirScan = (code: string) => {
     setDepuisScan(true)
     setEan(code)
   }
-  const ouvrirFiche = (code: string) => {
+  const ouvrirFiche = useCallback((code: string) => {
     setDepuisScan(false)
     setEan(code)
-  }
+  }, [])
 
-  if (confidentialite) return <Confidentialite />
+  if (confidentialite)
+    return (
+      <Ecran>
+        <Confidentialite />
+      </Ecran>
+    )
 
   if (etatAcces === 'verification') {
     return (
@@ -450,25 +463,37 @@ export default function App() {
             }}
           />
         )}
-        {vue === 'stats' && <Stats surRetour={() => setVue('admin')} />}
-        {vue === 'nouveautes' && <Nouveautes admin={nouveautesAdmin} surRetour={() => setVue('reglages')} />}
+        {vue === 'stats' && (
+          <Ecran>
+            <Stats surRetour={() => setVue('admin')} />
+          </Ecran>
+        )}
+        {vue === 'nouveautes' && (
+          <Ecran>
+            <Nouveautes admin={nouveautesAdmin} surRetour={() => setVue('reglages')} />
+          </Ecran>
+        )}
         {vue === 'admin' && (
-          <Administration
-            surRetour={() => setVue('reglages')}
-            surStats={() => setVue('stats')}
-            surMessage={toast}
-            surNonAutorise={verrouiller}
-          />
+          <Ecran>
+            <Administration
+              surRetour={() => setVue('reglages')}
+              surStats={() => setVue('stats')}
+              surMessage={toast}
+              surNonAutorise={verrouiller}
+            />
+          </Ecran>
         )}
         {vue === 'echanges' && (
-          <Echanges
-            etat={echanges}
-            erreur={erreurEchanges}
-            surRecharger={chargerEchanges}
-            surMessage={toast}
-            surCollectionChangee={recharger}
-            surNonAutorise={verrouiller}
-          />
+          <Ecran>
+            <Echanges
+              etat={echanges}
+              erreur={erreurEchanges}
+              surRecharger={chargerEchanges}
+              surMessage={toast}
+              surCollectionChangee={recharger}
+              surNonAutorise={verrouiller}
+            />
+          </Ecran>
         )}
 
         {!joignable && vue === 'accueil' && (
