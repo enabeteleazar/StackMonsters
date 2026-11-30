@@ -18,7 +18,9 @@ describe('Nouveautés : lecture de CHANGELOG.md', () => {
     expect(NOUVEAUTES.versions.map((v) => v.numero)).toEqual(['0.7.3', '0.7.2', '0.7.1', '0.7.0'])
     const [v073, v072, v071, v070] = NOUVEAUTES.versions
     // Version en préparation : ni publiée, sans date ; la 0.7.2 reste la dernière version publiée.
-    expect(v073).toMatchObject({ date: 'En cours', enCours: true, publiee: false, rubriques: [] })
+    expect(v073).toMatchObject({ date: 'En cours', enCours: true, publiee: false })
+    // Les rubriques s'écrivent au fil de l'eau ; l'écran n'affiche que le résumé tant que la version est en cours.
+    expect(v073.rubriques.map((r) => r.titre)).toEqual(['Fiabilité et sécurité', 'Lecteur de code-barres'])
     expect(v073.dateIso).toBeUndefined()
     expect(NOUVEAUTES.versions.filter((v) => !v.enCours)[0]).toBe(v072)
     expect(v072.date).toBe('30 novembre 2026')

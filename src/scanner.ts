@@ -1,6 +1,6 @@
 import { normaliserLecture } from './codeBarres'
 import { LECTURES_CONFIRMATION } from './config'
-import urlSon from './assets/ouverture-canette.wav?url'
+import urlSon from './assets/ouverture-canette.m4a?url'
 import { amorcer } from './animationResultat'
 
 /**

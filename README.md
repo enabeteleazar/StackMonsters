@@ -281,8 +281,10 @@ Son d'ouverture de canette : Joseph SARDIN – [LaSonotheque.org](https://lasono
 ouverture », ID 0116), « Gratuit et Libre de droits » (équivalent CC0, usage commercial permis, crédit facultatif,
 donné par courtoisie, aussi dans le pied de l'accueil public).
 
-`src/assets/ouverture-canette.wav` (#50) est joué à chaque lecture confirmée (`src/scanner.ts`). Seule la version
-préparée est versionnée ; l'original (WAV mono 16 bits 44,1 kHz, 0,73 s, 65 496 o, SHA-256 `5c578abc…bf987f43`)
+`src/assets/ouverture-canette.m4a` (#50, compressé en 0.7.3) est joué à chaque lecture confirmée (`src/scanner.ts`) :
+AAC-LC 96 kb/s, mono 44,1 kHz, 7 444 o (SHA-256 `77e76f61…9d822a26d416`), encodé depuis le WAV préparé ci-dessous
+(52 964 o, SHA-256 `969ed134…dcd65cce2131`, versionné jusqu'en 0.7.2 et retrouvable dans l'historique git). Seule la
+version compressée est versionnée ; l'original (WAV mono 16 bits 44,1 kHz, 0,73 s, 65 496 o, SHA-256 `5c578abc…bf987f43`)
 n'est pas dans le dépôt. Préparation (ffmpeg statique, build N-129349) :
 ```bash
 ffmpeg -i canette-ouverture-0116-lasonotheque.wav -af "atrim=start_sample=3925:end_sample=30385,\
