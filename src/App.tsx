@@ -49,10 +49,12 @@ export default function App() {
   const [nouveautesAdmin, setNouveautesAdmin] = useState(false)
   const [camera, setCamera] = useState(false)
   // Ouvrir le scanner se fait toujours d'un toucher : c'est le moment où Safari permet de préparer le bip (#47).
-  const ouvrirCamera = () => {
+  // Gestionnaires stables (useCallback, P-F-11) : Dashboard et Collection, mémorisées, ne se recalculent pas à
+  // chaque rendu de App.
+  const ouvrirCamera = useCallback(() => {
     preparerSon()
     setCamera(true)
-  }
+  }, [])
   const [ean, setEan] = useState<string | null>(null)
   // Un code venu du scanner (ou saisi à la main) ouvre le résultat de scan ; une carte de la collection, la fiche.
   const [depuisScan, setDepuisScan] = useState(false)
@@ -151,7 +153,10 @@ export default function App() {
 
   const recharger = useCallback(async () => {
     try {
-      setCanettes(await api.liste())
+      const liste = await api.liste()
+      // Liste identique à celle affichée : même objet gardé, ni l'accueil ni la collection ne se recalculent (P-F-11).
+      const json = JSON.stringify(liste)
+      setCanettes((actuelle) => (JSON.stringify(actuelle) === json ? actuelle : liste))
       setJoignable(true)
     } catch (e) {
       if (e instanceof NonAutorise) verrouiller()
@@ -320,18 +325,18 @@ export default function App() {
     }
   }
 
-  const ajouterSansCode = () => {
+  const ajouterSansCode = useCallback(() => {
     setDepuisScan(false)
     setEan('LOCAL-' + Date.now().toString(36).toUpperCase())
-  }
+  }, [])
   const ouvrirScan = (code: string) => {
     setDepuisScan(true)
     setEan(code)
   }
-  const ouvrirFiche = (code: string) => {
+  const ouvrirFiche = useCallback((code: string) => {
     setDepuisScan(false)
     setEan(code)
-  }
+  }, [])
 
   if (confidentialite)
     return (

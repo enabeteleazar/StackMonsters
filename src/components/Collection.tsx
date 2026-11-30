@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronRight, PackageSearch, Search, SearchCheck, SlidersHorizontal, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import type { Canette, FicheWiki as Fiche } from '../types'
@@ -35,7 +35,7 @@ function correspond(c: Filtrable, mots: string[], gamme: string, region: string,
 }
 
 /** Collection du compte, en liste (photo à gauche, nom à droite), dans l'univers de la landing page. */
-export default function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
+function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   const [q, setQ] = useState('')
   const [tri, setTri] = useState<Tri>('recent')
   const [gamme, setGamme] = useState('')
@@ -267,3 +267,7 @@ export default function Collection({ canettes, surOuvrir, surNonAutorise }: Prop
     </section>
   )
 }
+
+// Mémorisée (P-F-11) : les rendus de App (message temporaire, relectures) ne la recalculent plus si ses props
+// n'ont pas changé.
+export default memo(Collection)

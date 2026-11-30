@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen, Flag, Loader2, Plus, Search, SearchCheck, ShieldQuestion, SlidersHorizontal, WifiOff, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import { estCodeInterne, normaliserCodeBarres } from '../codeBarres'
@@ -30,7 +30,7 @@ function typeCode(ean: string): TypeCode {
  * Catalogue global : toutes les canettes répertoriées, tous comptes confondus. La recherche, les filtres,
  * le tri et la pagination se font côté serveur (le catalogue peut compter beaucoup de fiches).
  */
-export default function Wiki({ surNonAutorise }: Props) {
+function Wiki({ surNonAutorise }: Props) {
   const [resultat, setResultat] = useState<ResultatRechercheWiki | null>(null)
   const [fiches, setFiches] = useState<Fiche[]>([])
   const [erreur, setErreur] = useState(false)
@@ -394,3 +394,7 @@ export default function Wiki({ surNonAutorise }: Props) {
     </section>
   )
 }
+
+// Mémorisée (P-F-11) : les rendus de App (message temporaire, relectures) ne la recalculent plus si ses props
+// n'ont pas changé.
+export default memo(Wiki)
