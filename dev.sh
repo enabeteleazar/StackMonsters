@@ -71,6 +71,13 @@ EMPREINTE=$(cat requirements.txt requirements-dev.txt | sha256sum | cut -d' ' -f
 if [ ! -d .venv ]; then
   python3 -m venv .venv
 fi
+# Vercel exécute l'API avec la version de .python-version (I-02). Un écart local reste permis, mais il est signalé.
+PY_ATTENDU=$(tr -d '[:space:]' < .python-version 2>/dev/null)
+PY_LOCAL=$(.venv/bin/python -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")')
+if [ -n "$PY_ATTENDU" ] && [ "$PY_LOCAL" != "$PY_ATTENDU" ]; then
+  echo "Attention : Python $PY_LOCAL en local, $PY_ATTENDU sur Vercel (.python-version). Pour s'aligner :" >&2
+  echo "  rm -rf .venv && uv venv -p $PY_ATTENDU .venv && ./dev.sh   (ou python$PY_ATTENDU -m venv .venv)" >&2
+fi
 if [ "$(cat .venv/.empreinte-requirements 2>/dev/null)" != "$EMPREINTE" ]; then
   echo "Installation des dépendances Python (requirements*.txt modifiés ou .venv neuf)..."
   .venv/bin/pip install -q -r requirements-dev.txt
