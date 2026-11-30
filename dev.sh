@@ -65,9 +65,16 @@ PY
 export SESSION_SECRET="${SESSION_SECRET:-dev-secret}"
 export AUTH_DEV=1   # sans RESEND_API_KEY, le code de connexion s'affiche dans ce terminal
 
+# Environnement Python : créé une fois, puis réinstallé dès que requirements*.txt change (empreinte gardée dans
+# .venv/), pour ne pas tourner en silence sur des dépendances périmées.
+EMPREINTE=$(cat requirements.txt requirements-dev.txt | sha256sum | cut -d' ' -f1)
 if [ ! -d .venv ]; then
   python3 -m venv .venv
+fi
+if [ "$(cat .venv/.empreinte-requirements 2>/dev/null)" != "$EMPREINTE" ]; then
+  echo "Installation des dépendances Python (requirements*.txt modifiés ou .venv neuf)..."
   .venv/bin/pip install -q -r requirements-dev.txt
+  echo "$EMPREINTE" > .venv/.empreinte-requirements
 fi
 
 if ! .venv/bin/python - <<'PY'
@@ -107,4 +114,6 @@ API=$!
 trap 'kill $API 2>/dev/null || true' EXIT
 
 echo "Connexion locale : saisis un e-mail, puis lis le code dans ce terminal (ligne [dev])."
+# 0.0.0.0 volontaire : Vite est joignable depuis le réseau local, pour essayer l'appli sur un vrai téléphone
+# (http://<ip-de-la-machine>:5273). L'API reste sur 127.0.0.1, joignable seulement par le proxy de Vite.
 pnpm run dev --host 0.0.0.0 --port 5273 --strictPort
