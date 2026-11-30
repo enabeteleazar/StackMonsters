@@ -209,6 +209,8 @@ export const api = {
     requete<{ utilisateurs: number; references: number; connexions_uniques: number }>('/stats'),
   sante: () => requete<{ status: string; version: string; references: number }>('/health'),
   wiki: () => requete<ReponseWiki>('/wiki'),
+  /** Fiche dont c'est le code principal ou secondaire (null si aucune) : le scan ne lit plus tout le catalogue. */
+  wikiParCode: (code: string) => requete<{ fiche: FicheWiki | null }>(`/wiki/code/${encodeURIComponent(code)}`),
   /** Saveurs déjà connues dans le Wiki, les plus fréquentes d'abord (suggestions des formulaires). */
   wikiSaveurs: () => requete<string[]>('/wiki/saveurs'),
   /** Échanges : noter (ou ne plus noter) une canette du Wiki comme recherchée. */

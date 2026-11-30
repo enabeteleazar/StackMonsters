@@ -3090,6 +3090,39 @@ def test_notification_de_test_sans_cles(env, monkeypatch):
 
 # ---------------------------------------------------------------- 0.7.3, lot 4
 
+def test_wiki_par_code_principal_secondaire_inconnu_et_forme(env, monkeypatch):
+    """P-F-01 : /wiki/code/{code} trouve la fiche par son code principal ou secondaire, sous la forme de /wiki."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    ha, hc = connecter(c, codes, A), connecter(c, codes, C)
+    c.put("/api/cans", json=canette(nom="Mango"), headers=ha)
+    with ix.base() as cx:  # code réel : hors du ménage de la fixture
+        cx.execute("DELETE FROM wiki WHERE ean = '4006381333931'")
+        cx.execute("DELETE FROM wiki_codes WHERE ean IN ('4006381333931', '5000112548167') OR fiche = '4006381333931'")
+    # Code réel associé à la fiche de code interne : il devient le code principal, l'interne reste secondaire.
+    assert c.post("/api/wiki/2000000000015/code-barres", json={"ean": "4006381333931"}, headers=hc).status_code == 200
+    # Puis un code supplémentaire (autre pays).
+    assert c.post("/api/wiki/4006381333931/code-barres", json={"ean": "5000112548167"}, headers=hc).status_code == 200
+    attendue = fiche(c, ha, "4006381333931")
+    assert attendue and attendue["codes"] == ["5000112548167"]
+    for code in ("4006381333931", "5000112548167", " 5000112548167 "):
+        r = c.get(f"/api/wiki/code/{code}", headers=ha)
+        assert r.status_code == 200 and r.json()["fiche"] == attendue, code
+    assert c.get("/api/wiki/code/4006381333948", headers=ha).json() == {"fiche": None}
+    assert c.get("/api/wiki/code/" + "1" * 80, headers=ha).json() == {"fiche": None}
+    assert c.get("/api/wiki/code/2000000000015").status_code == 401
+    # Vue du propriétaire : mêmes champs que dans son /wiki (modération, provenance…).
+    assert c.get("/api/wiki/code/5000112548167", headers=hc).json()["fiche"] == fiche(c, hc, "4006381333931")
+    # Fiche refusée : absente pour un membre, visible du propriétaire.
+    c.post("/api/wiki/4006381333931/moderation", json={"decision": "refusee", "motif": "Photo"}, headers=hc)
+    assert c.get("/api/wiki/code/4006381333931", headers=ha).json() == {"fiche": None}
+    assert c.get("/api/wiki/code/5000112548167", headers=ha).json() == {"fiche": None}
+    assert c.get("/api/wiki/code/5000112548167", headers=hc).json()["fiche"]["moderation"] == "refusee"
+    with ix.base() as cx:
+        cx.execute("DELETE FROM wiki WHERE ean = '4006381333931'")
+        cx.execute("DELETE FROM wiki_codes WHERE fiche = '4006381333931'")
+
+
 def test_migration_24_index_utilises_et_requetes_reecrites(env, monkeypatch):
     """P-API-01 et D-03 : les index de la migration 24 existent, et la règle « doubles » n'est écrite qu'une fois."""
     with ix.base() as cx:

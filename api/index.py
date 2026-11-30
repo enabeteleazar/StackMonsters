@@ -1762,6 +1762,28 @@ def wiki_liste(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(
     return {"peut_editer": proprio, "fiches": fiches}
 
 
+@router.get("/wiki/code/{code}")
+def wiki_par_code(code: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
+    """Fiche dont « code » est le code principal ou un code secondaire, sous la même forme que dans /wiki ; null si
+    aucune (P-F-01 : le scan ne télécharge plus tout le catalogue). Même règle que trouverFicheParCodeBarres côté
+    client (code exact, principal d'abord) ; une fiche refusée n'existe pas pour un membre."""
+    code = code.strip()
+    if not code or len(code) > 64:
+        return {"fiche": None}
+    proprio = u["proprietaire"]
+    visibles = "" if proprio else " AND moderation <> 'refusee'"
+    with cx.transaction():
+        r = cx.execute(
+            f"SELECT {_colonnes_fiche(proprio)} FROM wiki "
+            f"WHERE (ean = %s OR ean IN (SELECT k.fiche FROM wiki_codes k WHERE k.ean = %s)){visibles} "
+            "ORDER BY (ean = %s) DESC, ean LIMIT 1",
+            (code, code, code),
+        ).fetchone()
+        if r is None:
+            return {"fiche": None}
+        return {"fiche": _marquer_recherches(cx, [_fiche(r, proprio)], u["id"])[0]}
+
+
 @router.post("/wiki/{ean}/recherche")
 def wiki_chercher(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Note la canette comme recherchée par ce compte (pour les échanges). Sans effet si elle l'est déjà."""
