@@ -60,8 +60,12 @@ def test_sans_session_tout_est_refuse(env):
 def test_connexion_et_collection(env):
     c, codes = env
     h = connecter(c, codes, A)
-    assert c.get("/api/auth/moi", headers=h).json() == {"email": A, "partage_doubles": True, "suppression_prevue_le": None}
+    assert c.get("/api/auth/moi", headers=h).json() == {
+        "email": A, "partage_doubles": True, "suppression_prevue_le": None,
+        "proprietaire": False, "version": ix.VERSION, "references": 0,
+    }
     assert c.put("/api/cans", json=canette(), headers=h).status_code == 200
+    assert c.get("/api/auth/moi", headers=h).json()["references"] == 1  # P-F-02 : même nombre que /health
     assert [x["ean"] for x in c.get("/api/cans", headers=h).json()] == ["2000000000015"]
     assert c.patch("/api/cans/2000000000015/nb", json={"delta": 2}, headers=h).json()["nb"] == 3
 
@@ -460,11 +464,21 @@ def test_version_lue_dans_package_json(env):
     h = connecter(c, codes, A)
     attendue = json.loads((ix.Path(ix.__file__).resolve().parent.parent / "package.json").read_text())["version"]
     assert c.get("/api/health", headers=h).json()["version"] == attendue != "0.0.0"
+    assert c.get("/api/auth/moi", headers=h).json()["version"] == attendue  # lue par les Réglages (P-F-02)
 
 
 def test_documentation_fermee(env):
     c, _ = env
     assert all(c.get(p).status_code == 404 for p in ("/docs", "/redoc", "/openapi.json"))
+
+
+def test_moi_donne_le_statut_de_proprietaire(env, monkeypatch):
+    """P-F-02 : les Réglages lisent le statut d'administrateur dans /auth/moi (plus besoin de /stats)."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", A)
+    ha, hb = connecter(c, codes, A), connecter(c, codes, B)
+    assert c.get("/api/auth/moi", headers=ha).json()["proprietaire"] is True
+    assert c.get("/api/auth/moi", headers=hb).json()["proprietaire"] is False
 
 
 def test_stats_reservees_au_proprietaire(env, monkeypatch):
@@ -1250,6 +1264,9 @@ def test_fiche_a_plusieurs_codes_barres(env, monkeypatch):
 
     r = c.post(f"/api/wiki/{REELS[0]}/code-barres", json={"ean": REELS[2]}, headers=hb)
     assert r.status_code == 200 and r.json()["ean"] == REELS[0] and r.json()["codes"] == [REELS[2]]
+    # D-13 : même forme que les autres routes de fiche (marques du compte, sans la vue du propriétaire).
+    assert {"je_cherche", "je_possede", "partage_doubles"} <= r.json().keys() and "moderation" not in r.json()
+    assert r.json()["je_possede"] is True  # la canette de B, enregistrée sous le second code, a rejoint la fiche
     assert fiche(c, hb, REELS[0])["codes"] == [REELS[2]]
     # La canette de B rejoint la fiche ; scanner le second code ne crée plus de doublon.
     assert [x["ean"] for x in c.get("/api/cans", headers=hb).json()] == [REELS[0]]
@@ -2261,7 +2278,7 @@ def test_echange_complet_jusqu_a_la_messagerie(env):
     n = eb["notifications"][0]
     assert (n["role"], n["statut"], n["action"], n["fiche"]["nom"]) == ("chercheur", "signalee", True, "Mango")
     assert A not in str(eb)
-    assert _echanges(c, ha) == {"notifications": [], "conversations": [], "annonces": [], "non_lus": 0}
+    assert _echanges(c, ha) == {"notifications": [], "conversations": [], "annonces": [], "annonce": None, "non_lus": 0}
     assert _echanges(c, hb)["notifications"][0]["id"] == n["id"]  # pas de doublon d'une lecture à l'autre
 
     # Un tiers ne peut rien faire sur cet échange.
@@ -2381,6 +2398,36 @@ def test_messages_limites_par_heure(env, monkeypatch):
     url = f"/api/echanges/{n['id']}/messages"
     assert [c.post(url, json={"texte": str(i)}, headers=hb).status_code for i in range(3)] == [200, 200, 429]
     assert c.post(url, json={"texte": "à moi"}, headers=ha).status_code == 200  # compté par compte
+
+
+def test_associations_de_code_barres_limitees_par_compte_sauf_proprietaire(env, monkeypatch):
+    """S-01 : rattacher un code modifie le catalogue partagé ; limite par compte et par heure (le propriétaire non)."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", A)
+    monkeypatch.setenv("SM_CODES_BARRES_MAX_HEURE", "2")
+    ha, hb = connecter(c, codes, A), connecter(c, codes, B)
+    url = "/api/wiki/2000000000992/code-barres"  # fiche inexistante : 404, mais l'appel est compté
+    corps = {"ean": REELS[0]}
+    assert [c.post(url, json=corps, headers=hb).status_code for _ in range(3)] == [404, 404, 429]
+    assert [c.post(url, json=corps, headers=ha).status_code for _ in range(3)] == [404, 404, 404]
+
+
+def test_message_refuse_si_la_conversation_est_fermee_entre_les_deux_verifications(env, monkeypatch):
+    """S-02 : un signalement qui ferme la conversation pendant l'envoi (après la première lecture, avant l'insertion)
+    l'emporte : 409 et aucun message."""
+    c, codes = env
+    ha, hb, eid = _conversation_ouverte(c, codes)
+    compter = ix._compter
+
+    def compter_puis_fermer(*args, **kw):
+        compter(*args, **kw)
+        with ix.base() as autre:  # le signalement concurrent, validé entre les deux transactions de l'envoi
+            autre.execute("UPDATE echanges SET statut = 'fermee' WHERE id = %s", (eid,))
+
+    monkeypatch.setattr(ix, "_compter", compter_puis_fermer)
+    assert c.post(f"/api/echanges/{eid}/messages", json={"texte": "trop tard"}, headers=ha).status_code == 409
+    monkeypatch.setattr(ix, "_compter", compter)
+    assert c.get(f"/api/echanges/{eid}/messages", headers=ha).json()["messages"] == []
 
 
 def _conversation_ouverte(c, codes, nb=2):
@@ -2839,8 +2886,10 @@ def test_message_a_tous_popup_une_fois_et_notifications(env, monkeypatch):
     # Popup : une fois par compte, jamais pour l'auteur.
     a = c.get("/api/annonce", headers=ha).json()["annonce"]
     assert a["texte"] == "Nouvelle version disponible !" and a["titre"] == "Mise à jour"
+    assert _echanges(c, ha)["annonce"] == a  # P-F-03 : aussi portée par /echanges, que l'appli relit seule
     assert c.post(f"/api/annonce/{a['id']}/vue", headers=ha).status_code == 204
     assert c.get("/api/annonce", headers=ha).json()["annonce"] is None
+    assert _echanges(c, ha)["annonce"] is None
     assert c.get("/api/annonce", headers=hb).json()["annonce"]["id"] == a["id"]
     assert c.get("/api/annonce", headers=hc).json()["annonce"] is None
     # Le message reste aussi dans l'onglet Notifications (hors pastille), même une fois vu.

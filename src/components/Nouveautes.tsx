@@ -13,7 +13,7 @@ import {
 } from '../nouveautes'
 
 type Props = {
-  /** Statut d'administrateur, tel que le serveur l'a donné (réponse de /api/stats dans les réglages). */
+  /** Statut d'administrateur, tel que le serveur l'a donné (champ « proprietaire » de /api/auth/moi, lu par les réglages). */
   admin: boolean
   surRetour: () => void
 }

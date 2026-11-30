@@ -1,5 +1,6 @@
 // Recette 0.7.1 (SM-020) : scénarios ciblés N1 à N7 et interactions, sur mobile (Pixel 7) et ordinateur (1366×768).
-// Fichier de campagne : ne modifie pas l'application. Lancement : playwright.recette.config.ts.
+// Fichier de campagne : ne modifie pas l'application. Lancement : SM_E2E_ORDINATEUR=1 pnpm exec playwright test
+// (une seule config depuis la 0.7.3). Les captures sont préfixées par le nom du profil (mobile-pixel7, desktop-1024…).
 import { expect, request as requete, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import { mkdirSync, readFileSync } from 'node:fs'
 

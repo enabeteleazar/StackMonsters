@@ -1,4 +1,5 @@
 import { rattacherCachePrive, viderCachePrive } from './cachePrive'
+import * as stockage from './stockage'
 import { API_URL, CLE_JETON } from './config'
 import type {
   Canette, EtatEchanges, FicheWiki, MessageEchange, MiseEnRelation, ModifFicheWiki, PropositionWiki, ReponseWiki,
@@ -38,7 +39,6 @@ function blobEnDataUrl(blob: Blob): Promise<string> {
   })
 }
 
-// localStorage peut lever une exception (navigation privée de Safari, par exemple).
 /** Remplace le jeton s'il a plus d'un jour ; sans effet hors ligne ou si le serveur le garde. */
 export async function renouvelerJeton(): Promise<void> {
   try {
@@ -55,31 +55,16 @@ export async function renouvelerJeton(): Promise<void> {
 }
 
 export const jeton = {
-  lire: (): string => {
-    try {
-      return localStorage.getItem(CLE_JETON) ?? ''
-    } catch {
-      return ''
-    }
-  },
-  ecrire: (valeur: string) => {
-    try {
-      localStorage.setItem(CLE_JETON, valeur)
-    } catch {
-      /* le jeton sera redemandé au prochain chargement */
-    }
-  },
+  lire: (): string => stockage.lire(CLE_JETON) ?? '',
+  // Stockage indisponible : le jeton sera redemandé au prochain chargement.
+  ecrire: (valeur: string) => void stockage.ecrire(CLE_JETON, valeur),
   /** Nouvelle session (connexion par code) : les données hors ligne d'une session précédente sont d'abord vidées. */
   ouvrir: async (valeur: string) => {
     await viderCachePrive()
     jeton.ecrire(valeur)
   },
   effacer: () => {
-    try {
-      localStorage.removeItem(CLE_JETON)
-    } catch {
-      /* rien à effacer */
-    }
+    stockage.effacer(CLE_JETON)
     // Verrouiller vide aussi les données privées hors ligne : la collection ne reste pas lisible (#38).
     // La coquille de l'appli (sans donnée personnelle) reste en cache pour l'ouverture hors ligne.
     void viderCachePrive()
@@ -193,7 +178,16 @@ export const api = {
       body: JSON.stringify({ email, code }),
     }),
   /** suppression_prevue_le : compte en attente de suppression (#3), seul l'écran d'annulation est disponible. */
-  moi: () => requete<{ email: string; partage_doubles?: boolean; suppression_prevue_le?: string | null }>('/auth/moi'),
+  moi: () =>
+    requete<{
+      email: string
+      partage_doubles?: boolean
+      suppression_prevue_le?: string | null
+      /** P-F-02 : ce que les Réglages affichent, sans /health ni /stats. */
+      proprietaire?: boolean
+      version?: string
+      references?: number
+    }>('/auth/moi'),
   /** Réglage du compte : partager ou non ses doubles (interrupteur général). */
   reglerPartageDoubles: (actif: boolean) =>
     requete<{ partage_doubles: boolean }>('/auth/partage-doubles', { method: 'PATCH', body: JSON.stringify({ echange: actif }) }),

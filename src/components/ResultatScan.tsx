@@ -145,8 +145,8 @@ export default function ResultatScan(p: Props) {
         else setEtape({ nom: 'erreur' })
       }
     })()
-    // Une seule recherche par scan : le composant est recréé pour chaque code.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Une seule recherche par scan : le composant est recréé pour chaque code. Dépendances vides voulues (aucun
+    // linter des hooks n'est installé : à relire à la main).
   }, [])
 
   // Animation de scan (#51, Badge) : elle ne suit que ce que l'écran constate. Elle ne joue qu'une fois, et
