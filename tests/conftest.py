@@ -24,3 +24,13 @@ def schema():
 
     with ix.connecter() as cx:
         ix.appliquer_migrations(cx)
+
+
+@pytest.fixture()
+def accueil_reinitialise():
+    """Message d'accueil remis à zéro après le test."""
+    import api.index as ix
+
+    yield
+    with ix.base() as cx:
+        cx.execute("DELETE FROM accueil")
