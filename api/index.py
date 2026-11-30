@@ -79,6 +79,23 @@ RECHERCHE_ACTIVE = (
 DEUX_COMPTES_ACTIFS = (
     "NOT EXISTS (SELECT 1 FROM users ux WHERE ux.id IN (e.chercheur, e.possesseur) AND ux.suppression_prevue_le IS NOT NULL)"
 )
+# Codes d'une fiche (principal et secondaires) : « c.ean » est l'un d'eux. Forme indexable (P-API-01, 0.7.3) :
+# l'ancienne « c.ean = fiche OR c.ean IN (…) » lisait toute la table collection pour chaque fiche.
+def _parmi_codes(fiche: str) -> str:
+    return f"c.ean = ANY (ARRAY(SELECT {fiche} UNION ALL SELECT k.ean FROM wiki_codes k WHERE k.fiche = {fiche}))"
+
+
+# Compte « u » dont les doubles sont proposés aux autres : partage activé, ni suppression programmée ni blocage.
+PARTAGE_ACTIF = "u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL"
+
+
+def _doubles_partages(fiche: str) -> str:
+    """Lignes de collection en double (2 exemplaires ou plus) de cette fiche, sous l'un de ses codes, chez un compte
+    qui partage ses doubles (D-03 : une seule écriture de la règle). S'utilise après « SELECT … »."""
+    return (f"FROM collection c JOIN users u ON u.id = c.user_id AND {PARTAGE_ACTIF} "
+            f"WHERE c.nb >= 2 AND {_parmi_codes(fiche)}")
+
+
 COLONNES_COLLECTION = (
     "c.ean, COALESCE(NULLIF(w.nom, ''), c.nom) AS nom, "
     "COALESCE(NULLIF(w.volume, ''), c.volume) AS volume, c.etat, c.nb, c.notes, c.ajout, "
@@ -88,9 +105,12 @@ COLONNES_COLLECTION = (
     "COALESCE(NULLIF(w.categorie, ''), w.gamme, '') AS categorie, "
     "COALESCE(w.flavor, '') AS flavor, COALESCE(" + _statut("w.") + ", '') AS status, COALESCE(w.region, '') AS region, "
     "COALESCE(w.variante, '') AS variante, "
-    "(SELECT u.partage_doubles FROM users u WHERE u.id = c.user_id) AS partage_doubles, "
+    # Réglage du compte, le même pour toutes ses lignes : lu par la jointure JOINTURE_COMPTE (une seule lecture
+    # de users au lieu d'une sous-requête par ligne, P-API-06). Gardé dans chaque ligne : forme de /cans inchangée.
+    "pu.partage_doubles AS partage_doubles, "
     "(SELECT COUNT(*) FROM recherches r WHERE r.fiche = w.ean AND " + RECHERCHE_ACTIVE + ") AS recherches"
 )
+JOINTURE_COMPTE = "JOIN users pu ON pu.id = c.user_id"
 # Fiche du Wiki d'une ligne de collection : par son code, par la fiche dont c'est un code secondaire,
 # ou par celle qui a remplacé ce code (wiki_exclus.vers).
 JOINTURE_WIKI = (
@@ -522,6 +542,17 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS accueil_vu BOOLEAN NOT NULL DEFAULT t
 ALTER TABLE users ADD COLUMN IF NOT EXISTS suppression_prevue_le TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS users_suppression_prevue ON users (suppression_prevue_le)
     WHERE suppression_prevue_le IS NOT NULL;
+"""),
+    # Performances (0.7.3, P-API-01 et P-API-09) : les doubles d'une fiche (nb >= 2) cherchés par code, et les
+    # signalements visant un compte (l'index existant commence par « auteur »). Additive : index seulement, aucune
+    # ligne réécrite ; l'API précédente l'ignore. CREATE INDEX (sans CONCURRENTLY, la migration est dans une
+    # transaction) bloque les écritures sur ces deux tables le temps de la construction : moins d'une seconde aux
+    # volumes actuels. Retour arrière : DROP INDEX IF EXISTS collection_ean_doubles;
+    # DROP INDEX IF EXISTS signalements_membres_signale;
+    # DELETE FROM schema_migrations WHERE version = 24; (sinon la version reste notée comme appliquée)
+    (24, """
+CREATE INDEX IF NOT EXISTS collection_ean_doubles ON collection (ean) WHERE nb >= 2;
+CREATE INDEX IF NOT EXISTS signalements_membres_signale ON signalements_membres (signale);
 """),
 ]
 # « wiki » est le catalogue partagé : une fiche par EAN, sans propriétaire ni donnée de collection
@@ -1310,7 +1341,7 @@ def _canette(cx: psycopg.Connection, user_id: int, ean: str) -> dict | None:
     """Canette de la collection d'un compte, complétée par sa fiche du Wiki."""
     return cx.execute(
         f"SELECT {COLONNES_COLLECTION} "
-        f"FROM collection c {JOINTURE_WIKI} "
+        f"FROM collection c {JOINTURE_COMPTE} {JOINTURE_WIKI} "
         "WHERE c.user_id = %s AND c.ean = %s",
         (user_id, ean),
     ).fetchone()
@@ -1321,7 +1352,7 @@ def liste(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(conne
     with cx.transaction():
         return cx.execute(
             f"SELECT {COLONNES_COLLECTION} "
-            f"FROM collection c {JOINTURE_WIKI} "
+            f"FROM collection c {JOINTURE_COMPTE} {JOINTURE_WIKI} "
             "WHERE c.user_id = %s ORDER BY c.ajout DESC",
             (u["id"],),
         ).fetchall()
@@ -1505,9 +1536,7 @@ COLONNES_FICHE = (
     + _SIGNALEMENTS_FICHE + " AS signalements, moderation, " + _MODERATIONS_FICHE + " AS moderations, "
     # Échanges : nombre de collectionneurs qui en ont des doubles (2 exemplaires ou plus, code principal ou
     # secondaire) avec le partage activé dans leurs Réglages, et nombre de ceux qui la cherchent.
-    "(SELECT COUNT(DISTINCT c.user_id) FROM collection c WHERE c.nb >= 2 "
-    "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL FROM users u WHERE u.id = c.user_id) AND (c.ean = wiki.ean OR "
-    "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = wiki.ean))) AS doubles, "
+    "(SELECT COUNT(DISTINCT c.user_id) " + _doubles_partages("wiki.ean") + ") AS doubles, "
     "(SELECT COUNT(*) FROM recherches r WHERE r.fiche = wiki.ean AND " + RECHERCHE_ACTIVE + ") AS recherches"
 )
 # Vue d'un membre : mêmes colonnes, sans calculer les deux agrégats que _fiche() ne lui montre pas (P-API-07).
@@ -1654,9 +1683,7 @@ def wiki_recherche(
         conditions.append("EXISTS (SELECT 1 FROM recherches r WHERE r.fiche = wiki.ean AND r.user_id = %s)")
         params.append(u["id"])
     if doubles:  # au moins un collectionneur en a des doubles, partage activé
-        conditions.append("EXISTS (SELECT 1 FROM collection c WHERE c.nb >= 2 "
-                          "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL FROM users u WHERE u.id = c.user_id) AND (c.ean = wiki.ean OR "
-                          "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = wiki.ean)))")
+        conditions.append("EXISTS (SELECT 1 " + _doubles_partages("wiki.ean") + ")")
     if signalees and proprio:
         conditions.append("EXISTS (SELECT 1 FROM wiki_signalements s WHERE s.fiche = wiki.ean AND s.traite IS NULL)")
     if a_verifier and proprio:
@@ -1775,8 +1802,7 @@ MESSAGES_MAX_HEURE = 60  # messages envoyés par compte et par heure
 # simplement masquée (et redevient visible si les conditions reviennent).
 _EN_RELATION_VALIDE = (
     "EXISTS (SELECT 1 FROM recherches r WHERE r.user_id = e.chercheur AND r.fiche = e.fiche) "
-    "AND EXISTS (SELECT 1 FROM collection c WHERE c.user_id = e.possesseur AND c.nb >= 2 AND (c.ean = e.fiche OR "
-    "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = e.fiche))) "
+    "AND EXISTS (SELECT 1 FROM collection c WHERE c.user_id = e.possesseur AND c.nb >= 2 AND " + _parmi_codes("e.fiche") + ") "
     "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL FROM users u WHERE u.id = e.chercheur) "
     "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL FROM users u WHERE u.id = e.possesseur) "
     "AND NOT EXISTS (SELECT 1 FROM signalements_membres s WHERE "
@@ -1798,11 +1824,14 @@ def _reperer_paires(cx: psycopg.Connection, user_id: int) -> None:
         "SELECT DISTINCT r.fiche, r.user_id, c.user_id, 'signalee', %s, %s FROM recherches r "
         "JOIN wiki w ON w.ean = r.fiche AND w.moderation <> 'refusee' "  # aucune mise en relation sur une fiche refusée
         "JOIN users ur ON ur.id = r.user_id AND ur.partage_doubles AND ur.suppression_prevue_le IS NULL AND ur.bloque IS NULL "
-        "JOIN collection c ON c.nb >= 2 AND c.user_id <> r.user_id AND (c.ean = r.fiche OR "
-        "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = r.fiche)) "
+        "JOIN collection c ON c.nb >= 2 AND c.user_id <> r.user_id AND " + _parmi_codes("r.fiche") + " "
         "JOIN users uc ON uc.id = c.user_id AND uc.partage_doubles AND uc.suppression_prevue_le IS NULL AND uc.bloque IS NULL "
         "WHERE r.user_id = %s AND NOT EXISTS (SELECT 1 FROM signalements_membres s WHERE "
         "(s.auteur = r.user_id AND s.signale = c.user_id) OR (s.auteur = c.user_id AND s.signale = r.user_id)) "
+        # Paires déjà connues écartées dès la lecture (P-API-03) : relu chaque minute par chaque appli ouverte, l'INSERT
+        # n'écrit plus rien, ni insertion tentée ni conflit, tant qu'aucune nouvelle paire n'apparaît.
+        "AND NOT EXISTS (SELECT 1 FROM echanges x WHERE x.fiche = r.fiche AND x.chercheur = r.user_id "
+        "AND x.possesseur = c.user_id) "
         "ON CONFLICT DO NOTHING",
         (now, now, user_id),
     )

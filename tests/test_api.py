@@ -3086,3 +3086,46 @@ def test_notification_de_test_sans_cles(env, monkeypatch):
     hc = connecter(c, codes, C)
     c.post("/api/push/abonnement", json=ABONNEMENT, headers=hc)
     assert c.post("/api/admin/push/test", headers=hc).json() == {"push": False, "appareils": 1, "notifies": 0, "erreurs": []}
+
+
+# ---------------------------------------------------------------- 0.7.3, lot 4
+
+def test_migration_24_index_utilises_et_requetes_reecrites(env, monkeypatch):
+    """P-API-01 et D-03 : les index de la migration 24 existent, et la règle « doubles » n'est écrite qu'une fois."""
+    with ix.base() as cx:
+        noms = {r["indexname"] for r in cx.execute("SELECT indexname FROM pg_indexes WHERE tablename IN "
+                                                   "('collection', 'signalements_membres')").fetchall()}
+    assert {"collection_ean_doubles", "signalements_membres_signale"} <= noms
+    source = open(ix.__file__, encoding="utf-8").read()
+    assert source.count("c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = wiki.ean)") == 0
+    assert "c.ean = wiki.ean OR" not in source and "c.ean = e.fiche OR" not in source and "c.ean = r.fiche OR" not in source
+
+
+def test_echanges_relu_n_insere_pas_une_paire_deja_connue(env):
+    """P-API-03 : relire /echanges ne retente aucune insertion pour une paire existante (même annulée)."""
+    c, codes = env
+    ha, hb = _mise_en_relation(c, codes)
+    assert len(_echanges(c, hb)["notifications"]) == 1  # première lecture : la paire est créée
+    with ix.base() as cx:
+        avant = cx.execute("SELECT COUNT(*) AS n, MAX(id) AS m FROM echanges").fetchone()
+        eid = cx.execute("SELECT nextval(pg_get_serial_sequence('echanges', 'id')) AS v").fetchone()["v"]
+    for _ in range(3):
+        _echanges(c, ha), _echanges(c, hb)
+    with ix.base() as cx:
+        apres = cx.execute("SELECT COUNT(*) AS n, MAX(id) AS m FROM echanges").fetchone()
+        suivant = cx.execute("SELECT nextval(pg_get_serial_sequence('echanges', 'id')) AS v").fetchone()["v"]
+    assert apres == avant
+    assert suivant == eid + 1  # aucune insertion tentée (une tentative en conflit consommerait la séquence)
+
+
+def test_cans_partage_doubles_lu_une_fois_meme_forme(env):
+    """P-API-06 : /cans garde partage_doubles dans chaque ligne, à jour du réglage du compte."""
+    c, codes = env
+    ha = connecter(c, codes, A)
+    c.put("/api/cans", json=canette(nom="Mango"), headers=ha)
+    c.put("/api/cans", json=canette(ean="2000000000022", nom="Ultra"), headers=ha)
+    assert {x["partage_doubles"] for x in c.get("/api/cans", headers=ha).json()} == {True}
+    c.patch("/api/auth/partage-doubles", json={"echange": False}, headers=ha)
+    lignes = c.get("/api/cans", headers=ha).json()
+    assert len(lignes) == 2 and {x["partage_doubles"] for x in lignes} == {False}
+    assert c.get("/api/cans/2000000000022", headers=ha).json()["partage_doubles"] is False
