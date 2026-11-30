@@ -108,8 +108,10 @@ self.addEventListener('fetch', (e) => {
     return
   }
 
-  // Fichiers du build et coquille : cache d'abord, renouvelé à chaque déploiement.
-  e.respondWith(caches.match(r).then((m) => m || fetch(r).then((res) => garder(V, r, res))))
+  // Fichiers du build et coquille : cache d'abord, renouvelé à chaque déploiement. ignoreVary : un fichier du build
+  // porte son empreinte dans son nom, sa copie vaut pour toute requête. Sans cela, une réponse « Vary: Origin » (vite
+  // preview) préchargée sans en-tête Origin ne servait pas l'import() d'un écran chargé à la demande (P-F-04).
+  e.respondWith(caches.match(r, { ignoreVary: true }).then((m) => m || fetch(r).then((res) => garder(V, r, res))))
 })
 
 // Notifications : message du propriétaire à tous (voir « Administration » dans le README).
