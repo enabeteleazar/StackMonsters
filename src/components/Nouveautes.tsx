@@ -127,11 +127,23 @@ function Rubriques({ v }: { v: VersionNouveautes }) {
   )
 }
 
+/** Ligne courte pour une version sans détail affiché (non publiée ou en cours) : numéro, date et résumé. */
+function NoteVersion({ v }: { v: VersionNouveautes }) {
+  return (
+    <p className="reglages-carte nv-note">
+      <b>Version {v.numero}</b> · {v.date.toLowerCase()}.{' '}
+      {v.resume && <TexteMd texte={v.resume} />}
+    </p>
+  )
+}
+
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
 export default function Nouveautes({ admin, surRetour }: Props) {
   const { intro, versions } = useMemo(() => pourLecteur(NOUVEAUTES, admin), [admin])
-  const [derniere, ...anciennes] = versions
+  // Version « en cours » (develop) : simple note en tête ; la « Dernière » reste la dernière version publiée.
+  const enCours = versions.filter((v) => v.enCours)
+  const [derniere, ...anciennes] = versions.filter((v) => !v.enCours)
 
   return (
     <section className="collec nouveautes" aria-labelledby="nv-titre">
@@ -148,6 +160,10 @@ export default function Nouveautes({ admin, surRetour }: Props) {
         </div>
         <span className="accueil-public-trait" aria-hidden="true" />
         {intro && <p className="sous nv-intro">{intro}</p>}
+
+        {enCours.map((v) => (
+          <NoteVersion key={v.numero} v={v} />
+        ))}
 
         {derniere && (
           <section className="nv-version" aria-labelledby="nv-v-derniere">
@@ -183,10 +199,7 @@ export default function Nouveautes({ admin, surRetour }: Props) {
               <Rubriques v={v} />
             </details>
           ) : (
-            <p key={v.numero} className="reglages-carte nv-note">
-              <b>Version {v.numero}</b> · {v.date.toLowerCase()}.{' '}
-              {v.resume && <TexteMd texte={v.resume} />}
-            </p>
+            <NoteVersion key={v.numero} v={v} />
           ),
         )}
       </div>

@@ -3,7 +3,8 @@
 //
 // Format lu (celui de CHANGELOG.md) :
 //   texte d'introduction (avant la première version) ;
-//   « ## 0.7.2 — date » : une version (« non publiée » dans la date : version jamais publiée) ;
+//   « ## 0.7.2 — date » : une version (« non publiée » dans la date : version jamais publiée ;
+//   « en cours » : version en préparation, montrée à part, au-dessus de la dernière version publiée) ;
 //   paragraphe sous la version : résumé ;
 //   « ### Rubrique » ; « - élément » ; « - **Titre** : texte » ; « (#47) » : ticket ;
 //   « ␣␣- détail » : sous-liste de l'élément précédent. Le reste (« --- », titre « # ») est ignoré.
@@ -36,6 +37,8 @@ export interface VersionNouveautes {
   /** Date lisible par les machines (élément <time>), quand la date du CHANGELOG en contient une. */
   dateIso?: string
   publiee: boolean
+  /** Version en préparation (« ## 0.7.3 — en cours ») : ni publiée, ni « Dernière ». */
+  enCours: boolean
   resume?: string
   rubriques: RubriqueNouveautes[]
 }
@@ -101,7 +104,11 @@ export function lireChangelog(md: string): Nouveautes {
     let m: RegExpExecArray | null
     if ((m = /^##\s+(\S+)\s*(?:[—–-]\s*(.*))?$/.exec(ligne))) {
       const date = majuscule((m[2] ?? '').trim())
-      version = { numero: m[1], date, dateIso: dateIso(date), publiee: !/non publiée/i.test(date), rubriques: [] }
+      const enCours = /en cours/i.test(date)
+      version = {
+        numero: m[1], date, dateIso: dateIso(date), publiee: !enCours && !/non publiée/i.test(date), enCours,
+        rubriques: [],
+      }
       versions.push(version)
       rubrique = undefined
       dernier = undefined

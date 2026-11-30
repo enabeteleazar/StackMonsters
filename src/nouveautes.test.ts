@@ -5,6 +5,7 @@ import { lireChangelog, nombreElements, NOUVEAUTES, pourLecteur, typeRubrique, t
 
 const tous = (n: Nouveautes) => n.versions.flatMap((v) => v.rubriques.flatMap((r) => r.elements))
 const texteDe = (n: Nouveautes) => JSON.stringify(n)
+const version = (n: Nouveautes, numero: string) => n.versions.find((v) => v.numero === numero)!
 
 describe('Nouveautés : lecture de CHANGELOG.md', () => {
   it('le bundle embarque CHANGELOG.md tel quel (aucune double saisie)', () => {
@@ -14,11 +15,16 @@ describe('Nouveautés : lecture de CHANGELOG.md', () => {
 
   it('versions dans l’ordre du fichier, avec dates et résumé', () => {
     expect(NOUVEAUTES.intro).toMatch(/de la plus récente à la plus ancienne/)
-    expect(NOUVEAUTES.versions.map((v) => v.numero)).toEqual(['0.7.2', '0.7.1', '0.7.0'])
-    const [v072, v071, v070] = NOUVEAUTES.versions
+    expect(NOUVEAUTES.versions.map((v) => v.numero)).toEqual(['0.7.3', '0.7.2', '0.7.1', '0.7.0'])
+    const [v073, v072, v071, v070] = NOUVEAUTES.versions
+    // Version en préparation : ni publiée, sans date ; la 0.7.2 reste la dernière version publiée.
+    expect(v073).toMatchObject({ date: 'En cours', enCours: true, publiee: false, rubriques: [] })
+    expect(v073.dateIso).toBeUndefined()
+    expect(NOUVEAUTES.versions.filter((v) => !v.enCours)[0]).toBe(v072)
     expect(v072.date).toBe('30 novembre 2026')
     expect(v072.dateIso).toBe('2026-11-30')
     expect(v072.publiee).toBe(true)
+    expect(v072.enCours).toBe(false)
     expect(v072.resume).toMatch(/^Cette version regroupe/)
     expect(v071.publiee).toBe(false)
     expect(v071.rubriques).toEqual([])
@@ -27,7 +33,7 @@ describe('Nouveautés : lecture de CHANGELOG.md', () => {
   })
 
   it('titre en gras avant « : », tickets retirés du texte, sous-liste en détails', () => {
-    const [v072] = NOUVEAUTES.versions
+    const v072 = version(NOUVEAUTES, '0.7.2')
     const lecteur = v072.rubriques.find((r) => r.titre === 'Lecteur de code-barres')!
     expect(lecteur.elements[0]).toEqual({
       type: 'nouveaute', titre: 'Lampe', tickets: ['#47'], details: [],
@@ -63,14 +69,14 @@ describe('Nouveautés : rubrique Coulisses réservée à l’administration', ()
     expect(membre.versions.flatMap((v) => v.rubriques).some((r) => r.type === 'coulisses')).toBe(false)
     expect(texteDe(membre)).not.toMatch(/Coulisses|Vite 8|Notification de test|#25|#31/)
     // Le reste est intact : nouveautés, corrections et « à savoir » sont visibles par tous.
-    expect(nombreElements(membre.versions[0])).toBe(nombreElements(NOUVEAUTES.versions[0]) - 3)
+    expect(nombreElements(version(membre, '0.7.2'))).toBe(nombreElements(version(NOUVEAUTES, '0.7.2')) - 3)
     expect(tous(membre).some((e) => e.type === 'a-savoir')).toBe(true)
     expect(tous(membre).some((e) => e.type === 'correction')).toBe(true)
   })
 
   it('visible pour un admin', () => {
     const admin = pourLecteur(NOUVEAUTES, true)
-    const coulisses = admin.versions[0].rubriques.find((r) => r.type === 'coulisses')!
+    const coulisses = version(admin, '0.7.2').rubriques.find((r) => r.type === 'coulisses')!
     expect(coulisses.titre).toBe('Coulisses (sans effet visible)')
     expect(coulisses.elements.map((e) => e.texte)).toEqual([
       expect.stringMatching(/^Outils de construction/),
@@ -83,5 +89,13 @@ describe('Nouveautés : rubrique Coulisses réservée à l’administration', ()
     const n = lireChangelog('## 1.0 — 1 janvier 2027\n\n### Coulisses\n- Interne.\n')
     expect(pourLecteur(n, false).versions).toEqual([{ ...n.versions[0], rubriques: [] }])
     expect(nombreElements(pourLecteur(n, true).versions[0])).toBe(1)
+  })
+})
+
+describe('Nouveautés : version « en cours »', () => {
+  it('reconnue dans le CHANGELOG, sans être publiée', () => {
+    const n = lireChangelog('## 2.0 — en cours\n\nEn préparation.\n\n## 1.0 — 1 janvier 2027\n\n### Wiki\n- Ajout.\n')
+    expect(n.versions.map((v) => [v.numero, v.enCours, v.publiee])).toEqual([['2.0', true, false], ['1.0', false, true]])
+    expect(n.versions[0].resume).toBe('En préparation.')
   })
 })
