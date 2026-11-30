@@ -954,7 +954,7 @@ test('message à tous : la popup s’affiche aussi à la réception, appli déj�
   await nav(page, 'Réglages').click()
   await page.getByRole('button', { name: 'Administration' }).click()
   await page.getByRole('tab', { name: 'Message' }).click()
-  await page.getByLabel('Titre du message').fill('Info du jour')
+  await page.getByLabel('Titre du message', { exact: true }).fill('Info du jour')
   await page.getByLabel('Message à tous les membres').fill(texte)
   page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Envoyer à tous' }).click()
