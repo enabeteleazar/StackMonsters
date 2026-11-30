@@ -1,0 +1,84 @@
+import { defineConfig, devices } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
+
+// Copie de playwright.config.ts pour la recette 0.7.1 (SM-020) : deux plateformes, et vite lancé sans « pnpm exec »
+// (pnpm 11 tente une réinstallation des modules, refusée sans terminal : ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY).
+
+// Une base dédiée est obligatoire : ces tests créent et suppriment des comptes.
+const base = process.env.E2E_DATABASE_URL
+if (!base) throw new Error('E2E_DATABASE_URL manquante : utiliser une base jetable, jamais la production.')
+
+// Journal de l'API (les tests y lisent les codes de connexion). Il est vidé par la commande du serveur, au démarrage
+// d'uvicorn, une seule fois par suite : pas ici, car cette config est relue par chaque processus de test (et par le
+// nouveau processus lancé après un échec), ce qui effaçait le journal en cours de suite (#36).
+const JOURNAL_API = 'e2e-results/api.log'
+mkdirSync('e2e-results', { recursive: true })
+
+const python = process.env.E2E_PYTHON ?? 'python'
+// Build de l'appli pour les parcours PWA : dans e2e-results/ (ignoré par git et par la surveillance de Vite).
+const SORTIE_PWA = 'e2e-results/pwa'
+
+export default defineConfig({
+  testDir: 'e2e',
+  testMatch: '*.e2e.ts',
+  outputDir: process.env.RECETTE_SORTIE ?? 'test-results',
+  workers: 1,
+  retries: process.env.CI ? 1 : 0,
+  // Animations réduites (l'appli respecte prefers-reduced-motion) : les fumées floutées et animées en boucle de
+  // l'accueil et de la connexion rendaient chaque image coûteuse dans Chromium sans écran ; sur une machine chargée,
+  // Playwright attendait jusqu'à 12 s qu'un bouton soit « stable », et les parcours à plusieurs comptes dépassaient
+  // les 30 s par test (échecs intermittents, par exemple « signaler un membre » au clic sur l'onglet Membres).
+  // Trace gardée seulement en cas d'échec : de quoi analyser une instabilité sans ralentir les passages verts
+  // (« --trace off » en ligne de commande la désactive).
+  use: { baseURL: 'http://127.0.0.1:5273', reducedMotion: 'reduce', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  // Recette 0.7.1 (SM-020) : mobile (Pixel 7, profil habituel) et ordinateur (Chromium 1366×768).
+  // iPhone WebKit : navigateur téléchargé, mais bibliothèques système absentes (installation sudo requise).
+  // Ordinateur : au-delà de 1024 px avec souris, l'appli affiche volontairement l'écran « Site développé pour mobile »
+  // (déjà le cas en 0.7.0) ; 1366×768 ne vérifie donc que cet écran. Les parcours tournent sur Chromium desktop en
+  // fenêtre de 1024×768 (souris, pas de tactile), seule façon d'utiliser l'appli sur ordinateur.
+  projects: [
+    { name: 'mobile-pixel7', use: { ...devices['Pixel 7'] }, testIgnore: /ordinateur/ },
+    { name: 'desktop-1366', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } }, testMatch: /ordinateur\.e2e\.ts/ },
+    { name: 'desktop-1024', use: { ...devices['Desktop Chrome'], viewport: { width: 1024, height: 768 } }, testIgnore: /ordinateur/ },
+  ],
+  webServer: [
+    {
+      // Base e2e remise à zéro AVANT le démarrage de l'API (scripts/reinit_e2e.py, garde-fou : locale, « sm_e2e » ou
+      // « e2e_… » seulement ; un refus empêche la suite de démarrer) : ordre garanti, indépendant de Playwright.
+      // « > » vide le journal au démarrage d'uvicorn.
+      command: `${python} scripts/reinit_e2e.py && ${python} -m uvicorn api.index:app --host 127.0.0.1 --port 8055 > ${JOURNAL_API} 2>&1`,
+      url: 'http://127.0.0.1:8055/auth/moi',
+      ignoreHTTPSErrors: true,
+      reuseExistingServer: false,
+      env: {
+        DATABASE_URL: base,
+        AUTH_DEV: '1',
+        RESEND_API_KEY: '',
+        SESSION_SECRET: 'e2e-session-secret',
+        OWNER_EMAIL: 'proprietaire-e2e@example.com',
+        // Tous les comptes de test viennent de 127.0.0.1 : les limites par IP les bloqueraient.
+        SM_COMPTES_MAX_IP_JOUR: '1000',
+        SM_COMPTES_MAX_HEURE: '1000',
+        // Notification de test (#31) : active ici comme en Preview (absente en production : route 404, bouton caché).
+        NOTIF_TEST_ACTIVE: '1',
+        SM_DEMANDES_MAX_HEURE: '1000',
+        SM_DEMANDES_MAX_IP: '1000',
+        SM_DEMANDES_MAX_IP_JOUR: '1000',
+        SM_VERIFICATIONS_MAX_IP: '1000',
+      },
+    },
+    {
+      command: 'node_modules/.bin/vite --host 127.0.0.1 --port 5273 --strictPort',
+      url: 'http://127.0.0.1:5273',
+      reuseExistingServer: false,
+    },
+    {
+      // Appli construite comme en production (service worker actif, version sm-<hash>) pour les parcours PWA hors
+      // ligne (#38) : le serveur de développement n'enregistre pas le service worker. Même proxy /api que ci-dessus.
+      command: `node_modules/.bin/vite build --outDir ${SORTIE_PWA} --emptyOutDir --logLevel warn && node_modules/.bin/vite preview --outDir ${SORTIE_PWA} --host 127.0.0.1 --port 5274 --strictPort`,
+      url: 'http://127.0.0.1:5274',
+      reuseExistingServer: false,
+      timeout: 180_000,
+    },
+  ],
+})

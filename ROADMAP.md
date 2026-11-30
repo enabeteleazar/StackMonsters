@@ -2,6 +2,39 @@
 
 > Feuille de route produit proposée pour STACKMONSTERS. Les versions représentent des étapes de livraison et non des dates garanties. L'ordre pourra évoluer selon les retours, les contraintes techniques et les priorités de sécurité.
 
+## Prochaines versions (plan du 22 novembre 2026)
+
+Ce plan remplace l'ordre des sections historiques ci-dessous pour les prochaines livraisons. Les tâches sont suivies
+dans le [tableau GitHub « STACKMONSTERS - Roadmap & Suivi »](https://github.com/users/enabeteleazar/projects/6) (colonnes Backlog, À faire, En cours, En test,
+Terminé ; jalons `0.7.0`, `0.7.1`, `0.8.0`), qui remplace l'ancien fichier `TODO.md`.
+
+### v0.7.0 — Mise en ligne lundi 23 novembre 2026
+Tickets [#21](https://github.com/enabeteleazar/StackMonsters/issues/21), [#22](https://github.com/enabeteleazar/StackMonsters/issues/22), [#23](https://github.com/enabeteleazar/StackMonsters/issues/23), [#24](https://github.com/enabeteleazar/StackMonsters/issues/24).
+- Échanges entre collectionneurs : doubles et canettes recherchées, partage réglable, mise en relation, messagerie,
+  « Valider l'échange » (−1 / +1) et « Signaler ».
+- Collection allégée (onglets Possédées / Recherchées, filtres), doublon ajouté automatiquement au scan, badge « Possédée ».
+- Administration (comptes, fiches signalées et proposées, membres signalés, message à tous).
+- Notifications système (Web Push) et popups dans l'appli.
+- Boîte de contact : `contact@stackmonsters.fr` reçu par Resend et transféré vers la boîte du propriétaire.
+
+### v0.7.1 — Corrections de bugs
+- Retours de la mise en ligne (notifications, barre du bas et popups sur iPhone).
+- [ ] [#3](https://github.com/enabeteleazar/StackMonsters/issues/3) — Suppression du compte par le membre lui-même : réafficher le bouton des Réglages (aujourd'hui masqué, demande par e-mail).
+- [ ] [#9](https://github.com/enabeteleazar/StackMonsters/issues/9) — Propositions de fiches : ne pas présenter une fiche « à vérifier » comme validée aux autres membres ; décider pour l'auteur (non enregistré aujourd'hui).
+- [ ] [#25](https://github.com/enabeteleazar/StackMonsters/issues/25) — Envoi depuis `contact@stackmonsters.fr` : répondre aux clients depuis l'adresse où ils écrivent.
+
+### v0.8.0 — Confiance et partage
+- [ ] **P0 · [#1](https://github.com/enabeteleazar/StackMonsters/issues/1)** — Auditer et renouveler les secrets (mot de passe Neon, clés Resend, `SESSION_SECRET`).
+- [ ] **P1 · [#16](https://github.com/enabeteleazar/StackMonsters/issues/16)** — Sauvegarde automatique de la base et restauration testée.
+- [ ] [#26](https://github.com/enabeteleazar/StackMonsters/issues/26) — Notifications des échanges sur l'écran verrouillé (appli fermée), en plus des popups.
+- [ ] [#27](https://github.com/enabeteleazar/StackMonsters/issues/27) — Fusionner deux fiches du Wiki qui décrivent la même canette (codes, collections, historique).
+- [ ] **P4 · [#14](https://github.com/enabeteleazar/StackMonsters/issues/14)** — Liste partageable « Mes doubles / Je cherche » avec QR code.
+
+### Plus tard (Backlog)
+- [#6](https://github.com/enabeteleazar/StackMonsters/issues/6) plusieurs photos par canette, [#7](https://github.com/enabeteleazar/StackMonsters/issues/7) historique des opérations, [#11](https://github.com/enabeteleazar/StackMonsters/issues/11) parcours après le scan,
+  [#12](https://github.com/enabeteleazar/StackMonsters/issues/12) statistiques avancées, [#13](https://github.com/enabeteleazar/StackMonsters/issues/13) badges et niveaux.
+- [#28](https://github.com/enabeteleazar/StackMonsters/issues/28) bourse d'échange (petites annonces sans argent), [#29](https://github.com/enabeteleazar/StackMonsters/issues/29) échange suivi de bout en bout et réputation.
+
 ## Vision du produit
 
 Construire une application fiable pour inventorier, organiser et enrichir une collection de canettes Monster Energy, avec un catalogue de références partagé et, à terme, des fonctions de progression et de partage communautaire.

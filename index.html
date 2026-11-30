@@ -12,6 +12,9 @@
   <title>StackMonsters — collection Monster</title>
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icon-180.png" />
+  <!-- Navigateur trop ancien pour le build (avant Safari 16.4 / Chrome 111) : message au lieu d'une page blanche.
+       Script classique à part (la CSP refuse les scripts inline), avant celui de l'appli. -->
+  <script src="/navigateur.js"></script>
 </head>
 <body>
   <!-- Affiché seulement sur ordinateur (voir .seulement-mobile dans src/styles.css) : l'appli est faite pour mobile

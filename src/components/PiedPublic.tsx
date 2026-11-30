@@ -1,7 +1,7 @@
 import { Zap } from 'lucide-react'
 import LienInstagram from './LienInstagram'
 
-/** Pied de page de l'accueil public : signature, lien Instagram, mentions et crédit de la photo. */
+/** Pied de page de l'accueil public : signature, lien Instagram, mentions, crédits de la photo et du son. */
 export default function PiedPublic() {
   return (
     <footer className="accueil-public-pied">
@@ -20,6 +20,10 @@ export default function PiedPublic() {
         ,{' '}
         <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">
           CC BY-SA 4.0
+        </a>
+        . Son d'ouverture de canette : Joseph SARDIN –{' '}
+        <a href="https://lasonotheque.org/" target="_blank" rel="noreferrer">
+          LaSonotheque.org
         </a>
         . <a href="#confidentialite">Confidentialité</a>
       </p>

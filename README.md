@@ -47,9 +47,10 @@ par JavaScript : une faille XSS ne pourrait plus le voler.
   le cookie (même date de connexion), puis efface `localStorage`.
 - PWA : le front ne voit plus le jeton ; il garde dans `localStorage` un simple indicateur « session
   ouverte » (aucun secret) pour démarrer hors ligne et choisir l'écran d'accueil. Le service worker
-  ne change pas : les requêtes `/api` de même origine emportent le cookie, et la liste mise en cache reste
-  lisible hors ligne ; la déconnexion continue de vider ce cache. `GET /api/auth/moi` reste la seule
-  vérification de session au démarrage.
+  doit alors changer de clé : aujourd'hui (#38) il range la liste et les photos sous l'empreinte du jeton
+  `Bearer` et ne garde rien sans lui ; avec le cookie, il faudra un identifiant de session non secret,
+  posé par le front (par exemple avec l'indicateur ci-dessus), et garder la purge à la déconnexion et au
+  changement de compte. `GET /api/auth/moi` reste la seule vérification de session au démarrage.
 - Sur iOS, une PWA installée a son propre stockage : la session y est déjà séparée de Safari, cookie ou
   non ; aucune différence pour l'utilisateur.
 
@@ -62,7 +63,7 @@ purgées après 24 h). Au-delà : réponse `429` avec `Retry-After` (secondes av
 | Demandes de code par adresse e-mail | 5 | 1 h |
 | Essais par code | 5 | durée du code (10 min) |
 | Demandes de code par IP | 20 / 60 (`SM_DEMANDES_MAX_IP`, `SM_DEMANDES_MAX_IP_JOUR`) | 1 h / 24 h |
-| Vérifications de code par IP | 60 | 1 h |
+| Vérifications de code par IP | 60 (`SM_VERIFICATIONS_MAX_IP`) | 1 h |
 | Nouveaux comptes par IP | 5 (`SM_COMPTES_MAX_IP_JOUR`) | 24 h |
 | Nouveaux comptes, tous visiteurs | 30 (`SM_COMPTES_MAX_HEURE`) | 1 h |
 | Demandes de code, tous visiteurs | 300 (`SM_DEMANDES_MAX_HEURE`) | 1 h |
@@ -90,12 +91,50 @@ pas le code, utilisable depuis une autre IP ou plus tard tant qu'il n'a pas expi
   Les autres seuils sont des constantes de `api/index.py`.
 
 ### Suppression du compte
-Bouton « Supprimer mon compte » des Réglages **masqué pour tous** (`SUPPRESSION_COMPTE_VISIBLE` dans
-`Settings.tsx`) ; la politique de confidentialité renvoie vers l'adresse de contact. Une fois rétabli, il ouvre un panneau qui détaille les conséquences ; il faut y saisir
+Réglages → « Supprimer mon compte » (membres seulement, jamais le compte propriétaire ; réaffiché en 0.7.1, #3) ouvre un panneau qui détaille les conséquences ; il faut y saisir
 l'adresse du compte. L'API (`DELETE /api/auth/compte`, corps `{"confirmation": "<adresse>"}`) vérifie elle
-aussi cette adresse (422 sinon) et refuse le compte `OWNER_EMAIL` (403). Effacés immédiatement, dans une
-transaction : le compte, la collection (notes et photos comprises), toutes les sessions (tous les appareils)
-et les codes de connexion en cours ; le front vide ensuite la copie hors ligne de l'appareil.
+aussi cette adresse (422 sinon) et refuse le compte `OWNER_EMAIL` (403). Un membre visé par un signalement
+**non traité** (Administration → Membres) reçoit 409 avec un message qui l'invite à écrire à l'adresse de contact :
+la suppression effacerait le signalement et la conversation avant l'examen (décision d'Eleazar, 23/11 ; politique
+de confidentialité à jour). Une fois le signalement traité, la suppression redevient possible.
+
+**Délai de grâce de 30 jours** (#3, SM-019, décision d'Eleazar du 28/11 : la prod n'a pas de sauvegarde, une
+suppression par erreur serait irrattrapable ; migration 23, `users.suppression_prevue_le TIMESTAMPTZ NULL`).
+La demande (200, `{"suppression_prevue_le": "<ISO 8601>"}`) n'efface rien : dans une transaction, elle fixe la
+date d'effacement à maintenant + 30 jours (une nouvelle demande ne la repousse pas), révoque toutes les sessions
+(tous les appareils), efface les codes en cours et passe les échanges non terminés (`signalee`, `demandee`,
+`acceptee`) à `annulee` ; le front vide ensuite la copie hors ligne de l'appareil (#38). Pendant le délai :
+- les autres membres ne voient plus rien du compte : ni ses doubles (compteur et filtre « doubles »), ni ses
+  recherches, ni aucun échange avec lui, même terminé ou fermé, ni ses messages (404), et aucune nouvelle mise en
+  relation ; il ne reçoit plus les messages à tous ;
+- le membre se reconnecte normalement par code (une « réinscription » avec la même adresse est la même
+  reconnexion : la ligne `users` existe, aucun doublon). `POST /api/auth/verification` et `GET /api/auth/moi`
+  renvoient `suppression_prevue_le` ; le front n'affiche alors que l'écran « Ton compte sera supprimé le
+  JJ/MM/AAAA » (« Annuler la suppression », « Me déconnecter »). Côté serveur, toute autre route répond **403**
+  `suppression du compte programmée` ; seules restent ouvertes `GET /api/auth/moi`,
+  `POST /api/auth/annuler-suppression`, `/api/auth/deconnexion`, `/api/auth/deconnexion-partout` et
+  `/api/auth/renouveler` ;
+- `POST /api/auth/annuler-suppression` remet `suppression_prevue_le` à NULL : tout redevient visible, sauf les
+  échanges annulés lors de la demande, qui le restent.
+
+**Purge définitive** (`purger_comptes()` dans `api/index.py`) : les comptes dont la date est passée sont effacés,
+un par transaction, exactement comme avant : le compte, la collection (notes et photos comprises), les sessions,
+recherches, échanges, messages et abonnements (ON DELETE CASCADE) et les codes de connexion. Idempotente (relancée,
+elle ne trouve plus rien ; `FOR UPDATE SKIP LOCKED` si deux lancements se croisent), jamais pour `OWNER_EMAIL`.
+Une connexion après la date mais avant la purge efface d'abord l'ancien compte, puis en crée un neuf ; une session
+ouverte pendant le délai cesse de valoir à la date.
+- **Vercel Cron**, quotidien à 03:00 UTC (`crons` dans `vercel.json`) : `GET /api/cron/purge-comptes`, protégé par
+  `Authorization: Bearer <CRON_SECRET>` (en-tête envoyé par Vercel quand la variable existe) ; 401 sans le bon
+  en-tête, 503 si `CRON_SECRET` n'est pas configurée (rien n'est effacé). Réponse : `{"effaces": n}`. Vercel ne
+  lance les crons que sur le déploiement de **production**.
+- **Lancement manuel** : la même route avec l'en-tête (`curl -H "Authorization: Bearer $CRON_SECRET" …`), ou, sur
+  une base locale ou de test, `DATABASE_URL=… .venv/bin/python scripts/purger_comptes.py` (`--liste` : compte
+  seulement). Le script passe par le garde-fou `scripts/garde_prod.py` et refuse la base de production.
+- **Variable à créer en Production à la sortie** : `CRON_SECRET` (chaîne aléatoire d'au moins 16 caractères,
+  par exemple `openssl rand -hex 32`), par Hedy avec l'accord d'Eleazar. Facultative en Preview (cron inactif ;
+  utile seulement pour tester la route à la main).
+
+La suppression par le propriétaire (Administration → Comptes) reste **immédiate**, sans délai de grâce.
 Le Wiki n'est pas touché : ses fiches, photos données, propositions et signalements n'ont jamais été liés
 à un compte (aucun auteur enregistré), ils restent donc, anonymes. Ne sont pas non plus liés au compte : les
 compteurs anti-abus (empreintes d'IP, 24 h) et les empreintes d'IP des connexions uniques (13 mois).
@@ -127,7 +166,7 @@ API, la fenêtre montre le geste Partager → « Sur l'écran d'accueil » → �
   (`GET /api/cans/{ean}/photo`). Un `PUT /api/cans` sans champ `photo` conserve la photo existante.
 
 ## Échanges, étape 1 : doubles et recherchées
-Branche `market` (idée 1 des échanges entre collectionneurs, voir `TODO.md`). Aucun contact entre membres :
+Branche `market` (idée 1 des échanges entre collectionneurs ; suite dans le [tableau GitHub](https://github.com/users/enabeteleazar/projects/6), tickets #26, #28, #29). Aucun contact entre membres :
 seulement des compteurs anonymes.
 - **Doubles** : toute canette de la collection en 2 exemplaires ou plus compte comme double, sans rien
   proposer canette par canette ; seul l'interrupteur des Réglages décide (voir plus bas). La colonne
@@ -237,12 +276,34 @@ La photo de canette dans `public/images/` provient de Wikimedia Commons et est a
 
 Photos sous licence [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/).
 
+## Son de lecture du scanner
+Son d'ouverture de canette : Joseph SARDIN – [LaSonotheque.org](https://lasonotheque.org/) (« Canette de soda,
+ouverture », ID 0116), « Gratuit et Libre de droits » (équivalent CC0, usage commercial permis, crédit facultatif,
+donné par courtoisie, aussi dans le pied de l'accueil public).
+
+`src/assets/ouverture-canette.wav` (#50) est joué à chaque lecture confirmée (`src/scanner.ts`). Seule la version
+préparée est versionnée ; l'original (WAV mono 16 bits 44,1 kHz, 0,73 s, 65 496 o, SHA-256 `5c578abc…bf987f43`)
+n'est pas dans le dépôt. Préparation (ffmpeg statique, build N-129349) :
+```bash
+ffmpeg -i canette-ouverture-0116-lasonotheque.wav -af "atrim=start_sample=3925:end_sample=30385,\
+asetpts=PTS-STARTPTS,afade=t=in:d=0.001,afade=t=out:st=0.54:d=0.06,volume=-5dB" \
+  -ac 1 -ar 44100 -c:a pcm_s16le -map_metadata -1 -fflags +bitexact -flags:a +bitexact ouverture-canette.wav
+```
+- Début à 89 ms (1,8 ms avant l'attaque : silence initial coupé, clic de la languette gardé), 0,600 s gardées : le
+  craquement et le pschitt, puis le claquement de la languette et le pétillement ; fondu de 60 ms sur la fin, déjà
+  sous −45 dB.
+- Niveau : −5 dB, soit le même niveau perçu que l'ancien bip (RMS pondéré K, UIT-R BS.1770, de la fenêtre de
+  100 ms la plus forte : −14,2 dB pour les deux) ; crête à −5 dBFS.
+- 44,1 kHz gardés : 38 % de l'énergie du pschitt est au-dessus de 11 kHz, qu'un passage à 22,05 kHz supprimerait
+  (son étouffé). WAV PCM (52 964 o) : aucun délai de décodage, lu partout par Web Audio comme par `<audio>`.
+
 ## Boîte de contact (e-mails des clients)
 Tout le courrier de `stackmonsters.fr` (dont **`contact@stackmonsters.fr`, l'adresse affichée par l'appli**, `CONTACT`
 dans `src/config.ts`) et de `mail.stackmonsters.fr` (dont `contact@mail.stackmonsters.fr`, l'ancienne) arrive chez Resend. DNS chez IONOS :
 - `mail.stackmonsters.fr` (envoi et réception) : **MX** `mail` → `inbound-smtp.eu-west-1.amazonaws.com` (priorité 10) ;
 - `stackmonsters.fr` (réception seule dans Resend, aucune boîte IONOS) : **MX** `@` → `receive-euw1.forge.rmta.net`
-  (priorité 9, les MX IONOS ont été retirés) et **TXT** `resend._domainkey` (DKIM). Le SPF IONOS reste en place.
+  (priorité 9, les MX IONOS ont été retirés) et **TXT** `resend._domainkey` (DKIM). Aucun SPF ni DMARC sur le
+  domaine au 28 novembre 2026 (relevé DNS public).
 - Les e-mails reçus sont visibles dans Resend → Emails → **Receiving**.
 - Transfert automatique : Resend appelle `POST /api/mail/entrant` (webhook, événement `email.received`). La route
   vérifie la signature Svix (`RESEND_WEBHOOK_SECRET`, `whsec_…`, 5 minutes de tolérance), relit le contenu et les
@@ -252,8 +313,30 @@ dans `src/config.ts`) et de `mail.stackmonsters.fr` (dont `contact@mail.stackmon
   recopiées jusqu'à 30 Mo ; au-delà, le message le signale.
 - Webhook à créer dans Resend (Webhooks → Add) vers `https://stackmonsters.fr/api/mail/entrant`, événement
   `email.received` ; son secret va dans la variable Vercel `RESEND_WEBHOOK_SECRET`.
-- Répondre depuis l'adresse de contact : dans Gmail, « Envoyer des e-mails en tant que » avec le SMTP de Resend
-  (`smtp.resend.com`, port 465, utilisateur `resend`, mot de passe : une clé d'API Resend dédiée à l'envoi).
+
+### Répondre depuis `contact@stackmonsters.fr` (#25, en attente des manipulations d'Eleazar)
+Aujourd'hui l'envoi n'est activé dans Resend que pour `mail.stackmonsters.fr`. Pour que les réponses manuelles
+depuis Gmail partent de `contact@stackmonsters.fr` (« Envoyer des e-mails en tant que » + SMTP Resend), il faut
+uniquement de la configuration, faite par Eleazar : aucun code, et l'application n'envoie rien de nouveau.
+Fiche pas à pas : [`docs/repondre-depuis-contact.md`](docs/repondre-depuis-contact.md) (Resend, IONOS, clé SMTP,
+Gmail, test). DNS à ajouter (valeurs de Resend prioritaires, rien à modifier ni supprimer, aucun SPF sur `@`) :
+
+| Type | Nom | Valeur | Priorité |
+|---|---|---|---|
+| MX | `send` | `feedback-smtp.eu-west-1.amazonses.com` | 10 |
+| TXT | `send` | `v=spf1 include:amazonses.com ~all` | |
+| TXT | `_dmarc` | `v=DMARC1; p=none;` | |
+
+Contrôle en lecture seule (DNS public) : `scripts/verifier_dns_contact.sh`. Validation finale : « Afficher
+l'original » d'un e-mail de test montre `spf=pass`, `dkim=pass` et `dmarc=pass` pour `contact@stackmonsters.fr`.
+
+## Nouveautés (Réglages)
+Réglages → **Nouveautés** (tous les membres connectés) : page générée depuis `CHANGELOG.md`, inclus dans le bundle au
+build (`src/nouveautes.ts`, import `?raw`) et donc disponible hors ligne. Modifier `CHANGELOG.md` suffit, sans autre
+saisie. Format attendu : `## version — date`, `### Rubrique`, `- **Titre** : texte (#ticket)`, sous-listes indentées.
+La rubrique `### Coulisses…` n'est montrée qu'au propriétaire (statut donné par la réponse de `/api/stats` dans
+les Réglages) ; c'est un masquage d'interface : ce contenu n'est pas confidentiel et reste dans le bundle.
+`### Compatibilité` est classée « À savoir », visible par tous.
 
 ## Administration (propriétaire)
 Réglages → **Administration** (visible seulement pour `OWNER_EMAIL`, routes `/api/admin/*` en 403 pour les autres),
@@ -262,7 +345,9 @@ migration 20 :
   30 jours), canettes, signalements reçus. **Bloquer** (`POST …/{id}/blocage`, colonne `users.bloque`) : sessions
   et abonnements aux notifications effacés, plus aucun code de connexion envoyé (même réponse qu'avant, rien n'est
   révélé) et un code déjà reçu est refusé (403 « compte bloqué ») ; **Débloquer** rétablit l'accès.
-  **Supprimer** (`DELETE …/{id}`, adresse à recopier) : comme la suppression par le membre lui-même. Le compte
+  **Supprimer** (`DELETE …/{id}`, adresse à recopier) : efface les mêmes données que la purge d'une suppression
+  demandée par le membre, mais **immédiatement**, sans délai de grâce. Un compte dont le membre a demandé la
+  suppression porte la mention « Suppression programmée le JJ/MM/AAAA » (`suppression_prevue_le`). Le compte
   propriétaire ne peut être ni bloqué ni supprimé.
 - **Fiches** : fiches signalées et fiches proposées (« à vérifier »), ouvertes dans la fiche du Wiki avec les outils
   de modération habituels.
@@ -271,6 +356,18 @@ migration 20 :
   (`GET /api/annonce`, `POST /api/annonce/{id}/vue`, colonne `users.annonce_vue` ; jamais pour l'auteur ni pour un
   compte créé après ; les 20 derniers restent aussi dans Échanges → Notifications, hors pastille), et notification système sur les appareils abonnés (Réglages → **Notifications** ;
   `POST /api/push/abonnement`, table `abonnements_push`). Les abonnements expirés (404/410) sont effacés à l'envoi.
+- **Notification de test** (onglet Message, « M'envoyer une notification de test », `POST /api/admin/push/test`).
+  **Seulement si `NOTIF_TEST_ACTIVE=1`** (variable posée en Preview uniquement, décision d'Eleazar du 23/11). Sans elle
+  (production), la route répond 404 à tous et le bouton est caché (`notif_test` dans `GET /api/admin/annonces`) :
+  envoyée uniquement aux appareils abonnés du compte propriétaire, rien dans `annonces` (ni popup ni historique chez
+  les membres). Résultat affiché : nombre d'appareils atteints, services en échec avec leur code (Apple, Google,
+  Mozilla…), abonnements expirés retirés ; « Aucun appareil abonné sur ce compte » s'il n'y en a pas.
+- **Message d'accueil des nouveaux comptes** (#34, onglet Message, migration 22) : titre (60 caractères), texte
+  (1 000), interrupteur « Actif » ; `GET`/`PUT /api/admin/accueil`, table `accueil` à une ligne. Désactivé par
+  défaut (texte provisoire proposé, jamais montré). Actif, il s'affiche en popup une seule fois par compte, tous
+  appareils confondus (`GET /api/accueil`, `POST /api/accueil/vu`, colonne `users.accueil_vu`), avant l'invitation à
+  installer, les messages à tous et les popups d'échange. Les comptes créés avant la migration 22 ont
+  `accueil_vu = true` (défaut de la colonne) et ne le voient pas. Aucune notification système, rien dans Notifications.
 - **Notifications (Web Push)** : dépendance `pywebpush`, clés VAPID dans `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`
   (secrète) et `VAPID_SUBJECT`. `scripts/generer_vapid.py` les crée dans `.env.local` sans les afficher ; les copier
   ensuite dans les variables d'environnement Vercel. Sans clés, seule la popup est envoyée. Sur iPhone, les
@@ -320,7 +417,8 @@ v0.4.1, qui ne savait plus créer de session ; la migration 13 rend ces colonnes
    affiche les commandes sans rien modifier ; `SANS_REDEPLOIEMENT=1` change seulement la variable
    (jour de release, avant `vercel --prod`). En local, le même réglage se fait dans `.env.local`.
 3. Variables d'environnement (voir `.env.example`) : `SESSION_SECRET`, `RESEND_API_KEY`,
-   `MAIL_FROM`, `OWNER_EMAIL`. Supprime `API_TOKEN`, devenu inutile.
+   `MAIL_FROM`, `OWNER_EMAIL`, `CRON_SECRET` (purge quotidienne des comptes supprimés, voir « Suppression du
+   compte »). Supprime `API_TOKEN`, devenu inutile.
    La page de maintenance n'affiche ni date ni compte à rebours : `VITE_MAINTENANCE_START_DATE` et
    `VITE_MAINTENANCE_TARGET_DATE` ne servent plus.
 4. Compte **Resend** pour l'envoi des codes. Configure `MAIL_FROM` avec une adresse d'un
@@ -336,9 +434,19 @@ Restauration d'une ancienne « Sauvegarde JSON » (export retiré de l'appli) da
 
 ## Développer
 ```bash
-export DATABASE_URL=postgresql://postgres:dev@127.0.0.1:55432/postgres
+export DATABASE_URL=postgresql://postgres@127.0.0.1:55432/postgres
 pnpm install && ./dev.sh      # http://localhost:5273 ; ./dev.sh --migrer applique d'abord les migrations
 ```
+Les URL de la base locale ne contiennent **pas de mot de passe** : libpq (donc psycopg) le lit dans `~/.pgpass`.
+Pour le conteneur `stackmonsters-test-pg`, crée ce fichier une fois, en y lisant la valeur du conteneur sans la
+recopier ailleurs (ni dans le dépôt, ni dans un `.env`) :
+```bash
+umask 077
+printf '127.0.0.1:55432:*:postgres:%s\n' \
+  "$(docker inspect stackmonsters-test-pg --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n 's/^POSTGRES_PASSWORD=//p')" >> ~/.pgpass
+chmod 600 ~/.pgpass
+```
+Le port publié est vu du conteneur comme la passerelle Docker (172.17.0.1) : le mot de passe est toujours exigé.
 Si Vite s'arrête sur `ENOSPC: System limit for number of file watchers reached`, la limite de fichiers surveillés du
 système est atteinte (VS Code et les autres outils ouverts en consomment beaucoup). Solution durable :
 ```bash
@@ -347,10 +455,45 @@ echo fs.inotify.max_user_watches=524288 | sudo tee /etc/sysctl.d/90-inotify.conf
 En attendant : `SM_POLLING=1 ./dev.sh` (les fichiers sont relus régulièrement au lieu d'être surveillés).
 Si tu utilises Neon, configure `DATABASE_URL` avec la chaîne de connexion actuelle de la branche choisie
 (Neon → **Connect**). `./dev.sh` vérifie la connexion avant de démarrer et signale les identifiants refusés.
+
+**Jamais la production en local.** Le 23/11/2026, `./dev.sh --migrer` lancé avec un `.env.local` qui pointait sur
+la production a appliqué une migration encore en cours d'écriture. Depuis, `./dev.sh` refuse de démarrer, et donc
+de migrer, sur la base de production (`scripts/garde_prod.py`, lancé avant toute connexion) :
+- sans déclaration, seules les bases **locales** passent : `localhost`, `127.x`, `::1`, socket Unix, nom de
+  conteneur sans point (`db`). Toute base distante est refusée ;
+- pour travailler sur une base distante (branche Neon de prévisualisation), déclare l'hôte de la prod dans
+  `.env.local`, jamais dans le dépôt : `SM_PROD_DB_HOST=ep-….eu-central-1.aws.neon.tech` (plusieurs hôtes possibles,
+  séparés par des virgules). La base est alors acceptée si aucun de ses hôtes n'est celui de la prod. Pour Neon et
+  Vercel Postgres (`*.vercel-storage.com`), la comparaison porte sur l'identifiant d'endpoint (`ep-…`), avec ou
+  sans `-pooler` ;
+- les hôtes sont lus dans l'URL (plusieurs hôtes, `?host=`, `?hostaddr=`), dans la forme mots-clés
+  (`host=… dbname=…`) et, à défaut, dans `PGHOST` / `PGHOSTADDR` ; une `DATABASE_URL` illisible est refusée ;
+- exception volontaire et ponctuelle : `SM_JE_VEUX_LA_PROD=1 ./dev.sh` (avertissement en rouge).
+Dans `.env.local`, mets chaque valeur entre **guillemets simples** (`DATABASE_URL='postgresql://…?sslmode=require&channel_binding=require'`) :
+`./dev.sh` lit le fichier comme un script shell, et un `&` non protégé coupe la ligne (la variable reste vide).
+Les migrations de production passent par `scripts/migrer_schema.py`, avec le feu vert d'Eleazar, pas par `./dev.sh`.
 En local, saisis un e-mail : le code s'affiche dans le terminal (ligne `[dev]`).
 Tests : `pnpm test` ; `TEST_DATABASE_URL=… python -m pytest tests` (jamais sur la production).
+
+**Bases de test : une par agent** (décision d'Eleazar, 24/11/2026). Dans le conteneur local `stackmonsters-test-pg`
+(port 55432), chacun lance pytest sur **sa** base, `test_<prénom>`, par exemple
+`TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55432/test_donald .venv/bin/python -m pytest -q tests`.
+- **Jamais deux pytest en même temps sur la même base.** Les tests vident et recréent des tables : deux lancements
+  simultanés se perturbent, avec des échecs au hasard (« connexion requise »…). C'est la cause probable des échecs
+  isolés observés le 23/11 (voir #36).
+- La base `postgres` du conteneur ne sert plus aux tests partagés.
+- Créer une nouvelle base dans ce conteneur reste soumis à l'accord d'Eleazar ; ne supprimer que la sienne.
+- Chaque agent travaille dans son propre `git worktree` (par exemple `../StackMonsters-donald`), pas dans l'arbre
+  commun : du code non commité ne doit jamais être chargé par le `./dev.sh` d'un autre (incident du 23/11).
+
 Bout en bout : `pnpm exec playwright install chromium`, migrer une base **jetable**, puis
 `E2E_DATABASE_URL=… E2E_PYTHON=.venv/bin/python pnpm exec playwright test`.
+**Une seule suite e2e à la fois sur la machine** : les ports 5273 et 8055 sont fixes, et il n'y a qu'une base e2e
+partagée, `sm_e2e`. Prévenir les autres avant d'en lancer une. Pas de base e2e par agent sans l'accord d'Eleazar.
+Elle est **remise à zéro automatiquement avant chaque suite**, juste avant le démarrage de l'API de test (`scripts/reinit_e2e.py` :
+schéma vidé puis toutes les migrations), sinon les compteurs anti-abus et les données des suites précédentes
+faussent les parcours. Garde-fou : refus, sans rien toucher, si la base n'est pas locale ou si son nom n'est pas
+`sm_e2e` ou `e2e_…`. La base doit seulement exister (créée une fois : `CREATE DATABASE sm_e2e`).
 
 ## Limites assumées
 - Les limites par IP ralentissent l'inscription en masse sans l'empêcher (réseaux de nombreuses IP) ; pas de

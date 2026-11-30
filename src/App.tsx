@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, Home, LayoutGrid, MessagesSquare, ScanLine, Settings2 } from 'lucide-react'
+import { avecDelai } from './delai'
 import { api, jeton, NonAutorise, renouvelerJeton } from './api'
 import AccueilPublic from './components/AccueilPublic'
 import Acces from './components/Acces'
 import HorsLigne from './components/HorsLigne'
 import InvitationInstallation from './components/InvitationInstallation'
 import Camera from './components/Camera'
+import { preparerSon } from './scanner'
 import Collection from './components/Collection'
 import Confidentialite from './components/Confidentialite'
 import Dashboard from './components/Dashboard'
@@ -13,29 +15,41 @@ import Echanges from './components/Echanges'
 import ResultatScan from './components/ResultatScan'
 import { viderPhotos } from './components/PhotoWiki'
 import Settings from './components/Settings'
+import SuppressionProgrammee from './components/SuppressionProgrammee'
 import Administration from './components/Administration'
 import Annonce from './components/Annonce'
 import PopupEchange from './components/PopupEchange'
 import { marquerPopupVue, notificationsAMontrer, popupsVues } from './notificationsVues'
 import Stats from './components/Stats'
 import Verdict from './components/Verdict'
+import Nouveautes from './components/Nouveautes'
 import Wiki from './components/Wiki'
 import { inviterAInstaller } from './installation'
 import { suivre } from './suivi'
 import type { Canette, EtatEchanges } from './types'
 
-type Vue = 'accueil' | 'collec' | 'wiki' | 'reglages' | 'stats' | 'echanges' | 'admin'
+type Vue = 'accueil' | 'collec' | 'wiki' | 'reglages' | 'stats' | 'echanges' | 'admin' | 'nouveautes'
 
 /** Relecture des échanges (notifications, messages non lus) tant que l'appli est affichée. */
 const RELECTURE_ECHANGES_MS = 60_000
-type EtatAcces = 'verification' | 'accueil' | 'connexion' | 'prive'
+/** Message d'accueil (#34) : au-delà, les autres popups s'affichent sans attendre. */
+const DELAI_ACCUEIL_MS = 3000
+// 'suppression' : compte en attente de suppression (#3), seul l'écran d'annulation est proposé.
+type EtatAcces = 'verification' | 'accueil' | 'connexion' | 'prive' | 'suppression'
 
 export default function App() {
   const [canettes, setCanettes] = useState<Canette[]>([])
   const [nomUtilisateur, setNomUtilisateur] = useState('')
   const [emailUtilisateur, setEmailUtilisateur] = useState('')
   const [vue, setVue] = useState<Vue>('accueil')
+  // Page Nouveautés : statut d'administrateur connu des réglages (réponse du serveur), pour la rubrique Coulisses.
+  const [nouveautesAdmin, setNouveautesAdmin] = useState(false)
   const [camera, setCamera] = useState(false)
+  // Ouvrir le scanner se fait toujours d'un toucher : c'est le moment où Safari permet de préparer le bip (#47).
+  const ouvrirCamera = () => {
+    preparerSon()
+    setCamera(true)
+  }
   const [ean, setEan] = useState<string | null>(null)
   // Un code venu du scanner (ou saisi à la main) ouvre le résultat de scan ; une carte de la collection, la fiche.
   const [depuisScan, setDepuisScan] = useState(false)
@@ -45,6 +59,8 @@ export default function App() {
     jeton.lire() ? 'verification' : 'accueil',
   )
   const [refuse, setRefuse] = useState(false)
+  // Date de l'effacement définitif d'un compte en attente de suppression (#3), renvoyée par le serveur.
+  const [suppressionPrevueLe, setSuppressionPrevueLe] = useState<string | null>(null)
   // Invitation à installer l'appli : une seule fois par appareil, juste après la première connexion.
   const [invitation, setInvitation] = useState(false)
   const [serviceIndisponible, setServiceIndisponible] = useState(false)
@@ -70,6 +86,8 @@ export default function App() {
     minuterieToast.current = window.setTimeout(() => setMessage(null), 2400)
   }, [])
 
+  // Message affiché sur l'accueil public (m2 : demande de suppression enregistrée), jusqu'à la prochaine connexion.
+  const [infoAccueil, setInfoAccueil] = useState<string | null>(null)
   // Retour à l'écran d'accès. « refuse » distingue un jeton rejeté d'un jeton absent.
   const verrouiller = useCallback(() => {
     const sessionExistante = jeton.lire() !== ''
@@ -78,6 +96,7 @@ export default function App() {
     setRefuse(sessionExistante)
     setNomUtilisateur('')
     setEmailUtilisateur('')
+    setSuppressionPrevueLe(null)
     setEtatAcces('accueil')
   }, [])
 
@@ -123,9 +142,18 @@ export default function App() {
     }
   }, [verrouiller])
 
-  const apresConnexion = useCallback((email: string) => {
+  const apresConnexion = useCallback((email: string, prevueLe: string | null = null) => {
     setEmailUtilisateur(email)
     setNomUtilisateur(email.split('@', 1)[0])
+    setRefuse(false)
+    setServiceIndisponible(false)
+    if (prevueLe) {
+      // Reconnexion (ou réinscription) pendant le délai de grâce : rien d'autre n'est chargé.
+      setSuppressionPrevueLe(prevueLe)
+      setEtatAcces('suppression')
+      return
+    }
+    setSuppressionPrevueLe(null)
     setVue('accueil')
     setCamera(false)
     setEan(null)
@@ -147,6 +175,11 @@ export default function App() {
         void renouvelerJeton()
         setEmailUtilisateur(utilisateur.email)
         setNomUtilisateur(utilisateur.email.split('@', 1)[0])
+        if (utilisateur.suppression_prevue_le) {
+          setSuppressionPrevueLe(utilisateur.suppression_prevue_le)
+          setEtatAcces('suppression')
+          return
+        }
         const collection = await api.liste()
         if (!active) return
         setCanettes(collection)
@@ -202,6 +235,16 @@ export default function App() {
   // qu'une notification arrive pendant que l'appli est ouverte (le service worker la prévient) : la popup
   // s'affiche donc aussi à la réception, pas seulement à l'ouverture.
   const [annonce, setAnnonce] = useState<{ id: number; titre: string; texte: string; cree: number } | null>(null)
+  // Message d'accueil (#34) : lu une fois à la connexion ; un compte qui l'a déjà vu (ailleurs aussi) ne l'a plus.
+  // undefined tant que la réponse n'est pas arrivée : les autres popups (invitation à installer, messages, échanges)
+  // attendent, pour ne pas s'afficher puis disparaître sous l'accueil.
+  const [accueil, setAccueil] = useState<{ titre: string; texte: string } | null | undefined>(undefined)
+  useEffect(() => {
+    if (etatAcces !== 'prive') return
+    setAccueil(undefined)
+    // Au plus 3 s d'attente : sur un réseau lent, on continue sans accueil (il reste « non vu » pour la prochaine fois).
+    void avecDelai(api.accueil(), DELAI_ACCUEIL_MS, null).then((r) => setAccueil(r?.accueil ?? null))
+  }, [etatAcces])
   useEffect(() => {
     if (etatAcces !== 'prive') return
     const lire = () => {
@@ -246,6 +289,7 @@ export default function App() {
 
   const ouvrirConnexion = () => {
     setServiceIndisponible(false)
+    setInfoAccueil(null)
     setEtatAcces('connexion')
   }
 
@@ -317,6 +361,24 @@ export default function App() {
       <AccueilPublic
         surConnexion={ouvrirConnexion}
         serviceIndisponible={serviceIndisponible}
+        information={infoAccueil}
+      />
+    )
+  }
+
+  if (etatAcces === 'suppression' && suppressionPrevueLe) {
+    return (
+      <SuppressionProgrammee
+        email={emailUtilisateur}
+        prevueLe={suppressionPrevueLe}
+        surAnnulee={() => {
+          apresConnexion(emailUtilisateur)
+          toast('Suppression annulée : ton compte est de nouveau actif')
+        }}
+        surDeconnexion={() => {
+          jeton.effacer()
+          verrouiller()
+        }}
       />
     )
   }
@@ -363,7 +425,7 @@ export default function App() {
           <Dashboard
             canettes={canettes}
             nomUtilisateur={nomUtilisateur}
-            surScanner={() => setCamera(true)}
+            surScanner={ouvrirCamera}
             surAjouter={ajouterSansCode}
             surOuvrir={ouvrirFiche}
           />
@@ -375,7 +437,14 @@ export default function App() {
             emailUtilisateur={emailUtilisateur}
             joignable={joignable}
             surVerrouiller={verrouiller}
+            surSuppressionDemandee={(date) =>
+              setInfoAccueil(`Demande enregistrée : ton compte sera supprimé le ${date}. Reconnecte-toi d’ici là pour annuler.`)
+            }
             surAdministration={() => setVue('admin')}
+            surNouveautes={(admin) => {
+              setNouveautesAdmin(admin)
+              setVue('nouveautes')
+            }}
             nbCanettes={canettes.length}
             surPreferencesChangees={recharger}
             surCollectionVidee={(retirees) => {
@@ -386,6 +455,7 @@ export default function App() {
           />
         )}
         {vue === 'stats' && <Stats surRetour={() => setVue('admin')} />}
+        {vue === 'nouveautes' && <Nouveautes admin={nouveautesAdmin} surRetour={() => setVue('reglages')} />}
         {vue === 'admin' && (
           <Administration
             surRetour={() => setVue('reglages')}
@@ -427,7 +497,7 @@ export default function App() {
           <LayoutGrid size={19} />
           Collection
         </button>
-        <button className="nav-scan" onClick={() => setCamera(true)} aria-label="Scanner une canette">
+        <button className="nav-scan" onClick={ouvrirCamera} aria-label="Scanner une canette">
           <span className="nav-scan-rond">
             <ScanLine size={22} strokeWidth={2.4} />
           </span>
@@ -436,7 +506,7 @@ export default function App() {
           <BookOpen size={19} />
           Wiki
         </button>
-        <button aria-current={vue === 'reglages' || vue === 'stats' || vue === 'admin'} onClick={() => setVue('reglages')}>
+        <button aria-current={vue === 'reglages' || vue === 'stats' || vue === 'admin' || vue === 'nouveautes'} onClick={() => setVue('reglages')}>
           <Settings2 size={19} />
           Réglages
         </button>
@@ -444,7 +514,7 @@ export default function App() {
 
       {/* Message du propriétaire à tous : une fois par compte, à l'ouverture de l'appli. */}
       {/* Nouvelle notification d'échange : une popup à la fois, après le message du propriétaire. */}
-      {!annonce && popupEchange && (
+      {accueil === null && !annonce && popupEchange && (
         <PopupEchange
           texte={popupEchange.texte}
           surVoir={() => {
@@ -455,7 +525,19 @@ export default function App() {
         />
       )}
 
-      {annonce && (
+      {/* Message d'accueil d'un nouveau compte : avant tout le reste (messages à tous, échanges, installation). */}
+      {accueil && (
+        <Annonce
+          annonce={accueil}
+          accueil
+          surFermeture={() => {
+            void api.accueilVu().catch(() => {})
+            setAccueil(null)
+          }}
+        />
+      )}
+
+      {accueil === null && annonce && (
         <Annonce
           annonce={annonce}
           surFermeture={() => {
@@ -485,7 +567,7 @@ export default function App() {
           surFicheComplete={() => setDepuisScan(false)}
           surScanner={() => {
             setEan(null)
-            setCamera(true)
+            ouvrirCamera()
           }}
           surTermine={(m) => {
             toast(m)
@@ -510,7 +592,7 @@ export default function App() {
       )}
 
       {message && <div className="toast">{message}</div>}
-      {invitation && <InvitationInstallation surFermeture={() => setInvitation(false)} />}
+      {invitation && accueil === null && <InvitationInstallation surFermeture={() => setInvitation(false)} />}
     </>
   )
 }

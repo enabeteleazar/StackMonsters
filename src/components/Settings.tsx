@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Bell, Cpu, Database, Eraser, Lock, Radio, Repeat2, ShieldCheck, UserCog, Trash2, UserRound } from 'lucide-react'
+import { Bell, Cpu, Database, Eraser, Lock, Radio, Repeat2, ShieldCheck, Sparkles, UserCog, Trash2, UserRound } from 'lucide-react'
 import { api, ErreurAPI, jeton, NonAutorise } from '../api'
 import { CONTACT } from '../config'
 import { consentement, definirConsentement, EVENEMENT_CONSENTEMENT } from '../suivi'
 import { moteurNatif } from '../scanner'
 import { activerNotifications, desactiverNotifications, notificationsActives, notificationsPossibles } from '../notifications'
 import LienInstagram from './LienInstagram'
+import { oublierDonneesLocales } from '../notificationsVues'
+import { dateSuppression, dateSuppressionSiDemandee, DELAI_SUPPRESSION_JOURS } from '../suppression'
 
 type Props = {
   emailUtilisateur: string
@@ -13,18 +15,21 @@ type Props = {
   surVerrouiller: () => void
   /** Propriétaire : page Administration (comptes, fiches, membres signalés, message à tous). */
   surAdministration: () => void
+  /** Page Nouveautés (CHANGELOG.md) ; « admin » : la rubrique Coulisses y est montrée (statut donné par le serveur). */
+  surNouveautes: (admin: boolean) => void
   /** Nombre de canettes de la collection (pour la confirmation du vidage). */
   nbCanettes: number
   surCollectionVidee: (retirees: number) => void
-  /** Après un changement de réglage qui touche la collection (partage des doublons) : la recharger. */
+  /** Après un changement de réglage qui touche la collection (partage des doubles) : la recharger. */
   surPreferencesChangees: () => Promise<void>
+  /** Suppression demandée (m2) : date d'effacement (JJ/MM/AAAA), annoncée sur l'accueil public après la déconnexion. */
+  surSuppressionDemandee?: (date: string) => void
 }
 
-/** Bouton « Supprimer mon compte » : masqué pour tous pour l'instant (passer à true pour le rétablir). */
-const SUPPRESSION_COMPTE_VISIBLE = false
 
 export default function Settings({
-  emailUtilisateur, joignable, surVerrouiller, surAdministration, nbCanettes, surCollectionVidee, surPreferencesChangees,
+  emailUtilisateur, joignable, surVerrouiller, surAdministration, surNouveautes, nbCanettes, surCollectionVidee, surPreferencesChangees,
+  surSuppressionDemandee,
 }: Props) {
   const [sante, setSante] = useState<{ status: string; version: string; references: number } | null>(null)
 
@@ -59,11 +64,17 @@ export default function Settings({
     setErreurCompte(null)
     setSuppressionEnCours(true)
     try {
-      await api.supprimerCompte(saisieSuppression)
+      // Suppression programmée dans 30 jours (#3) : toutes les sessions sont révoquées côté serveur ; cet appareil
+      // oublie ses données locales et vide sa copie hors ligne (jeton.effacer → viderCachePrive, #38).
+      const r = await api.supprimerCompte(saisieSuppression)
+      oublierDonneesLocales(emailUtilisateur)
+      surSuppressionDemandee?.(r?.suppression_prevue_le ? dateSuppression(r.suppression_prevue_le) : dateSuppressionSiDemandee())
       quitter()
     } catch (e) {
       if (e instanceof NonAutorise) surVerrouiller()
-      else setErreurCompte('Suppression impossible, réessaie avec le réseau. Ton compte n’a pas été supprimé.')
+      // Signalement en cours d'examen (#3) : le serveur explique pourquoi et à qui écrire.
+      else if (e instanceof ErreurAPI && e.status === 409) setErreurCompte(e.detail)
+      else setErreurCompte('Demande impossible, réessaie avec le réseau. Ton compte n’a pas été supprimé.')
     } finally {
       setSuppressionEnCours(false)
     }
@@ -90,7 +101,7 @@ export default function Settings({
     }
   }
 
-  // Partage des doublons (réglage du compte) : null tant que le serveur n'a pas répondu.
+  // Partage des doubles (réglage du compte) : null tant que le serveur n'a pas répondu.
   const [partage, setPartage] = useState<boolean | null>(null)
   const [partageOccupe, setPartageOccupe] = useState(false)
   useEffect(() => {
@@ -204,15 +215,20 @@ export default function Settings({
           </div>
         </div>
 
-        {/* Administration : réservée au propriétaire (OWNER_EMAIL). */}
-        {proprietaire === true && (
-          <div className="reglages-actions reglages-admin">
+        {/* Nouveautés de l'application, pour tous les membres (contenu de CHANGELOG.md, disponible hors ligne). */}
+        <div className="reglages-actions reglages-admin">
+          <button className="accueil-co-secondaire" onClick={() => surNouveautes(proprietaire === true)}>
+            <Sparkles size={18} />
+            Nouveautés
+          </button>
+          {/* Administration : réservée au propriétaire (OWNER_EMAIL). */}
+          {proprietaire === true && (
             <button className="accueil-co-secondaire" onClick={surAdministration}>
               <UserCog size={18} />
               Administration
             </button>
-          </div>
-        )}
+          )}
+        </div>
 
         <h2 className="reglages-titre">Compte et confidentialité</h2>
         <div className="reglages-actions">
@@ -225,7 +241,7 @@ export default function Settings({
             onClick={() => void basculerPartage()}
           >
             <Repeat2 size={18} />
-            Partage des doublons
+            Partage des doubles
             <span className="reglages-bascule-etat">{partage === null ? '…' : partage ? 'Activé' : 'Désactivé'}</span>
           </button>
           {/* Notifications système : sur iPhone, seulement dans l'appli installée (sinon le bouton n'apparaît pas). */}
@@ -278,8 +294,8 @@ export default function Settings({
             <Lock size={18} />
             Se déconnecter
           </button>
-          {/* Masqué pour tous (SUPPRESSION_COMPTE_VISIBLE) ; la route et le panneau restent en place. */}
-          {SUPPRESSION_COMPTE_VISIBLE && proprietaire === false && !suppression && (
+          {/* Suppression du compte par le membre lui-même (#3) ; jamais pour le compte propriétaire. */}
+          {proprietaire === false && !suppression && (
             <button
               className="accueil-co-secondaire reglages-danger"
               onClick={() => {
@@ -330,13 +346,26 @@ export default function Settings({
             <h3 id="titre-suppression">
               <Trash2 size={18} /> Supprimer ton compte ?
             </h3>
-            <p>Effacé définitivement, sans retour possible :</p>
+            <p>
+              Effacé définitivement le <b>{dateSuppressionSiDemandee()}</b>, dans {DELAI_SUPPRESSION_JOURS} jours, sans
+              retour possible ensuite :
+            </p>
             <ul>
               <li>ta collection : canettes, quantités, états, notes et photos ;</li>
               <li>ton compte et ton adresse e-mail ;</li>
-              <li>tes sessions : tu seras déconnecté de tous tes appareils ;</li>
-              <li>la copie hors ligne gardée sur cet appareil.</li>
+              <li>tes échanges et tes messages.</li>
             </ul>
+            <p>Dès maintenant :</p>
+            <ul>
+              <li>ton compte est désactivé et tu es déconnecté de tous tes appareils ;</li>
+              <li>la copie hors ligne gardée sur cet appareil est effacée ;</li>
+              <li>les autres membres ne voient plus ta collection, tes doubles ni tes recherches ;</li>
+              <li>tes échanges en cours sont annulés.</li>
+            </ul>
+            <p>
+              Si tu changes d’avis, reconnecte-toi avec ton adresse avant cette date : tu pourras annuler la
+              suppression et retrouver ton compte (les échanges annulés le restent).
+            </p>
             <p>
               Reste dans le Wiki, sans aucun lien avec toi : les fiches que tu as créées ou complétées, les photos
               devenues celles d’une fiche, tes propositions et tes signalements. Ils n’ont jamais été rattachés à ton
@@ -367,7 +396,7 @@ export default function Settings({
                 disabled={!adresseConfirmee || suppressionEnCours}
               >
                 <Trash2 size={18} />
-                {suppressionEnCours ? 'Suppression…' : 'Supprimer définitivement'}
+                {suppressionEnCours ? 'Patiente…' : `Supprimer dans ${DELAI_SUPPRESSION_JOURS} jours`}
               </button>
             </div>
           </form>

@@ -20,20 +20,31 @@ const codes = (adresse: string) =>
     (m) => m[1],
   )
 
-async function connecter(page: Page, adresse: string) {
+/** Connexion par code, jusqu'au clic sur « Se connecter » (sans présumer de l'écran qui suit). */
+async function saisirCodeDeConnexion(page: Page, adresse: string) {
   const avant = codes(adresse).length
   await page.goto('/')
-  await page.getByRole('button', { name: 'Entrez' }).click()
+  await page.getByRole('button', { name: 'C’est parti' }).click()
   await page.fill('#f-email', adresse)
   await page.getByRole('button', { name: 'Recevoir le code' }).click()
   await page.waitForSelector('#f-code')
   await expect.poll(() => codes(adresse).length).toBeGreaterThan(avant)
   await page.fill('#f-code', codes(adresse).at(-1)!)
   await page.getByRole('button', { name: 'Se connecter' }).click()
-  await expect(nav(page, 'Réglages')).toBeVisible()
-  // Invitation à installer l'appli (première connexion sur cet appareil) : refermée pour la suite du parcours.
+}
+
+/** Invitation à installer l'appli (première connexion sur cet appareil) : refermée pour la suite du parcours. */
+async function fermerInvitation(page: Page) {
+  // Elle attend la réponse du message d'accueil (#34) : on lui laisse un court instant pour apparaître.
   const invitation = page.getByRole('dialog', { name: /Installe StackMonsters/ })
+  await invitation.waitFor({ timeout: 1500 }).catch(() => {})
   if (await invitation.isVisible()) await invitation.getByRole('button', { name: /Compris|Plus tard/ }).click()
+}
+
+async function connecter(page: Page, adresse: string) {
+  await saisirCodeDeConnexion(page, adresse)
+  await expect(nav(page, 'Réglages')).toBeVisible()
+  await fermerInvitation(page)
 }
 
 const nav = (page: Page, nom: string) => page.locator('nav.nav-bas').getByRole('button', { name: nom })
@@ -173,7 +184,7 @@ test('vider sa collection : réservé au propriétaire, garde le compte et le Wi
   const membre = await nouvellePage(browser)
   await connecter(membre, email())
   await nav(membre, 'Réglages').click()
-  await expect(membre.getByRole('switch', { name: /Partage des doublons/ })).toBeVisible()
+  await expect(membre.getByRole('switch', { name: /Partage des doubles/ })).toBeVisible()
   await expect(membre.getByRole('button', { name: /Vider ma collection|Collection déjà vide/ })).toHaveCount(0)
 
   const nom = `A vider ${unique()}`
@@ -198,11 +209,72 @@ test('vider sa collection : réservé au propriétaire, garde le compte et le Wi
   await expect(page.locator('.wiki-grille').getByText(nom)).toBeVisible() // la fiche du Wiki reste
 })
 
-test('le bouton « Supprimer mon compte » est masqué', async ({ page }) => {
-  await connecter(page, email())
+test('la suppression du compte exige l’adresse, se programme à 30 jours et s’annule en se reconnectant', async ({
+  page,
+  browser,
+}) => {
+  const adresse = email()
+  const nom = `À garder ${unique()}`
+  await connecter(page, adresse)
+  await ajouterParCode(page, ean13(), nom)
   await nav(page, 'Réglages').click()
-  await expect(page.getByRole('button', { name: 'Se déconnecter', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Supprimer mon compte' })).toHaveCount(0)
+
+  const autre = await nouvellePage(browser)
+  await connecter(autre, adresse)
+
+  // Une clé locale liée au compte (popups déjà vues) et une copie hors ligne : elles doivent disparaître avec lui.
+  await page.evaluate((a) => localStorage.setItem(`sm-notifs-vues:${a}`, '["n-1-signalee"]'), adresse)
+  await page.evaluate(async () => (await caches.open('sm-prive')).put('/api/cans?sm-session=x', new Response('[]')))
+
+  // Annuler ne supprime rien.
+  await page.getByRole('button', { name: 'Supprimer mon compte' }).click()
+  await expect(page.getByText('ta collection : canettes, quantités, états, notes et photos')).toBeVisible()
+  await page.getByRole('button', { name: 'Annuler' }).click()
+  await expect(page.getByRole('button', { name: 'Supprimer dans 30 jours' })).toHaveCount(0)
+
+  // Le panneau annonce l'effacement définitif dans 30 jours, avec la date, et l'annulation possible.
+  await page.getByRole('button', { name: 'Supprimer mon compte' }).click()
+  await expect(page.getByText(/Effacé définitivement le \d{2}\/\d{2}\/\d{4}, dans 30 jours/)).toBeVisible()
+  await expect(page.getByText(/Si tu changes d’avis, reconnecte-toi avec ton adresse avant cette date/)).toBeVisible()
+  // Le bouton reste inactif tant que l'adresse saisie n'est pas celle du compte.
+  const confirmer = page.getByRole('button', { name: 'Supprimer dans 30 jours' })
+  await page.getByLabel(/Pour confirmer/).fill('mauvaise@example.com')
+  await expect(confirmer).toBeDisabled()
+  await page.getByLabel(/Pour confirmer/).fill(adresse.toUpperCase())
+  await confirmer.click()
+  await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
+  // m2 : confirmation de la demande, avec la date d'effacement, sur l'accueil public.
+  await expect(page.getByRole('status')).toHaveText(
+    /^Demande enregistrée : ton compte sera supprimé le \d{2}\/\d{2}\/\d{4}\. Reconnecte-toi d’ici là pour annuler\.$/,
+  )
+  // Rien ne reste du compte sur cet appareil : ni clé locale, ni copie hors ligne.
+  expect(await page.evaluate((a) => Object.keys(localStorage).filter((k) => k.toLowerCase().includes(a)), adresse)).toEqual([])
+  expect(await page.evaluate(() => caches.has('sm-prive'))).toBe(false)
+
+  await autre.reload() // l'autre appareil perd aussi l'accès
+  await expect(autre.getByRole('button', { name: 'C’est parti' })).toBeVisible()
+  await expect(autre.getByText(/Demande enregistrée/)).toHaveCount(0)
+
+  // Reconnexion pendant le délai : seul l'écran de la suppression programmée, avec la date.
+  await saisirCodeDeConnexion(page, adresse)
+  await expect(page.getByRole('heading', { name: /Ton compte sera supprimé le \d{2}\/\d{2}\/\d{4}/ })).toBeVisible()
+  await expect(nav(page, 'Réglages')).toHaveCount(0)
+  await page.reload() // la session reste sur cet écran
+  await expect(page.getByRole('heading', { name: /Ton compte sera supprimé le/ })).toBeVisible()
+  expect((await page.getByRole('button', { name: 'Me déconnecter' }).boundingBox())!.height).toBeGreaterThanOrEqual(44) // m7
+  await page.getByRole('button', { name: 'Me déconnecter' }).click()
+  await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
+
+  // Nouvelle reconnexion, puis annulation : le compte et sa collection reviennent tels quels.
+  await saisirCodeDeConnexion(page, adresse)
+  await page.getByRole('button', { name: 'Annuler la suppression' }).click()
+  await expect(nav(page, 'Réglages')).toBeVisible()
+  await expect(page.getByText('Suppression annulée : ton compte est de nouveau actif')).toBeVisible()
+  await fermerInvitation(page)
+  await nav(page, 'Collection').click()
+  await expect(page.getByText(nom)).toBeVisible()
+  await page.reload()
+  await expect(nav(page, 'Réglages')).toBeVisible() // plus d'écran de suppression
 })
 
 test('déconnexion : cet appareil seulement', async ({ page, browser }) => {
@@ -213,18 +285,18 @@ test('déconnexion : cet appareil seulement', async ({ page, browser }) => {
 
   await nav(page, 'Réglages').click()
   await page.getByRole('button', { name: 'Se déconnecter', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Entrez' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
   await autre.reload()
   await expect(nav(autre, 'Réglages')).toBeVisible() // les autres appareils restent connectés
 })
 
-test('réglages : le partage des doublons se coupe et se rallume', async ({ page }) => {
+test('réglages : le partage des doubles se coupe et se rallume', async ({ page }) => {
   const nom = `Partage ${unique()}`
   await connecter(page, email())
   await ajouterParCode(page, ean13(), nom)
   await nav(page, 'Réglages').click()
   await expect(page.getByRole('button', { name: 'Déconnecter tous les appareils' })).toHaveCount(0)
-  const bascule = page.getByRole('switch', { name: /Partage des doublons/ })
+  const bascule = page.getByRole('switch', { name: /Partage des doubles/ })
   await expect(bascule).toHaveAttribute('aria-checked', 'true')
   await bascule.click()
   await expect(bascule).toHaveAttribute('aria-checked', 'false')
@@ -237,16 +309,16 @@ test('réglages : le partage des doublons se coupe et se rallume', async ({ page
   await page.getByRole('button', { name: 'Fermer' }).first().click()
   await page.reload()
   await nav(page, 'Réglages').click()
-  await expect(page.getByRole('switch', { name: /Partage des doublons/ })).toHaveAttribute('aria-checked', 'false')
-  await page.getByRole('switch', { name: /Partage des doublons/ }).click()
-  await expect(page.getByRole('switch', { name: /Partage des doublons/ })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('switch', { name: /Partage des doubles/ })).toHaveAttribute('aria-checked', 'false')
+  await page.getByRole('switch', { name: /Partage des doubles/ }).click()
+  await expect(page.getByRole('switch', { name: /Partage des doubles/ })).toHaveAttribute('aria-checked', 'true')
 })
 
 test('l’invitation à installer l’appli s’affiche une seule fois, après la première connexion', async ({ page, browser }) => {
   const adresse = email()
   const avant = codes(adresse).length
   await page.goto('/')
-  await page.getByRole('button', { name: 'Entrez' }).click()
+  await page.getByRole('button', { name: 'C’est parti' }).click()
   await page.fill('#f-email', adresse)
   await page.getByRole('button', { name: 'Recevoir le code' }).click()
   await expect.poll(() => codes(adresse).length).toBeGreaterThan(avant)
@@ -267,7 +339,7 @@ test('l’invitation à installer l’appli s’affiche une seule fois, après l
   const iphone = await (await browser.newContext({ ...devices['iPhone 13'], baseURL: test.info().project.use.baseURL })).newPage()
   const avantIphone = codes(adresse).length
   await iphone.goto('/')
-  await iphone.getByRole('button', { name: 'Entrez' }).click()
+  await iphone.getByRole('button', { name: 'C’est parti' }).click()
   await iphone.fill('#f-email', adresse)
   await iphone.getByRole('button', { name: 'Recevoir le code' }).click()
   await expect.poll(() => codes(adresse).length).toBeGreaterThan(avantIphone)
@@ -282,8 +354,8 @@ test('échanges : les doubles d’un membre sont partagés d’office, un autre 
   const code = ean13()
   await connecter(page, email())
   await ajouterParCode(page, code, nom)
-  await saisirCode(page, code) // déjà possédée : doublon ajouté d'office, 2 exemplaires
-  await expect(page.getByText(`Doublon ajouté · ${nom} × 2`)).toBeVisible()
+  await saisirCode(page, code) // déjà possédée : double ajouté d'office, 2 exemplaires
+  await expect(page.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
   await nav(page, 'Collection').click()
   await page.getByRole('button', { name: nom }).click()
   // Aucun bouton par canette : le double est partagé d'office (Réglages, activé par défaut).
@@ -298,6 +370,8 @@ test('échanges : les doubles d’un membre sont partagés d’office, un autre 
   // Bloc Échanges de la fiche du Wiki : uniquement « Je la cherche », aucun compteur.
   const blocEchanges = autre.getByRole('region', { name: 'Échanges' })
   await expect(blocEchanges.getByRole('button')).toHaveText(['Je la cherche'])
+  // m7 : cible tactile d'au moins 44 px de haut.
+  expect((await blocEchanges.getByRole('button').boundingBox())!.height).toBeGreaterThanOrEqual(44)
   await expect(blocEchanges.getByText(/collectionneur|Personne/)).toHaveCount(0)
   await expect(autre.locator('.fiche-wiki').getByText('Possédée', { exact: true })).toHaveCount(0) // l'autre membre ne l'a pas
   await autre.getByRole('button', { name: 'Je la cherche' }).click()
@@ -342,7 +416,7 @@ test('la politique de confidentialité est accessible sans compte', async ({ pag
   // Le nom figure deux fois (responsable du traitement, mentions légales) : on vérifie le premier.
   await expect(page.getByText('NABET Eleazar').first()).toBeVisible()
   await page.getByRole('button', { name: 'Retour' }).click()
-  await expect(page.getByRole('button', { name: 'Entrez' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
 })
 
 test('scan : canette inconnue, puis présente dans le Wiki, puis déjà possédée', async ({ page, browser }) => {
@@ -363,9 +437,9 @@ test('scan : canette inconnue, puis présente dans le Wiki, puis déjà posséd�
   await autre.getByRole('button', { name: 'Vide', exact: true }).click()
   await expect(autre.getByText('Ajoutée à ta collection · Vide')).toBeVisible()
 
-  // Nouveau scan : le doublon s'ajoute tout seul, une notification le dit.
+  // Nouveau scan : le double s'ajoute tout seul, une notification le dit.
   await saisirCode(autre, code)
-  await expect(autre.getByText(`Doublon ajouté · ${nom} × 2`)).toBeVisible()
+  await expect(autre.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
   await expect(autre.getByRole('dialog', { name: 'Résultat du scan' })).toHaveCount(0)
   await nav(autre, 'Collection').click()
   await autre.getByRole('button', { name: nom }).click()
@@ -385,6 +459,108 @@ test('scan : l’ajout automatique depuis le Wiki peut être annulé', async ({ 
   await expect(autre.getByText('Ajout annulé')).toBeVisible()
   await nav(autre, 'Collection').click()
   await expect(autre.getByText(nom)).toHaveCount(0)
+})
+
+/**
+ * Caméra et lecteur simulés (#51) : flux vidéo d'un canvas, et BarcodeDetector qui lit `window.__codeScan` tant qu'il
+ * est défini. Chaque animation posée sur <body> (amorce, badge) et l'écran de résultat sont horodatés.
+ */
+async function cameraSimulee(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>
+    w.__codeScan = null
+    w.__poses = [] as { classe: string; t: number }[]
+    navigator.mediaDevices.getUserMedia = async () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 64
+      canvas.height = 32
+      canvas.getContext('2d')!.fillRect(0, 0, 64, 32)
+      return canvas.captureStream(5)
+    }
+    w.BarcodeDetector = class {
+      async detect() {
+        const code = w.__codeScan as string | null
+        return code ? [{ rawValue: code, format: 'ean_13' }] : []
+      }
+    }
+    new MutationObserver((mutations) => {
+      for (const m of mutations)
+        for (const n of m.addedNodes)
+          if (n instanceof HTMLElement && /^(anim-|verdict)/.test(n.className))
+            (w.__poses as { classe: string; t: number }[]).push({ classe: n.className, t: performance.now() })
+    }).observe(document, { childList: true, subtree: true })
+  })
+}
+
+/** Scanne un code avec la caméra simulée ; le lecteur est coupé dès le code confirmé. */
+async function scannerCode(page: Page, code: string) {
+  await page.evaluate(() => ((window as unknown as Record<string, unknown>).__poses = []))
+  await page.getByRole('button', { name: 'Scanner une canette' }).click()
+  await page.evaluate((c) => ((window as unknown as Record<string, unknown>).__codeScan = c), code)
+  await expect(page.locator('.camera')).toHaveCount(0)
+  await page.evaluate(() => ((window as unknown as Record<string, unknown>).__codeScan = null))
+}
+
+const poses = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __poses: { classe: string; t: number }[] }).__poses)
+
+/** Amorce neutre puis badge du cas, au moins 1,2 s après (AMORCE_MIN), sans retarder l'écran de résultat ; DOM nettoyé ensuite. */
+async function verifierBadge(page: Page, cas: 'nouvelle' | 'doublon' | 'inconnue', avecEcran = true) {
+  await expect(page.locator(`.anim-badge.badge-${cas}`)).toHaveCount(1)
+  await expect(page.locator('.anim-badge, .anim-amorce')).toHaveCount(0)
+  const p = await poses(page)
+  const amorce = p.find((x) => x.classe.startsWith('anim-amorce'))
+  const badge = p.filter((x) => x.classe.startsWith('anim-badge'))
+  expect(amorce, JSON.stringify(p)).toBeTruthy()
+  expect(amorce!.classe).toContain('anim-amorce-reduit') // profil e2e : mouvement réduit → fondus
+  expect(badge.map((x) => x.classe)).toEqual([`anim-badge anim-badge-reduit badge-${cas}`])
+  expect(badge[0].t - amorce!.t).toBeGreaterThanOrEqual(1180)
+  if (avecEcran) {
+    const ecran = p.find((x) => x.classe.startsWith('verdict'))
+    expect(ecran, JSON.stringify(p)).toBeTruthy()
+    expect(ecran!.t).toBeLessThan(badge[0].t)
+  }
+}
+
+test('animation de scan (#51) : badge du bon cas après l’amorce, rien pour une saisie manuelle', async ({ page, browser }) => {
+  const code = ean13()
+  const nom = `Badge ${unique()}`
+  await cameraSimulee(page)
+  await connecter(page, email())
+
+  // C inconnue : code absent du Wiki.
+  await scannerCode(page, code)
+  await expect(page.getByText('Canette inconnue')).toBeVisible()
+  await verifierBadge(page, 'inconnue')
+  // Ajout au Wiki depuis le formulaire : pas d'animation de scan rejouée.
+  await page.getByRole('button', { name: 'Ajouter au Wiki' }).click()
+  await page.fill('#s-nom', nom)
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).click()
+  await page.getByRole('button', { name: 'Pleine', exact: true }).click()
+  await expect(page.getByText('Ajoutée à ta collection · Pleine')).toBeVisible()
+  await expect(page.locator('.anim-badge')).toHaveCount(0)
+
+  // A nouvelle, puis B doublon, pour un autre compte.
+  const autre = await nouvellePage(browser)
+  await cameraSimulee(autre)
+  await connecter(autre, email())
+  await scannerCode(autre, code)
+  await expect(autre.getByText(nom)).toBeVisible()
+  await verifierBadge(autre, 'nouvelle')
+  await autre.getByRole('button', { name: 'Vide', exact: true }).click()
+  await expect(autre.getByText('Ajoutée à ta collection · Vide')).toBeVisible()
+
+  await scannerCode(autre, code)
+  await expect(autre.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
+  // Le doublon ferme aussitôt l'écran de résultat (simple notification) : seul le badge est vérifié.
+  await verifierBadge(autre, 'doublon', false)
+
+  // Saisie manuelle : ni amorce ni badge.
+  await autre.evaluate(() => ((window as unknown as Record<string, unknown>).__poses = []))
+  await saisirCode(autre, ean13())
+  await expect(autre.getByText('Canette inconnue')).toBeVisible()
+  await autre.waitForTimeout(1200)
+  expect((await poses(autre)).filter((x) => x.classe.startsWith('anim-'))).toEqual([])
 })
 
 test('une Nouveauté validée par le propriétaire affiche sa bannière dans le Wiki', async ({ page }) => {
@@ -427,7 +603,7 @@ test('un scan donne son vrai code-barres à une fiche du Wiki qui n’en avait p
   await expect(autre.locator('.bandeau-info .ean')).toHaveCount(0) // codes réservés au propriétaire
   await autre.getByRole('button', { name: 'Fermer' }).click()
   await saisirCode(autre, reel)
-  await expect(autre.getByText(/^Doublon ajouté · .* × 2$/)).toBeVisible()
+  await expect(autre.getByText(/^Double ajouté · .* × 2$/)).toBeVisible()
   // Le premier collectionneur a suivi : sa canette porte maintenant le vrai code.
   await nav(page, 'Collection').click()
   await page.reload()
@@ -459,7 +635,7 @@ test('un second code-barres rejoint une fiche qui a déjà un vrai code', async 
   // Un nouveau scan du second code retrouve la canette déjà possédée.
   await autre.getByRole('button', { name: 'Fermer' }).click()
   await saisirCode(autre, second)
-  await expect(autre.getByText(/^Doublon ajouté · .* × 2$/)).toBeVisible()
+  await expect(autre.getByText(/^Double ajouté · .* × 2$/)).toBeVisible()
 })
 
 test('collection : recherche, panneau Filtres et pastilles, comme le Wiki', async ({ page }) => {
@@ -493,7 +669,7 @@ test('échanges : mise en relation, double accord, puis messagerie', async ({ pa
   await connecter(page, email()) // possesseur
   await ajouterParCode(page, code, nom)
   await saisirCode(page, code) // 2 exemplaires
-  await expect(page.getByText(`Doublon ajouté · ${nom} × 2`)).toBeVisible()
+  await expect(page.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
 
   const autre = await nouvellePage(browser) // chercheur
   await connecter(autre, email())
@@ -562,13 +738,61 @@ test('échanges : mise en relation, double accord, puis messagerie', async ({ pa
   await expect(page.locator('.fiche-infos div').filter({ hasText: 'Quantité' })).toContainText('1') // -1
 })
 
+test('fiche en cours de vérification : mention pour les membres, refus qui masque la mise en relation', async ({ page, browser }) => {
+  const nom = `Verif ${unique()}`
+  const code = ean13()
+  const possesseur = await nouvellePage(browser) // un membre : sa fiche reste en attente
+  await connecter(possesseur, email())
+  await ajouterParCode(possesseur, code, nom)
+  await saisirCode(possesseur, code) // 2 exemplaires
+  await expect(possesseur.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
+
+  // Un autre membre voit la mention sur la carte et sur la fiche, et peut quand même la chercher.
+  const chercheur = await nouvellePage(browser)
+  await connecter(chercheur, email())
+  await nav(chercheur, 'Wiki').click()
+  await chercheur.getByLabel('Chercher dans le Wiki').fill(nom)
+  const carte = chercheur.locator('.wiki-carte').filter({ hasText: nom })
+  await expect(carte.getByText('En cours de vérification')).toBeVisible()
+  await expect(carte.getByText('À vérifier')).toHaveCount(0)
+  await carte.click()
+  await expect(chercheur.getByRole('status').filter({ hasText: 'En cours de vérification' })).toBeVisible()
+  await chercheur.getByRole('button', { name: 'Je la cherche' }).click()
+  await expect(chercheur.getByRole('button', { name: 'Je ne la cherche plus' })).toBeVisible()
+  await chercheur.reload()
+  await expect(chercheur.getByRole('dialog', { name: 'Échanges' })).toContainText(`Un collectionneur a ${nom} en double.`)
+  await chercheur.getByRole('dialog', { name: 'Échanges' }).getByRole('button', { name: 'OK' }).click()
+
+  // Le propriétaire garde son badge « À vérifier », sans la mention des membres, et refuse la fiche.
+  await connecter(page, PROPRIETAIRE)
+  await nav(page, 'Wiki').click()
+  await page.getByLabel('Chercher dans le Wiki').fill(nom)
+  const carteProprio = page.locator('.wiki-carte').filter({ hasText: nom })
+  await expect(carteProprio.getByText('À vérifier')).toBeVisible()
+  await expect(carteProprio.getByText('En cours de vérification')).toHaveCount(0)
+  await carteProprio.click()
+  await page.getByRole('button', { name: 'Refuser la fiche' }).click()
+  await page.getByRole('button', { name: 'Confirmer le refus' }).click()
+  await expect(page.getByText('Fiche refusée ou masquée', { exact: false })).toBeVisible()
+
+  // Chez le chercheur : la mise en relation pas encore acceptée disparaît, et sa recherche n'est plus visible.
+  await chercheur.reload()
+  await expect(nav(chercheur, 'Accueil')).toBeVisible()
+  await chercheur.getByRole('button', { name: /^Échanges/ }).click()
+  await expect(chercheur.getByText('Aucune notification.')).toBeVisible()
+  await expect(chercheur.getByText(`Un collectionneur a ${nom} en double.`)).toHaveCount(0)
+  await chercheur.reload()
+  await nav(chercheur, 'Collection').click()
+  await expect(chercheur.getByRole('tab', { name: /Recherchées · 0/ })).toBeVisible()
+})
+
 test('échanges : signaler un membre ferme la conversation, le propriétaire l’examine', async ({ page, browser }) => {
   const nom = `Signal ${unique()}`
   const code = ean13()
   await connecter(page, email())
   await ajouterParCode(page, code, nom)
   await saisirCode(page, code)
-  await expect(page.getByText(`Doublon ajouté · ${nom} × 2`)).toBeVisible()
+  await expect(page.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
 
   const autre = await nouvellePage(browser)
   await connecter(autre, email())
@@ -612,6 +836,50 @@ test('échanges : signaler un membre ferme la conversation, le propriétaire l�
   await expect(carte).toHaveCount(0)
 })
 
+test('un membre visé par un signalement en cours ne peut pas supprimer son compte', async ({ page, browser }) => {
+  const nom = `Bloque ${unique()}`
+  const code = ean13()
+  const adresse = email()
+  await connecter(page, adresse) // le membre qui sera signalé
+  await ajouterParCode(page, code, nom)
+  await saisirCode(page, code)
+  await expect(page.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
+
+  const autre = await nouvellePage(browser)
+  await connecter(autre, email())
+  await nav(autre, 'Wiki').click()
+  await autre.getByLabel('Chercher dans le Wiki').fill(nom)
+  await autre.locator('.wiki-grille').getByText(nom).click()
+  await autre.getByRole('button', { name: 'Je la cherche' }).click()
+  await expect(autre.getByRole('button', { name: 'Je ne la cherche plus' })).toBeVisible()
+  await autre.getByRole('button', { name: 'Fermer' }).first().click()
+  await autre.getByRole('button', { name: /^Échanges/ }).click()
+  await autre.getByRole('button', { name: 'Échange', exact: true }).click()
+  await page.reload()
+  await page.getByRole('dialog', { name: 'Échanges' }).getByRole('button', { name: 'Voir' }).click()
+  await page.getByRole('button', { name: 'Échange', exact: true }).click()
+  await expect(page.getByLabel('Ton message')).toBeVisible()
+  await autre.reload()
+  await autre.getByRole('button', { name: /^Échanges/ }).click()
+  await autre.getByRole('tab', { name: /Messagerie/ }).click()
+  await autre.getByRole('button', { name: new RegExp(nom) }).click()
+  await autre.getByRole('button', { name: 'Signaler' }).click()
+  await autre.getByLabel('Arnaque ou tentative de vente').check()
+  await autre.getByRole('button', { name: 'Envoyer le signalement' }).click()
+  await expect(autre.getByText('Conversation fermée après un signalement.')).toBeVisible()
+
+  // Le membre signalé tente de supprimer son compte : refusé, avec l'adresse à qui écrire ; il reste connecté.
+  await page.reload()
+  await nav(page, 'Réglages').click()
+  await page.getByRole('button', { name: 'Supprimer mon compte' }).click()
+  await page.getByLabel(/Pour confirmer/).fill(adresse)
+  await page.getByRole('button', { name: 'Supprimer dans 30 jours' }).click()
+  await expect(page.getByRole('alert')).toContainText('Un signalement te concernant est en cours d’examen'.replace('’', "'"))
+  await expect(page.getByRole('alert')).toContainText('contact@stackmonsters.fr')
+  await page.reload()
+  await expect(nav(page, 'Réglages')).toBeVisible() // toujours connecté : rien n'a été supprimé
+})
+
 test('administration : bloquer un compte, puis message à tous en popup', async ({ page, browser }) => {
   const membre = email()
   const autre = await nouvellePage(browser)
@@ -630,7 +898,7 @@ test('administration : bloquer un compte, puis message à tous en popup', async 
   await carte.getByRole('button', { name: 'Bloquer' }).click()
   await expect(carte.getByText('Bloqué', { exact: true })).toBeVisible()
   await autre.reload()
-  await expect(autre.getByRole('button', { name: 'Entrez' })).toBeVisible() // déconnecté
+  await expect(autre.getByRole('button', { name: 'C’est parti' })).toBeVisible() // déconnecté
   page.once('dialog', (d) => d.accept())
   await carte.getByRole('button', { name: 'Débloquer' }).click()
   await expect(carte.getByText('Bloqué', { exact: true })).toHaveCount(0)
@@ -687,4 +955,250 @@ test('message à tous : la popup s’affiche aussi à la réception, appli déj�
   await expect(popup).toContainText(texte)
   await popup.getByRole('button', { name: 'OK' }).click()
   await expect(popup).toHaveCount(0)
+})
+
+test('administration : notification de test vers ses propres appareils, rien chez les membres', async ({ page, browser }) => {
+  // Le membre existe et a l'appli ouverte AVANT le clic : un message créé à ce moment-là lui serait montré
+  // (même mécanisme que le parcours « la popup s'affiche aussi à la réception »).
+  const membre = await nouvellePage(browser)
+  await connecter(membre, email())
+  await expect(nav(membre, 'Accueil')).toBeVisible()
+
+  await connecter(page, PROPRIETAIRE)
+  await nav(page, 'Réglages').click()
+  await page.getByRole('button', { name: 'Administration' }).click()
+  await page.getByRole('tab', { name: 'Message' }).click()
+  await page.getByRole('button', { name: 'M’envoyer une notification de test' }).click()
+  // Le serveur de test n'a pas de clés VAPID : le résultat le dit, sans rien envoyer. (Le cas « aucun appareil
+  // abonné sur ce compte » et les envois réels sont couverts par les tests de l'API.)
+  await expect(page.getByRole('status').filter({ hasText: /Notifications non configurées sur le serveur|Aucun appareil abonné sur ce compte/ })).toBeVisible()
+
+  // Chez le membre : ni popup à la relecture (appli ouverte), ni après rechargement, ni dans Notifications.
+  await membre.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await membre.waitForTimeout(1500)
+  await expect(membre.getByRole('dialog')).toHaveCount(0)
+  await membre.reload()
+  await expect(nav(membre, 'Accueil')).toBeVisible()
+  await membre.waitForTimeout(1500)
+  await expect(membre.getByRole('dialog')).toHaveCount(0)
+  await membre.getByRole('button', { name: /^Échanges/ }).click()
+  await expect(membre.locator('.annonce-notif')).toHaveCount(0)
+})
+
+/** Page Nouveautés, ouverte depuis les réglages (contenu de CHANGELOG.md). */
+async function ouvrirNouveautes(page: Page) {
+  await nav(page, 'Réglages').click()
+  // Statut d'administrateur connu des réglages (réponse de /api/stats) avant d'ouvrir la page.
+  await expect(page.getByRole('button', { name: 'Se déconnecter', exact: true })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await page.getByRole('button', { name: 'Nouveautés', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Nouveautés' })).toBeVisible()
+}
+
+test('nouveautés : visibles par un membre sans la rubrique Coulisses, que l’admin voit', async ({ page, browser }) => {
+  const membre = await nouvellePage(browser)
+  await connecter(membre, email())
+  await ouvrirNouveautes(membre)
+  await expect(membre.getByRole('heading', { level: 2, name: 'Version 0.7.2' })).toBeVisible()
+  await expect(membre.getByRole('heading', { level: 4, name: 'Lampe' })).toBeVisible()
+  // Compatibilité iOS : « à savoir », visible par tous.
+  const ios = membre.locator('.nv-carte').filter({ hasText: 'iOS 16.4' })
+  await expect(ios).toBeVisible()
+  await expect(ios.locator('.nv-type')).toHaveText('À savoir')
+  await expect(membre.getByText(/Coulisses/)).toHaveCount(0)
+  await expect(membre.getByText(/Outils de construction|Notification de test/)).toHaveCount(0)
+  // Anciennes versions repliées, dépliables.
+  const v070 = membre.locator('details').filter({ hasText: 'Version 0.7.0' })
+  await expect(v070.getByText('Messagerie')).toBeHidden()
+  await v070.locator('summary').click()
+  await expect(v070.getByText('Messagerie')).toBeVisible()
+  await expect(membre.getByText('Version 0.7.1')).toBeVisible()
+  // Retour aux réglages.
+  await membre.getByRole('button', { name: 'Réglages', exact: true }).first().click()
+  await expect(membre.getByRole('button', { name: 'Nouveautés', exact: true })).toBeVisible()
+
+  await connecter(page, PROPRIETAIRE)
+  await ouvrirNouveautes(page)
+  const coulisses = page.getByRole('region', { name: '0.7.2 — Coulisses (sans effet visible)' })
+  await expect(coulisses).toBeVisible()
+  await expect(coulisses.getByText('Admin seulement')).toBeVisible()
+  await expect(coulisses.locator('.nv-carte')).toHaveCount(3)
+  await expect(coulisses.getByText(/Notification de test réservée/)).toBeVisible()
+})
+
+// Dernier du fichier : tant qu'il est actif, le message d'accueil s'affiche à chaque nouveau compte.
+test('message d’accueil : désactivé par défaut, puis une seule fois pour un nouveau compte', async ({ page, browser }) => {
+  test.setTimeout(60_000)
+  await connecter(page, PROPRIETAIRE)
+  await nav(page, 'Réglages').click()
+  await page.getByRole('button', { name: 'Administration' }).click()
+  await page.getByRole('tab', { name: 'Message' }).click()
+  const interrupteur = page.getByRole('switch')
+  await expect(interrupteur).not.toBeChecked() // désactivé par défaut, texte provisoire
+  await expect(page.getByText('Texte provisoire, jamais enregistré.', { exact: false })).toBeVisible()
+
+  // Désactivé : un nouveau compte ne voit rien.
+  const avant = await nouvellePage(browser)
+  await connecter(avant, email())
+  await avant.waitForTimeout(800)
+  await expect(avant.getByRole('dialog', { name: 'Bienvenue sur StackMonsters' })).toHaveCount(0)
+
+  try {
+    await page.getByLabel('Titre du message d’accueil').fill('Bienvenue parmi nous')
+    await page.getByLabel('Texte du message d’accueil').fill('Scanne ta première canette pour commencer.')
+    await interrupteur.check()
+    await page.getByRole('button', { name: 'Enregistrer le message d’accueil' }).click()
+    await expect(page.getByText('Message d’accueil enregistré et actif')).toBeVisible()
+
+    // Nouveau compte : la popup d'accueil, une seule fois (même après rechargement).
+    const membre = await nouvellePage(browser)
+    await connecter(membre, email())
+    const popup = membre.getByRole('dialog', { name: 'Bienvenue parmi nous' })
+    await expect(popup).toContainText('Scanne ta première canette pour commencer.')
+    // « Vu » est enregistré par le serveur : attendre sa réponse avant de recharger (sinon le rechargement peut
+    // annuler la requête, et la popup revient, à juste titre).
+    await Promise.all([
+      membre.waitForResponse((r) => r.url().endsWith('/api/accueil/vu') && r.status() === 204),
+      popup.getByRole('button', { name: 'OK' }).click(),
+    ])
+    await expect(popup).toHaveCount(0)
+    const invitation = membre.getByRole('dialog', { name: /Installe StackMonsters/ })
+    if (await invitation.isVisible()) await invitation.getByRole('button', { name: /Compris|Plus tard/ }).click()
+    await membre.reload()
+    await expect(nav(membre, 'Accueil')).toBeVisible()
+    await membre.waitForTimeout(800)
+    await expect(membre.getByRole('dialog', { name: 'Bienvenue parmi nous' })).toHaveCount(0)
+  } finally {
+    // Remis à l'état initial pour les autres parcours : désactivé.
+    await page.getByRole('switch').uncheck()
+    await page.getByRole('button', { name: 'Enregistrer le message d’accueil' }).click()
+    await expect(page.getByText('Message d’accueil enregistré, désactivé')).toBeVisible()
+  }
+})
+
+// PWA hors ligne (#38) : appli construite comme en production, service worker actif (playwright.config.ts, port 5274).
+const PWA = 'http://127.0.0.1:5274'
+
+/** Attend que le service worker contrôle la page : sans lui, rien n'est gardé hors ligne. */
+async function activerServiceWorker(page: Page) {
+  await page.goto('/')
+  // Build de production : bandeau de consentement à la mesure d'audience (absent en développement).
+  await page.getByRole('complementary', { name: /Consentement/ }).getByRole('button', { name: 'Refuser' }).click()
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+  if (!(await page.evaluate(() => !!navigator.serviceWorker.controller))) await page.reload()
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+}
+
+/** Recharge en ligne et attend que la liste soit passée par le service worker (donc gardée hors ligne). */
+async function rechargerEnLigne(page: Page) {
+  const liste = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/cans' && r.ok())
+  await page.reload()
+  await liste
+}
+
+async function rechargerHorsLigne(page: Page) {
+  await page.context().setOffline(true)
+  await page.reload()
+}
+
+async function deconnecter(page: Page) {
+  await nav(page, 'Réglages').click()
+  await page.getByRole('button', { name: 'Se déconnecter', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
+}
+
+/** Empreintes de session des entrées du cache privé (paramètre ajouté par public/sw.js). */
+const sessionsEnCache = (page: Page) =>
+  page.evaluate(async () =>
+    (await (await caches.open('sm-prive')).keys()).map((r) => new URL(r.url).searchParams.get('sm-session')),
+  )
+
+const empreinteDuJeton = (page: Page) =>
+  page.evaluate(async () => {
+    const j = localStorage.getItem('canstack-jeton') ?? ''
+    const o = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(j)))
+    return Array.from(o, (x) => x.toString(16).padStart(2, '0')).join('')
+  })
+
+test.describe('PWA hors ligne : cache privé isolé par compte (#38)', () => {
+  test.use({ baseURL: PWA })
+
+  test('compte A puis déconnexion puis compte B : hors ligne, aucune donnée de A', async ({ page }) => {
+    const nomA = `Privée A ${unique()}`
+    const nomB = `Privée B ${unique()}`
+    await activerServiceWorker(page)
+    await connecter(page, email())
+    await ajouterParCode(page, ean13(), nomA)
+    await rechargerEnLigne(page)
+
+    // Le hors ligne fonctionne pour le compte connecté.
+    await rechargerHorsLigne(page)
+    await nav(page, 'Collection').click()
+    await expect(page.getByText(nomA)).toBeVisible()
+    await page.context().setOffline(false)
+
+    await deconnecter(page)
+    await expect.poll(() => sessionsEnCache(page)).toEqual([])
+
+    await connecter(page, email())
+    await ajouterParCode(page, ean13(), nomB)
+    await rechargerEnLigne(page)
+    await rechargerHorsLigne(page)
+    await nav(page, 'Collection').click()
+    await expect(page.getByText(nomB)).toBeVisible()
+    await expect(page.getByText(nomA)).toHaveCount(0)
+    // Seule la session de B a des données en cache.
+    expect(new Set(await sessionsEnCache(page))).toEqual(new Set([await empreinteDuJeton(page)]))
+    await page.context().setOffline(false)
+  })
+
+  test('la page Nouveautés s’ouvre hors ligne (contenu dans le bundle)', async ({ page }) => {
+    await activerServiceWorker(page)
+    await connecter(page, email())
+    await rechargerEnLigne(page)
+    await rechargerHorsLigne(page)
+    await nav(page, 'Réglages').click()
+    await page.getByRole('button', { name: 'Nouveautés', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 2, name: 'Version 0.7.2' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 4, name: 'Lampe' })).toBeVisible()
+    await expect(page.getByText(/Coulisses/)).toHaveCount(0)
+    await page.context().setOffline(false)
+  })
+
+  test('session expirée puis reconnexion ; un autre jeton ne lit jamais le cache', async ({ page }) => {
+    const adresse = email()
+    const nom = `Expirée ${unique()}`
+    await activerServiceWorker(page)
+    await connecter(page, adresse)
+    await ajouterParCode(page, ean13(), nom)
+    await rechargerEnLigne(page)
+    expect(await sessionsEnCache(page)).not.toEqual([])
+
+    // Session révoquée côté serveur (comme une expiration) : au retour en ligne, 401, puis cache privé vidé.
+    const jetonA = await page.evaluate(() => localStorage.getItem('canstack-jeton') ?? '')
+    const revocation = await page.request.post('/api/auth/deconnexion', { headers: { Authorization: `Bearer ${jetonA}` } })
+    expect(revocation.status()).toBe(204)
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
+    await expect.poll(() => sessionsEnCache(page)).toEqual([])
+    await rechargerHorsLigne(page)
+    await expect(nav(page, 'Collection')).toHaveCount(0)
+    await expect(page.getByText(nom)).toHaveCount(0)
+    await page.context().setOffline(false)
+
+    // Reconnexion : la collection revient, et reste disponible hors ligne.
+    await connecter(page, adresse)
+    await rechargerEnLigne(page)
+    await rechargerHorsLigne(page)
+    await nav(page, 'Collection').click()
+    await expect(page.getByText(nom)).toBeVisible()
+    await page.context().setOffline(false)
+
+    // Isolation par la clé, indépendamment de toute purge : un autre jeton dans ce navigateur ne retrouve rien.
+    await page.evaluate(() => localStorage.setItem('canstack-jeton', 'jeton-d-une-autre-session'))
+    await rechargerHorsLigne(page)
+    await expect(nav(page, 'Collection')).toHaveCount(0)
+    await expect(page.getByText(nom)).toHaveCount(0)
+    await page.context().setOffline(false)
+  })
 })

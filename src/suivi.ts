@@ -81,20 +81,49 @@ function appareil(): 'mobile' | 'desktop' {
   return mobile ? 'mobile' : 'desktop'
 }
 
-function provenance(): string {
-  const ua = navigator.userAgent
+/** Plateforme désignée par une valeur d'utm_source ou par l'hôte du site référent (en minuscules) ; null sinon. */
+function plateformeDe(t: string): string | null {
+  if (!t) return null
+  // Alias courants des liens partagés (BUG-05) : ig, ig_web_copy_link, insta ; fb, fb_… ; tt. Ancrés pour éviter les
+  // faux positifs (« big », « fbi », « ttl ») ; ig.me est le raccourci des liens Instagram.
+  if (/instagram|^(ig|insta)($|[_-])|(^|\.)ig\.me$/.test(t)) return 'instagram'
+  if (/facebook|^fb($|[_-])|(^|\.)fb\.(com|me)$/.test(t)) return 'facebook'
+  if (/tiktok|^tt($|[_-])/.test(t)) return 'tiktok'
+  if (/twitter|^t\.co$|^x$|(^|\.)x\.com$/.test(t)) return 'twitter'
+  return null
+}
+
+/** Plateforme dont le navigateur intégré a ouvert la page (user-agent) ; null sinon. */
+function plateformeDuNavigateur(ua: string): string | null {
+  if (/Instagram/.test(ua)) return 'instagram'
+  if (/FBAN|FBAV|FB_IAB/.test(ua)) return 'facebook'
+  if (/musical_ly|BytedanceWebview|TikTok/i.test(ua)) return 'tiktok'
+  return null
+}
+
+/**
+ * Site d'origine d'une visite (Instagram, Facebook, TikTok, Twitter/X, autre site, accès direct). Ordre de priorité
+ * fixe : utm_source (le lien posté par l'équipe), puis le site référent, puis le navigateur intégré d'une appli.
+ * Aucune donnée supplémentaire : seulement la catégorie renvoyée.
+ */
+export function provenanceDe(ua: string, referent: string, recherche: string, hoteActuel: string): string {
   let hote = ''
   try {
-    hote = document.referrer ? new URL(document.referrer).hostname : ''
+    hote = referent ? new URL(referent).hostname.toLowerCase() : ''
   } catch {
     /* référent invalide */
   }
-  const utm = new URLSearchParams(location.search).get('utm_source') ?? ''
-  const s = `${utm} ${hote}`.toLowerCase()
-  if (/instagram/.test(s) || /Instagram/.test(ua)) return 'instagram'
-  if (/facebook|fb\.com|fb\.me|(^|\s)fb(\s|$)/.test(s) || /FBAN|FBAV|FB_IAB/.test(ua)) return 'facebook'
-  if (/twitter|(^|[\s.])t\.co(\s|$)|(^|[\s.])x\.com|(^|\s)x(\s|$)/.test(s)) return 'twitter'
-  return hote && hote !== location.hostname ? 'other' : 'direct'
+  const utm = (new URLSearchParams(recherche).get('utm_source') ?? '').trim().toLowerCase()
+  return (
+    plateformeDe(utm) ??
+    plateformeDe(hote) ??
+    plateformeDuNavigateur(ua) ??
+    (hote && hote !== hoteActuel ? 'other' : 'direct')
+  )
+}
+
+function provenance(): string {
+  return provenanceDe(navigator.userAgent, document.referrer, location.search, location.hostname)
 }
 
 /** Envoie un événement ; n'échoue jamais et ne bloque jamais l'appli. */

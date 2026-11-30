@@ -237,6 +237,14 @@ export default function FicheWiki({
           )}
         </div>
 
+        {/* Membres : fiche pas encore validée (#9), annoncée dès le nom, avant les informations. */}
+        {!peutEditer && fiche.en_verification && (
+          <div className="fiche-moderation verification" role="status">
+            <ShieldQuestion size={18} />
+            <span>En cours de vérification : fiche ajoutée par un membre, pas encore validée par l’équipe.</span>
+          </div>
+        )}
+
         {edition ? (
           <Formulaire
             fiche={fiche}
@@ -275,7 +283,7 @@ export default function FicheWiki({
             </div>
 
             {/* Bloc Échanges : seulement « Je la cherche », sans aucun compteur. Absent quand la canette est déjà
-                dans la collection, ou quand le partage des doublons est désactivé dans les Réglages. */}
+                dans la collection, ou quand le partage des doubles est désactivé dans les Réglages. */}
             {fiche.partage_doubles !== false && !fiche.je_possede && (
               <div className="fiche-echanges" role="region" aria-label="Échanges">
                 <span className="etiquette">Échanges</span>

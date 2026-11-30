@@ -184,6 +184,8 @@ html:has(.connexion),html:has(.connexion) body{height:100%;overflow:hidden;overs
 .accueil-public-hero.accueil-public-hero-seul{grid-template-columns:minmax(0,1fr)}
 .accueil-public-alerte{max-width:480px;margin:6px auto 0;padding:10px 14px;border:1px solid rgba(255,77,77,.25);
   border-radius:var(--r-md);background:rgba(255,77,77,.08);color:#ffb3b3;font-size:13px;text-align:center}
+.accueil-public-info{max-width:480px;margin:6px auto 0;padding:10px 14px;border:1px solid rgba(158,232,24,.35);
+  border-radius:var(--r-md);background:rgba(158,232,24,.08);color:var(--blanc);font-size:13px;line-height:1.4;text-align:center}
 .accueil-public-action{position:relative;z-index:2;text-align:center;flex:0 0 auto;margin-top:min(14px,1.6vh)}
 .accueil-public-cta{display:inline-flex;align-items:center;justify-content:center;gap:14px;width:100%;max-width:520px;
   min-height:min(64px,7.4vh);padding:8px 22px;border-radius:999px;background:var(--acide);color:#0A0C07;white-space:nowrap;
@@ -443,10 +445,18 @@ body:has(nav.nav-bas) #racine{min-height:100vh}
 .badge-moderation{position:absolute;left:6px;bottom:6px;z-index:2;padding:3px 7px;border-radius:999px;background:#ff9f1a;
   color:#0A0C07;font:700 9px var(--display);text-transform:uppercase;letter-spacing:.06em}
 .badge-moderation.refusee{background:#ff5a5a}
+/* Membres : fiche pas encore validée (#9), distincte du « À vérifier » orange du propriétaire. */
+.badge-moderation.verification{right:6px;background:rgba(10,12,7,.82);color:#cfe9ff;border:1px solid rgba(120,190,255,.55);
+  white-space:normal;line-height:1.15;text-align:center;padding:3px 5px;letter-spacing:.03em;border-radius:8px}
+/* c6 : 9 px au plus petit (8 px était à peine lisible) ; en casse normale, « vérification » tient dans la vignette. */
+@media (max-width:360px){.badge-moderation.verification{font-size:9px;letter-spacing:0;padding:3px 2px;text-transform:none}}
 .verdict .fiche-moderation{display:flex;align-items:flex-start;gap:10px;margin:0 0 14px;padding:12px 14px;border-radius:14px;
   font-size:14px;line-height:1.45;border:1px solid rgba(255,159,26,.5);background:rgba(255,159,26,.08);color:#ffcf8a}
 .verdict .fiche-moderation svg{flex:0 0 auto;margin-top:1px}
 .verdict .fiche-moderation.refusee{border-color:rgba(255,90,90,.5);background:rgba(255,90,90,.08);color:#ff9a9a}
+/* Fiche cherchée : l'icône « Tu la cherches » occupe le coin bas gauche, la pastille passe au-dessus. */
+.wiki-photo:has(.wiki-cherche) .badge-moderation{bottom:34px}
+.verdict .fiche-moderation.verification{border-color:rgba(120,190,255,.5);background:rgba(120,190,255,.08);color:#cfe9ff}
 .verdict .fiche-moderer{display:grid;gap:10px;margin:0 0 16px}
 .verdict .fiche-historique{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:13px;color:var(--alu)}
 .verdict .fiche-historique small{margin-right:6px}
@@ -489,9 +499,10 @@ body:has(nav.nav-bas) #racine{min-height:100vh}
 .connexion-code{font-family:var(--mono)!important;font-size:26px!important;letter-spacing:.5em;text-align:center}
 .connexion-cta{max-width:none}
 .connexion-cta:disabled{opacity:.6;cursor:wait}
-.connexion-lien{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px;color:var(--alu);
+.connexion-lien{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 10px;min-height:44px;color:var(--alu);
   font-size:13px;text-decoration:underline;text-underline-offset:3px}
 .connexion-lien:hover{color:var(--acide)}
+/* m7 : liens-boutons (« Me déconnecter », « Changer d’adresse », « Retour ») : cible tactile de 44 px de haut. */
 .connexion-retour{min-height:44px;margin:18px auto 0;text-decoration:none;font:600 12px var(--display);text-transform:uppercase;letter-spacing:.1em}
 /* Pied de page : phrase d'accroche avec le lien Instagram. */
 .pied-instagram{display:flex;flex-direction:column;align-items:center;gap:10px;margin:22px auto 0;
@@ -542,6 +553,16 @@ nav.nav-bas button.nav-scan[aria-current="true"] svg{color:#0A0C07}
   background:var(--graphite);border:1px solid var(--ligne);border-radius:var(--r-md);padding:14px;font-size:14px}
 .consentement div{display:flex;gap:10px;margin-top:10px}
 .consentement .btn{flex:1}
+/* m1 : sur l'accueil public (pas de barre de navigation), le bandeau se cale en bas, par-dessus le pied de page, et
+   le pied réserve au moins sa hauteur : le bouton d’entrée reste visible et cliquable au-dessus. Sans :has(), comportement
+   précédent. Sur petit écran, bandeau plus compact (les boutons gardent 44 px). */
+body:has(.accueil-public) .consentement{bottom:calc(12px + env(safe-area-inset-bottom))}
+body:has(.consentement) .accueil-public-pied{min-height:calc(var(--consentement-h,0px) + 20px + env(safe-area-inset-bottom))}
+@media (max-width:420px){
+  .consentement{padding:10px 12px;font-size:13px;line-height:1.4}
+  .consentement div{margin-top:8px}
+  .consentement .btn{min-height:44px;padding-top:8px;padding-bottom:8px}
+}
 /* Invitation à installer l'appli (après la première connexion), dans l'univers de l'accueil public. */
 .invitation-fond{position:fixed;inset:0;z-index:90;display:grid;place-items:end center;padding:16px 16px calc(16px + env(safe-area-inset-bottom));
   background:rgba(0,0,0,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
@@ -897,6 +918,14 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
 .camera .coin-bg{bottom:-3px;left:-3px;border-right:0;border-top:0;border-bottom-left-radius:22px}
 .camera .coin-bd{bottom:-3px;right:-3px;border-left:0;border-top:0;border-bottom-right-radius:22px}
 .camera .etat-scan{border:1px solid rgba(158,232,24,.35)}
+/* Lampe et zoom (#47) : affichés seulement si la caméra les permet. Le viseur laisse passer les touchers, pas eux. */
+.camera-reglages{position:relative;z-index:1;display:flex;align-items:center;gap:12px;pointer-events:auto}
+.camera-reglages .btn-icone{background:rgba(0,0,0,.6);border:1.5px solid rgba(158,232,24,.35);color:var(--blanc)}
+.camera-reglages .camera-lampe.allumee{background:var(--acide);border-color:var(--acide);color:#0A0C07;box-shadow:0 0 18px rgba(158,232,24,.55)}
+.camera-zoom{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(0,0,0,.6);border:1.5px solid rgba(158,232,24,.35)}
+.camera-zoom button{min-width:44px;min-height:36px;padding:0 10px;border-radius:999px;color:var(--blanc);
+  font:600 14px var(--display);letter-spacing:.04em}
+.camera-zoom button.actif{background:var(--acide);color:#0A0C07}
 /* Saisie manuelle : carte en bas de l'écran, champ et bouton en pilules. */
 .camera-manuel{position:absolute;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:2;
   max-width:480px;margin:0 auto;display:grid;gap:10px;padding:14px;border-radius:20px;
@@ -1059,7 +1088,7 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
 .fiche-echanges .etiquette{font:600 11px var(--display);text-transform:uppercase;letter-spacing:.09em;color:var(--acide)}
 .fiche-echanges p{display:flex;align-items:center;gap:10px;margin:0;font-size:15px}
 .fiche-echanges p svg{flex:0 0 auto;color:var(--acide)}
-.fiche-echanges .btn{justify-self:start;gap:8px}
+.fiche-echanges .btn{justify-self:start;gap:8px;min-height:44px} /* m7 : cible tactile de 44 px */
 .fiche-echanges .fiche-echanges-note{color:var(--alu);font-size:13.5px}
 /* Badges des cartes du Wiki : « je la cherche » et nombre de doubles proposés. */
 .wiki-cherche{position:absolute;bottom:6px;left:6px;z-index:2;width:24px;height:24px;display:grid;place-items:center;
@@ -1165,15 +1194,22 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
 .admin-annonce-texte{margin:0 0 4px;white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* ============ message du propriétaire (popup à l'ouverture) ============ */
-.annonce-fond{display:flex;align-items:center;justify-content:center;padding:18px;z-index:60}
-.annonce{width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center;gap:12px;padding:26px 20px 20px;
+.annonce-fond{display:flex;align-items:center;justify-content:center;padding:18px;z-index:60;
+  padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:max(18px,env(safe-area-inset-bottom,0px))}
+/* B2 : jamais plus haute que l'écran visible ; le corps défile, les boutons restent toujours visibles en bas. */
+.annonce{width:100%;max-width:420px;max-height:100%;max-height:min(100%,calc(100dvh - 36px));min-height:0;display:flex;flex-direction:column;overflow:hidden;
   border-radius:24px;border:1px solid rgba(158,232,24,.45);background:linear-gradient(170deg,#171a14,#080906);
   box-shadow:0 0 40px -10px rgba(158,232,24,.5);text-align:center}
+.annonce-corps{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  display:flex;flex-direction:column;align-items:center;gap:12px;padding:26px 20px 6px;outline:none}
+.annonce-corps:focus-visible{box-shadow:inset 0 0 0 2px var(--acide);border-radius:24px 24px 0 0}
+.annonce-corps>.annonce-icone{flex:0 0 auto}
 .annonce-icone{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:var(--acide);color:#0A0C07;
   box-shadow:0 0 22px rgba(158,232,24,.55)}
 .annonce h2{margin:0;font:600 14px var(--display);text-transform:uppercase;letter-spacing:.1em;color:var(--alu)}
 .annonce-texte{margin:0;font-size:16px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-.annonce-actions{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:6px}
+.annonce-actions{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;width:100%;padding:12px 20px 20px;
+  border-top:1px solid rgba(158,232,24,.18)}
 .annonce-actions .btn{min-height:46px}
 /* Message du service dans l'onglet Notifications : même style que la popup, en petit. */
 .annonce-notif{align-items:flex-start}
@@ -1183,3 +1219,133 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
 .admin-titre{font:600 15px var(--display);letter-spacing:.03em;resize:none}
 .admin-message:not(.admin-titre){min-height:220px}
 .admin-annonce-titre{margin:0 0 2px;font:600 14px var(--display);text-transform:uppercase;letter-spacing:.05em;color:var(--acide)}
+.admin-accueil{margin-top:18px;padding-top:18px;border-top:1px solid rgba(158,232,24,.18)}
+.admin-message.admin-accueil-texte{min-height:140px}
+.admin-accueil-actif{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
+.admin-accueil-actif input{width:22px;height:22px;accent-color:var(--acide,#9ee818)}
+.admin-test-resultat{margin:0;padding:10px 14px;border-radius:14px;border:1px solid rgba(158,232,24,.35);font-size:14px;line-height:1.45}
+
+/* ============ animation de validation du scan : Badge (#51, voir src/badge.ts et src/animationResultat.ts) ============ */
+/* Calque fixe au-dessus de tout, sans pointeur ; seuls transform et opacity sont animés (sauf le tracé de la coche).
+   1. Amorce neutre, à chaque lecture : coins du cadre de visée resserrés, anneau qui tourne (≥ 1,2 s à l'écran).
+   2. Résultat, à la place de l'amorce : A nouvelle (coche verte + reflet), B doublon (orange, puce « ×N », reflet),
+      C inconnue (« ? » neutre qui oscille, ni coche ni reflet).
+   En mouvement réduit, seuls des fondus, rétablis malgré la règle générale « animation:none!important ». */
+.anim-badge,.anim-amorce{position:fixed;inset:0;z-index:200;pointer-events:none;overflow:hidden}
+.anim-badge span,.anim-amorce span{position:absolute;display:block}
+/* Animation arrêtée avant sa fin (amorce remplacée par le résultat) : fondu bref, voir DUREE_SORTIE. */
+.anim-sortie{animation:anim-sortie .16s ease-out both!important}
+@keyframes anim-sortie{from{opacity:1}to{opacity:0}}
+@keyframes anim-fondu{0%{opacity:0}30%,65%{opacity:1}100%{opacity:0}}
+
+/* --- 1. Amorce --- */
+.badge-coin{width:30px;height:30px;border:4px solid var(--alu);box-sizing:border-box;
+  animation:amorce-serre .36s cubic-bezier(.5,0,.3,1) both}
+.badge-coin-hg{top:-3px;left:-3px;border-right:0;border-bottom:0;border-top-left-radius:22px;--sx:1;--sy:1}
+.badge-coin-hd{top:-3px;right:-3px;border-left:0;border-bottom:0;border-top-right-radius:22px;--sx:-1;--sy:1}
+.badge-coin-bg{bottom:-3px;left:-3px;border-right:0;border-top:0;border-bottom-left-radius:22px;--sx:1;--sy:-1}
+.badge-coin-bd{bottom:-3px;right:-3px;border-left:0;border-top:0;border-bottom-right-radius:22px;--sx:-1;--sy:-1}
+/* Les coins rejoignent le carré central (--rx/--ry, signe propre à chaque coin) et y restent. */
+@keyframes amorce-serre{from{transform:translate(0,0)}
+  to{transform:translate(calc(var(--sx) * var(--rx)),calc(var(--sy) * var(--ry)))}}
+.amorce-anneau{width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;box-sizing:border-box;
+  border:4px solid rgba(154,163,148,.35);border-top-color:var(--blanc);
+  animation:amorce-fondu .15s ease-out both,amorce-tourne .7s linear infinite}
+@keyframes amorce-tourne{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes amorce-fondu{from{opacity:0}to{opacity:.85}}
+.anim-amorce-reduit .amorce-anneau{animation:amorce-fondu .3s ease-out both}
+
+/* --- 2. Résultat --- */
+.anim-badge{animation:badge-fin .82s linear both}
+.badge-pastille{width:104px;height:104px;margin:-52px 0 0 -52px}
+.badge-disque{inset:0;border-radius:50%;background:radial-gradient(circle,rgba(13,15,10,.92) 0 58%,rgba(13,15,10,.75) 70%);
+  border:3px solid var(--acide);box-sizing:border-box;box-shadow:0 0 0 6px rgba(158,232,24,.16),0 0 36px rgba(158,232,24,.6);
+  animation:badge-disque .3s cubic-bezier(.3,1.5,.5,1) both}
+.badge-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.badge-coche{fill:none;stroke:var(--acide-vif);stroke-width:9;stroke-linecap:round;stroke-linejoin:round;
+  stroke-dasharray:1;stroke-dashoffset:1;filter:drop-shadow(0 0 6px rgba(158,232,24,.9));
+  animation:badge-trace .26s cubic-bezier(.6,0,.3,1) .1s both}
+.badge-reflet{top:-10%;bottom:-10%;left:0;width:60vw;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.34) 45%,rgba(255,255,255,.5) 50%,rgba(255,255,255,.34) 55%,rgba(255,255,255,0));
+  animation:badge-reflet .32s cubic-bezier(.4,0,.6,1) .28s both}
+@keyframes badge-disque{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes badge-trace{to{stroke-dashoffset:0}}
+@keyframes badge-reflet{0%{transform:translateX(-100%) skewX(-18deg);opacity:0}25%{opacity:1}
+  100%{transform:translateX(190%) skewX(-18deg);opacity:0}}
+@keyframes badge-fin{0%,80%{opacity:1}100%{opacity:0}}
+/* B doublon. */
+.badge-doublon .badge-disque{border-color:var(--trouvaille);box-shadow:0 0 0 6px rgba(255,122,47,.16),0 0 36px rgba(255,122,47,.55)}
+.badge-doublon .badge-coche{stroke:var(--trouvaille);filter:drop-shadow(0 0 6px rgba(255,122,47,.85))}
+.badge-compte{right:-14px;bottom:-4px;padding:4px 9px 5px;border-radius:var(--r-pill);background:var(--trouvaille);color:#0A0C07;
+  font:700 18px/1 var(--display);letter-spacing:.02em;box-shadow:0 0 0 3px #0D0F0A,0 0 14px rgba(255,122,47,.7);
+  animation:badge-compte .28s cubic-bezier(.3,1.6,.5,1) .3s both}
+@keyframes badge-compte{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+/* C inconnue. */
+.badge-inconnue .badge-disque{border-color:var(--alu);box-shadow:0 0 0 6px rgba(154,163,148,.12)}
+.badge-question{inset:0;display:grid!important;place-items:center;font:700 54px/1 var(--display);color:var(--blanc);
+  animation:badge-question .5s ease-out .1s both}
+@keyframes badge-question{0%{transform:scale(.4);opacity:0}35%{transform:scale(1.08) rotate(0);opacity:1}
+  55%{transform:rotate(-12deg)}75%{transform:rotate(8deg)}100%{transform:rotate(0);opacity:1}}
+/* Mouvement réduit : pastille et signe déjà tracé, en fondu, sans reflet. */
+.anim-badge.anim-badge-reduit{animation:anim-fondu .6s ease-in-out both}
+.anim-badge-reduit .badge-disque,.anim-badge-reduit .badge-question,.anim-badge-reduit .badge-compte{animation:none}
+.anim-badge-reduit .badge-coche{animation:none;stroke-dashoffset:0}
+
+@media (prefers-reduced-motion:reduce){
+  .anim-amorce-reduit .amorce-anneau{animation:amorce-fondu .3s ease-out both!important}
+  .anim-badge.anim-badge-reduit{animation:anim-fondu .6s ease-in-out both!important}
+}
+
+/* ---------- Nouveautés (Réglages, contenu de CHANGELOG.md) : maquette 2 « Cartes » ---------- */
+.nouveautes{
+  --nv-nouveaute:var(--acide);
+  --nv-correction:var(--trouvaille);
+  /* Bleu déjà employé par l'appli pour « en vérification » (.badge-moderation.verification). */
+  --nv-a-savoir:#8CC4FF;
+  --nv-coulisses:var(--alu);
+}
+.nv-ton-nouveaute{--ton:var(--nv-nouveaute)}
+.nv-ton-correction{--ton:var(--nv-correction)}
+.nv-ton-a-savoir{--ton:var(--nv-a-savoir)}
+.nv-ton-coulisses{--ton:var(--nv-coulisses)}
+.nv-retour{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-6px 0 2px;padding:0 2px;
+  font:600 12px var(--display);text-transform:uppercase;letter-spacing:.1em;color:var(--alu)}
+.nv-retour svg{color:var(--acide)}
+.nv-intro{margin-bottom:18px}
+.nv-type{display:inline-flex;align-items:center;gap:6px;font:600 10.5px var(--display);text-transform:uppercase;
+  letter-spacing:.1em;color:var(--alu)}
+.nv-type i{width:8px;height:8px;border-radius:50%;background:var(--ton)}
+.nv-details{margin:6px 0 0;padding-left:18px;color:var(--alu);font-size:13.5px;line-height:1.5}
+.nv-date{margin:2px 0 0;font:600 12px var(--display);text-transform:uppercase;letter-spacing:.1em;color:var(--alu)}
+.nv-resume{margin:10px 0 0;font-size:14px;line-height:1.5;color:var(--blanc)}
+.nv-version-tete{display:flex;align-items:center;gap:10px}
+.nv-version-tete h2{margin:0;font:400 30px/1 var(--impact);letter-spacing:.02em}
+.nv-rubrique .reglages-titre{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:22px 0 10px;font-size:16px}
+.nv-badge-admin{background:rgba(154,163,148,.12);color:var(--alu);border:1px solid rgba(154,163,148,.35);font-style:normal}
+.nv-grille{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+@media (min-width:600px){.nv-grille{grid-template-columns:1fr 1fr}}
+.nv-carte{display:flex;gap:13px;align-items:flex-start;padding:14px;border-radius:18px;
+  border:1px solid rgba(158,232,24,.22);background:linear-gradient(170deg,rgba(23,26,20,.92),rgba(8,9,6,.92));
+  box-shadow:0 0 22px -12px rgba(158,232,24,.55)}
+.nv-carte-icone{flex:0 0 44px;width:44px;height:44px;display:grid;place-items:center;border-radius:14px;color:var(--ton);
+  border:1.5px solid color-mix(in srgb,var(--ton) 55%,transparent);
+  box-shadow:0 0 16px -5px color-mix(in srgb,var(--ton) 70%,transparent)}
+.nv-carte-texte{min-width:0;overflow-wrap:anywhere}
+.nv-carte h4{margin:3px 0 3px;font:700 italic 15.5px/1.25 "Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.nv-carte p{margin:3px 0 0;font-size:13.5px;line-height:1.45;color:var(--alu)}
+.nv-carte h4 + p{margin-top:0}
+.nv-carte p b,.nv-details b,.nv-resume b,.nv-note b{color:var(--blanc);font-weight:700}
+.nv-anciennes{margin:34px 0 10px;font:600 12px var(--display);text-transform:uppercase;letter-spacing:.12em;color:var(--alu)}
+.nv-repli{padding:0 16px;margin-bottom:10px}
+.nv-repli summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;cursor:pointer;
+  list-style:none}
+.nv-repli summary::-webkit-details-marker{display:none}
+.nv-repli summary > span{display:grid;gap:2px}
+.nv-repli summary b{font:400 22px/1 var(--impact);letter-spacing:.02em}
+.nv-repli summary small{font:600 11px var(--display);text-transform:uppercase;letter-spacing:.1em;color:var(--alu)}
+.nv-repli summary svg{flex:0 0 auto;color:var(--acide);transition:transform .2s var(--ease)}
+.nv-repli[open] summary svg{transform:rotate(180deg)}
+.nv-repli[open]{padding-bottom:16px}
+.nv-repli .nv-rubrique:first-of-type .reglages-titre{margin-top:6px}
+.nv-note{margin:0 0 10px;padding:14px 16px;font-size:13.5px;line-height:1.5;color:var(--alu);border-style:dashed}
+@media (prefers-reduced-motion:reduce){.nv-repli summary svg{transition:none}}

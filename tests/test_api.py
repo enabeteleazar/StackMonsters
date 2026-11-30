@@ -60,7 +60,7 @@ def test_sans_session_tout_est_refuse(env):
 def test_connexion_et_collection(env):
     c, codes = env
     h = connecter(c, codes, A)
-    assert c.get("/api/auth/moi", headers=h).json() == {"email": A, "partage_doubles": True}
+    assert c.get("/api/auth/moi", headers=h).json() == {"email": A, "partage_doubles": True, "suppression_prevue_le": None}
     assert c.put("/api/cans", json=canette(), headers=h).status_code == 200
     assert [x["ean"] for x in c.get("/api/cans", headers=h).json()] == ["2000000000015"]
     assert c.patch("/api/cans/2000000000015/nb", json={"delta": 2}, headers=h).json()["nb"] == 3
@@ -97,6 +97,21 @@ def test_chaque_utilisateur_ne_voit_que_sa_collection(env):
     assert c.delete("/api/cans/2000000000015", headers=hb).status_code == 404
     c.put("/api/cans", json=canette(nom="de B"), headers=hb)  # même EAN, autre propriétaire
     assert c.get("/api/cans/2000000000015", headers=ha).json()["nom"] == "De A"
+
+
+def test_reponses_privees_jamais_partagees_entre_jetons(env):
+    """#38 : la liste (et toute réponse de l'API) n'est ni gardée en cache partagé ni réutilisable pour un autre jeton."""
+    c, codes = env
+    ha = connecter(c, codes, A)
+    c.put("/api/cans", json=canette(), headers=ha)
+    for r in (c.get("/api/cans", headers=ha), c.get("/api/echanges", headers=ha), c.get("/api/auth/moi", headers=ha),
+              c.get("/api/cans")):
+        assert r.headers["cache-control"] == "private, no-store", r.request.url
+        assert "Authorization" in [v.strip() for v in r.headers["vary"].split(",")], r.request.url
+    # Une route qui fixe sa propre politique la garde (photo : cache privé d'un jour, toujours lié au jeton).
+    c.put("/api/cans", json=canette(photo=PNG_1PX), headers=ha)
+    photo = c.get("/api/cans/2000000000015/photo", headers=ha)
+    assert photo.headers["cache-control"] == "private, max-age=86400" and photo.headers["vary"] == "Authorization"
 
 
 def test_email_insensible_a_la_casse(env):
@@ -224,6 +239,19 @@ def test_limite_ip_ne_consomme_pas_les_essais_du_compte(env, monkeypatch):
     assert statuts == [401, 401, 429, 429]
     r = c.post("/api/auth/verification", json={"email": A, "code": codes[A]}, headers={"X-Forwarded-For": IP_B})
     assert r.status_code == 200
+
+
+def test_limite_verifications_par_ip_reglable_par_variable(env, monkeypatch):
+    """SM_VERIFICATIONS_MAX_IP (confort de test, SM-023) : comme les autres seuils ; absente ou invalide, 60."""
+    c, _ = env
+    corps = {"email": A, "code": "000000"}
+    monkeypatch.delenv("SM_VERIFICATIONS_MAX_IP", raising=False)
+    assert ix._seuil("SM_VERIFICATIONS_MAX_IP", ix.VERIFICATIONS_MAX_IP) == 60
+    monkeypatch.setenv("SM_VERIFICATIONS_MAX_IP", "pas-un-nombre")
+    assert ix._seuil("SM_VERIFICATIONS_MAX_IP", ix.VERIFICATIONS_MAX_IP) == 60
+    monkeypatch.setenv("SM_VERIFICATIONS_MAX_IP", "2")
+    entetes = {"X-Forwarded-For": "198.51.100.77"}
+    assert [c.post("/api/auth/verification", json=corps, headers=entetes).status_code for _ in range(3)] == [401, 401, 429]
 
 
 def test_limite_ip_repart_apres_la_fenetre(env, monkeypatch):
@@ -808,6 +836,21 @@ def supprimer(c, h, confirmation):
     return c.request("DELETE", "/api/auth/compte", json={"confirmation": confirmation}, headers=h)
 
 
+def _delai_ecoule(email, secondes=1):
+    """Fait comme si le délai de grâce de 30 jours était écoulé depuis « secondes »."""
+    with ix.base() as cx:
+        cx.execute("UPDATE users SET suppression_prevue_le = now() - make_interval(secs => %s) WHERE email = %s",
+                   (secondes, email))
+
+
+def _purger(*emails):
+    """Délai écoulé pour ces comptes, puis la purge quotidienne (même code que la route cron)."""
+    for email in emails:
+        _delai_ecoule(email)
+    with ix.base() as cx:
+        return ix.purger_comptes(cx)
+
+
 def test_une_session_creee_par_l_ancienne_api_reste_valable(env):
     """L'API v0.4.1, encore en production pendant la migration, insère ses sessions sans cree ni emis."""
     c, codes = env
@@ -832,11 +875,12 @@ def test_suppression_de_compte_efface_ses_donnees_seulement(env):
     c.post("/api/auth/demande", json={"email": A})
 
     assert supprimer(c, {}, A).status_code == 401
-    assert supprimer(c, ha, " TEST-A@example.com ").status_code == 204  # casse et espaces ignorés
+    assert supprimer(c, ha, " TEST-A@example.com ").status_code == 200  # casse et espaces ignorés
     for h in (ha, ha2):  # accès révoqué sur tous les appareils
         assert c.get("/api/auth/moi", headers=h).status_code == 401
         assert c.get("/api/cans", headers=h).status_code == 401
         assert c.get("/api/cans/2000000000015/photo", headers=h).status_code == 401
+    assert _purger(A) == 1  # effacement définitif, 30 jours plus tard (#3)
     with ix.base() as cx:
         assert cx.execute("SELECT COUNT(*) AS n FROM users WHERE email = %s", (A,)).fetchone()["n"] == 0
         assert cx.execute("SELECT COUNT(*) AS n FROM codes WHERE email = %s", (A,)).fetchone()["n"] == 0
@@ -851,6 +895,23 @@ def test_suppression_de_compte_efface_ses_donnees_seulement(env):
 
     h = connecter(c, codes, A)  # une nouvelle inscription repart de zéro
     assert c.get("/api/cans", headers=h).json() == []
+
+
+def test_suppression_de_compte_efface_ses_echanges_sans_gener_l_autre(env):
+    """#3 : les mises en relation, conversations, messages et recherches du compte partent avec lui (comme
+    l'annonce la politique de confidentialité) ; l'autre membre garde une page Échanges qui fonctionne."""
+    c, codes = env
+    ha, hb, eid = _conversation_ouverte(c, codes)
+    c.post(f"/api/echanges/{eid}/messages", json={"texte": "Rendez-vous samedi"}, headers=hb)
+    assert supprimer(c, hb, B).status_code == 200
+    ea = _echanges(c, ha)
+    assert ea["conversations"] == [] and ea["notifications"] == [] and ea["non_lus"] == 0
+    assert c.get(f"/api/echanges/{eid}/messages", headers=ha).status_code == 404
+    assert _purger(B) == 1
+    with ix.base() as cx:
+        for table in ("echanges", "messages", "recherches"):
+            assert cx.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()["n"] == 0, table
+    assert c.get("/api/cans/2000000000015", headers=ha).json()["nb"] == 2  # sa collection n'a pas bougé
 
 
 def test_suppression_exige_l_adresse_du_compte(env):
@@ -870,6 +931,197 @@ def test_le_compte_proprietaire_ne_se_supprime_pas(env, monkeypatch):
     h = connecter(c, codes, A)
     assert supprimer(c, h, A).status_code == 403
     assert c.get("/api/auth/moi", headers=h).status_code == 200
+
+
+# --- #3 (SM-019) : délai de grâce de 30 jours avant l'effacement définitif ----------------------------------
+
+
+def _date(iso):
+    from datetime import datetime
+    return datetime.fromisoformat(iso)
+
+
+def test_demande_de_suppression_desactive_le_compte_sans_rien_effacer(env):
+    c, codes = env
+    ha, ha2 = connecter(c, codes, A), connecter(c, codes, A)
+    c.put("/api/cans", json=canette(nom="Mango", photo=PNG_1PX, notes="privé", nb=2), headers=ha)
+    r = supprimer(c, ha, A)
+    assert r.status_code == 200
+    from datetime import datetime, timedelta, timezone
+    prevue = _date(r.json()["suppression_prevue_le"])
+    assert abs(prevue - (datetime.now(timezone.utc) + timedelta(days=30))) < timedelta(minutes=1)
+    for h in (ha, ha2):  # sessions révoquées sur tous les appareils
+        assert c.get("/api/auth/moi", headers=h).status_code == 401
+    with ix.base() as cx:  # rien n'est effacé : compte, collection, photo et notes restent en base
+        assert cx.execute("SELECT COUNT(*) AS n FROM users WHERE email = %s", (A,)).fetchone()["n"] == 1
+        assert cx.execute("SELECT nb, notes, photo IS NOT NULL AS p FROM collection c JOIN users u ON u.id = c.user_id "
+                          "WHERE u.email = %s", (A,)).fetchone() == {"nb": 2, "notes": "privé", "p": True}
+        assert cx.execute("SELECT COUNT(*) AS n FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.email = %s",
+                          (A,)).fetchone()["n"] == 0
+    # Une deuxième demande (autre appareil, nouvel envoi) ne repousse pas la date.
+    h = connecter(c, codes, A)
+    assert c.get("/api/auth/moi", headers=h).json()["suppression_prevue_le"] == r.json()["suppression_prevue_le"]
+
+
+def test_compte_en_attente_de_suppression_refuse_partout_sauf_annuler_ou_se_deconnecter(env):
+    c, codes = env
+    h = connecter(c, codes, A)
+    c.put("/api/cans", json=canette(nom="Mango"), headers=h)
+    assert supprimer(c, h, A).status_code == 200
+    h = connecter(c, codes, A)  # reconnexion normale par code pendant le délai
+    for methode, url, corps in (
+        ("GET", "/api/cans", None), ("GET", "/api/cans/2000000000015", None), ("PUT", "/api/cans", canette()),
+        ("GET", "/api/cans/2000000000015/photo", None), ("DELETE", "/api/cans", {"confirmation": "vider"}),
+        ("GET", "/api/echanges", None), ("GET", "/api/wiki", None), ("GET", "/api/wiki/recherche", None),
+        ("POST", "/api/wiki/2000000000015/recherche", None), ("PATCH", "/api/auth/partage-doubles", {"echange": False}),
+        ("DELETE", "/api/auth/compte", {"confirmation": A}), ("GET", "/api/health", None), ("GET", "/api/accueil", None),
+        ("GET", "/api/annonce", None), ("GET", "/api/admin/comptes", None), ("GET", "/cans", None),
+    ):
+        r = c.request(methode, url, json=corps, headers=h)
+        assert r.status_code == 403 and r.json()["detail"] == ix.SUPPRESSION_PROGRAMMEE, (methode, url, r.status_code)
+    assert c.get("/api/auth/moi", headers=h).json()["suppression_prevue_le"]
+    assert c.post("/api/auth/renouveler", headers=h).status_code == 200
+    assert c.post("/api/auth/deconnexion", headers=h).status_code == 204
+    assert c.get("/api/auth/moi", headers=h).status_code == 401
+    with ix.base() as cx:  # rien n'a bougé pendant ces essais
+        assert cx.execute("SELECT nb FROM collection c JOIN users u ON u.id = c.user_id WHERE u.email = %s",
+                          (A,)).fetchall() == [{"nb": 1}]
+
+
+def test_compte_en_attente_invisible_des_autres_et_echanges_en_cours_annules(env):
+    c, codes = env
+    ha, hb, eid = _conversation_ouverte(c, codes)  # A a Mango en double, B le cherche : conversation ouverte
+    c.post(f"/api/echanges/{eid}/messages", json={"texte": "Samedi ?"}, headers=hb)
+    hc = connecter(c, codes, C)
+    c.put("/api/cans", json=canette("2000000000022", nom="Ultra"), headers=hc)
+    c.post("/api/wiki/2000000000022/recherche", headers=ha)  # A cherche Ultra
+    assert fiche(c, hc, "2000000000015")["doubles"] == 1 and fiche(c, hc, "2000000000022")["recherches"] == 1
+    assert supprimer(c, ha, A).status_code == 200
+    # B n'est pas bloqué : plus de conversation, plus de notification, plus de messages de A.
+    eb = _echanges(c, hb)
+    assert eb["conversations"] == [] and eb["notifications"] == [] and eb["non_lus"] == 0
+    assert c.get(f"/api/echanges/{eid}/messages", headers=hb).status_code == 404
+    assert c.post(f"/api/echanges/{eid}/valider", headers=hb).status_code == 404
+    # Ni ses doubles ni ses recherches ne comptent sur les fiches ; filtre « doubles » vide.
+    for h in (hb, hc):
+        assert fiche(c, h, "2000000000015")["doubles"] == 0
+        assert fiche(c, h, "2000000000022")["recherches"] == 0
+    assert _rechercher(c, hc, doubles="true")["fiches"] == []
+    assert c.get("/api/cans", headers=hc).json()[0]["recherches"] == 0  # compteur de la collection de C
+    # Aucune nouvelle mise en relation avec lui : C met Ultra en double, A la cherche.
+    c.patch("/api/cans/2000000000022/nb", json={"delta": 1}, headers=hc)
+    assert _echanges(c, hc)["notifications"] == []
+    with ix.base() as cx:  # l'échange en cours est annulé ; ses messages restent jusqu'à la purge
+        assert cx.execute("SELECT statut FROM echanges WHERE id = %s", (eid,)).fetchone()["statut"] == "annulee"
+        assert cx.execute("SELECT COUNT(*) AS n FROM messages WHERE echange = %s", (eid,)).fetchone()["n"] == 1
+
+
+def test_annuler_la_suppression_restaure_le_compte(env):
+    """Tout redevient comme avant, sauf les échanges annulés lors de la demande ; un échange terminé réapparaît."""
+    c, codes = env
+    ha, hb, eid = _conversation_ouverte(c, codes, nb=3)
+    c.post(f"/api/echanges/{eid}/messages", json={"texte": "Merci !"}, headers=ha)
+    for h in (ha, hb):
+        assert c.post(f"/api/echanges/{eid}/valider", headers=h).status_code == 200  # échange terminé
+    hc = connecter(c, codes, C)
+    c.put("/api/cans", json=canette("2000000000022", nom="Ultra", nb=2), headers=hc)
+    c.post("/api/wiki/2000000000022/recherche", headers=ha)
+    en_cours = _echanges(c, ha)["notifications"][0]["id"]  # A cherche Ultra, C l'a en double : mise en relation
+    collection = c.get("/api/cans", headers=ha).json()
+    assert supprimer(c, ha, A).status_code == 200
+    assert _echanges(c, hb)["conversations"] == []  # échange terminé masqué
+    with ix.base() as cx:
+        assert cx.execute("SELECT statut FROM echanges WHERE id = %s", (eid,)).fetchone()["statut"] == "terminee"
+    ha = connecter(c, codes, A)
+    r = c.post("/api/auth/annuler-suppression", headers=ha)
+    assert r.status_code == 200 and r.json() == {"suppression_prevue_le": None}
+    assert c.get("/api/auth/moi", headers=ha).json()["suppression_prevue_le"] is None
+    assert c.get("/api/cans", headers=ha).json() == collection
+    conv = _echanges(c, hb)["conversations"]
+    assert [(x["id"], x["statut"]) for x in conv] == [(eid, "terminee")]
+    assert [m["texte"] for m in c.get(f"/api/echanges/{eid}/messages", headers=hb).json()["messages"]] == ["Merci !"]
+    assert fiche(c, hc, "2000000000022")["recherches"] == 1 and fiche(c, hc, "2000000000015")["doubles"] == 1
+    with ix.base() as cx:  # l'échange annulé lors de la demande le reste (et n'est pas reproposé)
+        assert cx.execute("SELECT statut FROM echanges WHERE id = %s", (en_cours,)).fetchone()["statut"] == "annulee"
+    assert all(n["id"] != en_cours for n in _echanges(c, ha)["notifications"])
+    assert c.post("/api/auth/annuler-suppression", headers=ha).status_code == 200  # sans effet, sans erreur
+    assert _purger() == 0
+
+
+def test_reinscription_pendant_le_delai_est_une_reconnexion(env):
+    c, codes = env
+    h = connecter(c, codes, A)
+    c.put("/api/cans", json=canette(nom="Mango"), headers=h)
+    with ix.base() as cx:
+        uid = cx.execute("SELECT id FROM users WHERE email = %s", (A,)).fetchone()["id"]
+    prevue = supprimer(c, h, A).json()["suppression_prevue_le"]
+    # « Créer un compte » avec la même adresse : même parcours par code, même compte, même écran.
+    c.post("/api/auth/demande", json={"email": "Test-A@Example.com"})
+    r = c.post("/api/auth/verification", json={"email": A, "code": codes[A]})
+    assert r.status_code == 200 and r.json()["suppression_prevue_le"] == prevue
+    with ix.base() as cx:
+        assert cx.execute("SELECT array_agg(id) AS ids FROM users WHERE email = %s", (A,)).fetchone()["ids"] == [uid]
+
+
+def test_purge_seulement_apres_le_delai_et_idempotente(env, monkeypatch):
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    ha, hb, hc = connecter(c, codes, A), connecter(c, codes, B), connecter(c, codes, C)
+    for h in (ha, hb, hc):
+        c.put("/api/cans", json=canette(nom="Mango"), headers=h)
+    assert supprimer(c, ha, A).status_code == 200 and supprimer(c, hb, B).status_code == 200
+    ha = connecter(c, codes, A)
+    _delai_ecoule(B, secondes=-3600)  # B : encore une heure de délai
+    _delai_ecoule(C)  # propriétaire (ne peut pas le demander) : jamais purgé, par sécurité
+    assert _purger() == 0  # personne au-delà du délai
+    _delai_ecoule(A)
+    assert c.get("/api/auth/moi", headers=ha).status_code == 401  # délai écoulé : la session ne vaut plus
+    with ix.base() as cx:
+        assert ix.purger_comptes(cx) == 1
+        assert ix.purger_comptes(cx) == 0  # relancée : rien de plus
+        restants = {r["email"] for r in cx.execute("SELECT email FROM users WHERE email LIKE 'test-%@example.com'")}
+        assert restants == {B, C}
+        assert cx.execute("SELECT COUNT(*) AS n FROM collection c JOIN users u ON u.id = c.user_id "
+                          "WHERE u.email IN (%s, %s)", (B, C)).fetchone()["n"] == 2
+        cx.execute("UPDATE users SET suppression_prevue_le = NULL WHERE email = %s", (C,))
+    # Délai écoulé mais purge pas encore passée : la connexion efface d'abord l'ancien compte, puis en crée un neuf.
+    _delai_ecoule(B)
+    hb = connecter(c, codes, B)
+    assert c.get("/api/auth/moi", headers=hb).json()["suppression_prevue_le"] is None
+    assert c.get("/api/cans", headers=hb).json() == []
+    with ix.base() as cx:
+        assert cx.execute("SELECT COUNT(*) AS n FROM users WHERE email = %s", (B,)).fetchone()["n"] == 1
+
+
+def test_route_cron_de_purge_protegee_par_cron_secret(env, monkeypatch):
+    c, codes = env
+    monkeypatch.delenv("CRON_SECRET", raising=False)
+    assert c.get("/api/cron/purge-comptes").status_code == 503  # jamais ouverte sans secret configuré
+    monkeypatch.setenv("CRON_SECRET", "secret-cron-de-test")
+    h = connecter(c, codes, A)
+    for entetes in ({}, {"Authorization": "Bearer faux"}, {"Authorization": "secret-cron-de-test"}, h):
+        assert c.get("/api/cron/purge-comptes", headers=entetes).status_code == 401
+    assert supprimer(c, h, A).status_code == 200
+    _delai_ecoule(A)
+    bon = {"Authorization": "Bearer secret-cron-de-test"}
+    assert c.get("/api/cron/purge-comptes", headers=bon).json() == {"effaces": 1}
+    assert c.get("/cron/purge-comptes", headers=bon).json() == {"effaces": 0}  # sans le préfixe /api aussi
+    with ix.base() as cx:
+        assert cx.execute("SELECT COUNT(*) AS n FROM users WHERE email = %s", (A,)).fetchone()["n"] == 0
+
+
+def test_admin_voit_la_suppression_programmee_et_supprime_toujours_tout_de_suite(env, monkeypatch):
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    ha, hc = connecter(c, codes, A), connecter(c, codes, C)
+    connecter(c, codes, B)
+    prevue = supprimer(c, ha, A).json()["suppression_prevue_le"]
+    comptes = {x["email"]: x for x in c.get("/api/admin/comptes", headers=hc).json()}
+    assert comptes[A]["suppression_prevue_le"] == prevue and comptes[B]["suppression_prevue_le"] is None
+    r = c.request("DELETE", f"/api/admin/comptes/{comptes[A]['id']}", json={"confirmation": A}, headers=hc)
+    assert r.status_code == 204
+    with ix.base() as cx:
+        assert cx.execute("SELECT COUNT(*) AS n FROM users WHERE email = %s", (A,)).fetchone()["n"] == 0
 
 
 def _vieillir_nouveaute(ean, jours):
@@ -1091,6 +1343,7 @@ def test_wiki_recoit_les_canettes_ajoutees_sans_donnees_de_collection(env):
         "ean", "nom", "volume", "categorie", "flavor", "status", "region", "variante",
         "description", "photo", "codes", "doubles", "recherches", "je_cherche", "je_possede",
         "partage_doubles",  # réglage du compte qui consulte, pas de celui qui a ajouté la canette
+        "en_verification",  # fiche pas encore validée (#9), sans le statut de modération ni l'auteur
     }
     assert f["photo"]  # la fiche n'avait pas de photo : celle envoyée devient la sienne
     assert c.get("/api/wiki/2000000000015/photo", headers=hb).status_code == 200
@@ -1946,7 +2199,9 @@ def test_recherches_suivent_le_compte_et_la_fiche(env, monkeypatch):
     c.put("/api/cans", json=canette("2000000000039", nom="Ultra"), headers=ha)
     c.delete("/api/cans/2000000000039", headers=ha)
     c.post("/api/wiki/2000000000039/recherche", headers=hb)
-    assert supprimer(c, hb, B).status_code == 204
+    assert supprimer(c, hb, B).status_code == 200
+    assert fiche(c, ha, "2000000000039")["recherches"] == 0  # masquée pendant le délai
+    assert _purger(B) == 1
     with ix.base() as cx:
         assert cx.execute("SELECT COUNT(*) AS n FROM recherches").fetchone()["n"] == 0
 
@@ -2055,7 +2310,7 @@ def test_echange_complet_jusqu_a_la_messagerie(env):
     assert len(_echanges(c, hb)["conversations"]) == 1
 
     # Le compte supprimé emporte ses échanges et ses messages.
-    assert supprimer(c, ha, A).status_code == 204
+    assert supprimer(c, ha, A).status_code == 200
     assert _echanges(c, hb)["conversations"] == []
 
 
@@ -2137,6 +2392,85 @@ def _conversation_ouverte(c, codes, nb=2):
     return ha, hb, n["id"]
 
 
+def _simultanes(c, appels):
+    """Lance les appels (méthode, url, en-têtes) en même temps, chacun dans son fil ; renvoie les réponses."""
+    depart = threading.Barrier(len(appels))
+    reponses = [None] * len(appels)
+
+    def lancer(i, url, headers):
+        depart.wait()
+        reponses[i] = c.post(url, headers=headers)
+
+    fils = [threading.Thread(target=lancer, args=(i, url, h)) for i, (url, h) in enumerate(appels)]
+    for fil in fils:
+        fil.start()
+    for fil in fils:
+        fil.join()
+    return reponses
+
+
+def _etat_transfert(c, ha, hb, eid):
+    with ix.base() as cx:
+        e = cx.execute("SELECT statut, valide_chercheur, valide_possesseur FROM echanges WHERE id = %s", (eid,)).fetchone()
+        lignes = cx.execute(
+            "SELECT u.email, c.nb FROM collection c JOIN users u ON u.id = c.user_id "
+            "WHERE c.ean = '2000000000015' AND u.email IN (%s, %s)", (A, B),
+        ).fetchall()
+    return e, {x["email"]: x["nb"] for x in lignes}
+
+
+@pytest.mark.parametrize("appels", [2, 8])
+def test_validations_simultanees_du_chercheur_un_seul_transfert(env, appels):
+    """#39 : le possesseur a déjà validé ; le chercheur envoie plusieurs validations au même instant."""
+    c, codes = env
+    ha, hb, eid = _conversation_ouverte(c, codes, nb=3)
+    assert c.post(f"/api/echanges/{eid}/valider", headers=ha).json()["statut"] == "acceptee"
+    reponses = _simultanes(c, [(f"/api/echanges/{eid}/valider", hb)] * appels)
+    assert [r.status_code for r in reponses] == [200] * appels
+    assert all(r.json()["statut"] == "terminee" for r in reponses)
+    e, nb = _etat_transfert(c, ha, hb, eid)
+    assert (e["statut"], e["valide_chercheur"], e["valide_possesseur"]) == ("terminee", True, True)
+    assert nb == {A: 2, B: 1}  # un seul exemplaire transféré
+    assert fiche(c, hb, "2000000000015")["je_cherche"] is False
+
+
+def test_validations_simultanees_des_deux_membres_un_seul_transfert(env):
+    """#39 : aucun n'a encore validé, les deux valident au même instant (et en double) : un transfert, jamais zéro."""
+    c, codes = env
+    ha, hb, eid = _conversation_ouverte(c, codes, nb=2)
+    url = f"/api/echanges/{eid}/valider"
+    reponses = _simultanes(c, [(url, ha), (url, hb), (url, ha), (url, hb)])
+    assert [r.status_code for r in reponses] == [200] * 4
+    e, nb = _etat_transfert(c, ha, hb, eid)
+    assert e["statut"] == "terminee"
+    assert nb == {A: 1, B: 1}  # le possesseur garde un exemplaire, jamais moins
+
+
+def test_validations_simultanees_chercheur_qui_a_deja_la_canette(env):
+    """#39 : le chercheur a ajouté la canette entre-temps : +1 une seule fois, sans doublon de ligne."""
+    c, codes = env
+    ha, hb, eid = _conversation_ouverte(c, codes, nb=2)
+    c.put("/api/cans", json=canette(nom="Mango", nb=1), headers=hb)
+    assert c.post(f"/api/echanges/{eid}/valider", headers=ha).status_code == 200
+    reponses = _simultanes(c, [(f"/api/echanges/{eid}/valider", hb)] * 4)
+    assert [r.status_code for r in reponses] == [200] * 4
+    _, nb = _etat_transfert(c, ha, hb, eid)
+    assert nb == {A: 1, B: 2}
+
+
+def test_validation_refusee_si_le_double_a_disparu_rien_n_est_ecrit(env):
+    """#39 : le possesseur n'a plus de double au moment du transfert : 409, ni validation ni transfert enregistrés."""
+    c, codes = env
+    ha, hb, eid = _conversation_ouverte(c, codes, nb=2)
+    assert c.post(f"/api/echanges/{eid}/valider", headers=hb).status_code == 200
+    c.put("/api/cans", json=canette(nom="Mango", nb=1), headers=ha)
+    reponses = _simultanes(c, [(f"/api/echanges/{eid}/valider", ha)] * 3)
+    assert [r.status_code for r in reponses] == [409] * 3
+    e, nb = _etat_transfert(c, ha, hb, eid)
+    assert (e["statut"], e["valide_chercheur"], e["valide_possesseur"]) == ("acceptee", True, False)
+    assert nb == {A: 1}
+
+
 def test_valider_l_echange_fait_moins_un_et_plus_un(env):
     c, codes = env
     ha, hb, eid = _conversation_ouverte(c, codes, nb=3)
@@ -2155,10 +2489,130 @@ def test_valider_l_echange_fait_moins_un_et_plus_un(env):
     recue = c.get("/api/cans/2000000000015", headers=hb).json()
     assert recue["nb"] == 1 and recue["nom"] == "Mango"
     assert fiche(c, hb, "2000000000015")["je_cherche"] is False
-    assert c.post(f"/api/echanges/{eid}/valider", headers=hb).status_code == 409  # une seule fois
+    # Appel répété : idempotent (#39), rien ne bouge une seconde fois.
+    r = c.post(f"/api/echanges/{eid}/valider", headers=hb)
+    assert r.status_code == 200 and r.json()["statut"] == "terminee"
+    assert c.post(f"/api/echanges/{eid}/valider", headers=ha).json()["statut"] == "terminee"
+    assert c.get("/api/cans/2000000000015", headers=ha).json()["nb"] == 2
+    assert c.get("/api/cans/2000000000015", headers=hb).json()["nb"] == 1
     # La conversation reste, pour se remercier.
     assert _echanges(c, hb)["conversations"][0]["statut"] == "terminee"
     assert c.post(f"/api/echanges/{eid}/messages", json={"texte": "Merci !"}, headers=hb).status_code == 200
+
+
+def test_fiche_en_verification_visible_de_tous_avec_la_mention(env, monkeypatch):
+    """#9, option B : la fiche d'un membre reste visible, avec « en_verification » pour tous (sans le statut)."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    ha, hb = _mise_en_relation(c, codes)  # créée par A (membre) : en attente
+    hc = connecter(c, codes, C)
+    f = fiche(c, hb, "2000000000015")
+    assert f["en_verification"] is True and "moderation" not in f
+    assert [x["en_verification"] for x in _rechercher(c, hb, q="Mango")["fiches"]] == [True]
+    # Échanges permis sur une fiche en attente (règle E1).
+    assert len(_echanges(c, hb)["notifications"]) == 1
+    c.post("/api/wiki/2000000000015/moderation", json={"decision": "acceptee"}, headers=hc)
+    assert fiche(c, hb, "2000000000015")["en_verification"] is False
+
+
+def test_fiche_refusee_masque_les_mises_en_relation_mais_garde_les_conversations(env, monkeypatch):
+    """#9, règle E1 : après un refus, plus de nouvelle mise en relation ; celles pas encore acceptées sont
+    masquées ; une conversation ouverte reste lisible et validable ; les « Je la cherche » sont gardés, invisibles."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    hc = connecter(c, codes, C)
+    url = "/api/wiki/2000000000015/moderation"
+    # 1. Mise en relation pas encore acceptée : masquée par le refus, de retour si la fiche est réacceptée.
+    ha, hb = _mise_en_relation(c, codes)
+    assert len(_echanges(c, hb)["notifications"]) == 1
+    assert c.post(url, json={"decision": "refusee", "motif": "Doublon"}, headers=hc).status_code == 200
+    eb = _echanges(c, hb)
+    assert eb["notifications"] == [] and eb["non_lus"] == 0
+    assert _rechercher(c, hb, je_cherche="true")["je_cherche"] == 0  # gardée en base, mais invisible
+    assert _rechercher(c, hb, je_cherche="true")["fiches"] == []
+    c.post(url, json={"decision": "acceptee"}, headers=hc)
+    assert len(_echanges(c, hb)["notifications"]) == 1
+    assert _rechercher(c, hb, je_cherche="true")["je_cherche"] == 1
+    n = _echanges(c, hb)["notifications"][0]
+    # 2. Demande envoyée (pas encore acceptée par le possesseur) : masquée, et l'accepter est refusé.
+    c.post(f"/api/echanges/{n['id']}/accepter", headers=hb)
+    c.post(url, json={"decision": "refusee", "motif": "Doublon"}, headers=hc)
+    assert _echanges(c, ha)["notifications"] == []
+    assert c.post(f"/api/echanges/{n['id']}/accepter", headers=ha).status_code == 409
+    # 3. Conversation déjà ouverte : reste lisible et validable malgré le refus.
+    c.post(url, json={"decision": "acceptee"}, headers=hc)
+    assert c.post(f"/api/echanges/{n['id']}/accepter", headers=ha).status_code == 200
+    c.post(url, json={"decision": "refusee", "motif": "Doublon"}, headers=hc)
+    assert [x["id"] for x in _echanges(c, hb)["conversations"]] == [n["id"]]
+    assert c.post(f"/api/echanges/{n['id']}/messages", json={"texte": "On garde le rendez-vous ?"}, headers=hb).status_code == 200
+    assert c.post(f"/api/echanges/{n['id']}/valider", headers=ha).status_code == 200
+    assert c.post(f"/api/echanges/{n['id']}/valider", headers=hb).json()["statut"] == "terminee"
+    assert c.get("/api/cans/2000000000015", headers=hb).json()["nb"] == 1
+    # La canette reçue s'affiche normalement dans sa collection, même si la fiche lui est cachée dans le Wiki.
+    ligne = next(x for x in c.get("/api/cans", headers=hb).json() if x["ean"] == "2000000000015")
+    assert ligne["nom"] == "Mango" and ligne["nb"] == 1
+    assert fiche(c, hb, "2000000000015") is None  # toujours cachée dans son Wiki
+
+
+def test_aucune_mise_en_relation_creee_sur_une_fiche_refusee(env, monkeypatch):
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    hc = connecter(c, codes, C)
+    ha, hb = connecter(c, codes, A), connecter(c, codes, B)
+    c.put("/api/cans", json=canette(nom="Mango", nb=1), headers=ha)
+    c.delete("/api/cans/2000000000015", headers=hb)
+    assert c.post("/api/wiki/2000000000015/recherche", headers=hb).status_code == 200
+    c.post("/api/wiki/2000000000015/moderation", json={"decision": "refusee", "motif": "Doublon"}, headers=hc)
+    c.patch("/api/cans/2000000000015/nb", json={"delta": 1}, headers=ha)  # le double arrive après le refus
+    assert _echanges(c, hb)["notifications"] == []
+    with ix.base() as cx:
+        assert cx.execute("SELECT COUNT(*) AS n FROM echanges").fetchone()["n"] == 0
+
+
+def test_photo_d_une_fiche_refusee_reservee_au_proprietaire(env, monkeypatch):
+    """#32 : une fiche peut être refusée pour sa photo ; elle n'est plus servie qu'au propriétaire."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    hc = connecter(c, codes, C)
+    ha, hb = connecter(c, codes, A), connecter(c, codes, B)
+    c.put("/api/cans", json=canette(nom="Mango", photo=PNG_1PX), headers=ha)  # la photo devient celle de la fiche
+    url = "/api/wiki/2000000000015/photo"
+    assert [c.get(url, headers=h).status_code for h in (hb, hc)] == [200, 200]
+    c.post("/api/wiki/2000000000015/moderation", json={"decision": "refusee", "motif": "Photo"}, headers=hc)
+    assert c.get(url).status_code == 401  # sans connexion (déjà le cas avant #32)
+    assert c.get(url, headers=hb).status_code == 404  # un membre
+    assert c.get(url, headers=ha).status_code == 404  # même celui qui l'a ajoutée
+    assert c.get(url, headers=hc).status_code == 200  # le propriétaire
+    c.post("/api/wiki/2000000000015/moderation", json={"decision": "acceptee"}, headers=hc)
+    assert c.get(url, headers=hb).status_code == 200
+
+
+def test_fiche_refusee_sans_photo_dans_echanges_et_collection(env, monkeypatch):
+    """#32 : conversation ouverte puis canette reçue après le refus : pas de photo (vignette par défaut)."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    hc = connecter(c, codes, C)
+    ha, hb = connecter(c, codes, A), connecter(c, codes, B)
+    c.put("/api/cans", json=canette(nom="Mango", nb=2, photo=PNG_1PX), headers=ha)
+    c.delete("/api/cans/2000000000015", headers=hb)
+    c.post("/api/wiki/2000000000015/recherche", headers=hb)
+    n = _echanges(c, hb)["notifications"][0]
+    assert n["fiche"]["photo"]  # photo visible tant que la fiche n'est pas refusée
+    c.post(f"/api/echanges/{n['id']}/accepter", headers=hb)
+    c.post(f"/api/echanges/{n['id']}/accepter", headers=ha)
+    c.post("/api/wiki/2000000000015/moderation", json={"decision": "refusee", "motif": "Photo"}, headers=hc)
+    # Conversation ouverte : plus de photo, ni dans la liste ni dans la conversation.
+    assert _echanges(c, hb)["conversations"][0]["fiche"]["photo"] is None
+    assert c.get(f"/api/echanges/{n['id']}/messages", headers=hb).json()["fiche"]["photo"] is None
+    # Canette reçue après le refus : dans la collection, sans la photo de la fiche refusée.
+    c.post(f"/api/echanges/{n['id']}/valider", headers=ha)
+    c.post(f"/api/echanges/{n['id']}/valider", headers=hb)
+    ligne = next(x for x in c.get("/api/cans", headers=hb).json() if x["ean"] == "2000000000015")
+    assert ligne["nom"] == "Mango" and ligne["photo_version"] is None and ligne["photo_wiki"] is False
+    assert c.get("/api/cans/2000000000015/photo", headers=hb).status_code == 404
+    # Celui qui avait la canette garde sa propre photo, s'il en avait une, mais pas celle de la fiche refusée.
+    ligne_a = next(x for x in c.get("/api/cans", headers=ha).json() if x["ean"] == "2000000000015")
+    assert ligne_a["photo_wiki"] is False
 
 
 def test_valider_refuse_si_le_double_n_existe_plus(env):
@@ -2169,6 +2623,34 @@ def test_valider_refuse_si_le_double_n_existe_plus(env):
     assert c.post(f"/api/echanges/{eid}/valider", headers=ha).status_code == 409
     assert c.get("/api/cans/2000000000015", headers=ha).json()["nb"] == 1  # rien n'a bougé
     assert c.get("/api/cans/2000000000015", headers=hb).status_code == 404
+
+
+def test_signalement_non_traite_bloque_la_suppression_du_compte_vise(env, monkeypatch):
+    """#3, option b : le compte visé par un signalement non traité ne peut pas se supprimer (409, message clair) ;
+    l'auteur du signalement, lui, le peut ; une fois le signalement traité, la suppression redevient possible."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    ha, hb, eid = _conversation_ouverte(c, codes)
+    hc = connecter(c, codes, C)
+    c.post(f"/api/echanges/{eid}/signaler", json={"motif": "Arnaque ou tentative de vente"}, headers=hb)  # B signale A
+    r = supprimer(c, ha, A)
+    assert r.status_code == 409 and r.json()["detail"] == ix.SUPPRESSION_SIGNALEMENT
+    assert "contact@stackmonsters.fr" in r.json()["detail"]
+    assert c.get("/api/auth/moi", headers=ha).status_code == 200  # rien n'a été supprimé
+    with ix.base() as cx:
+        assert cx.execute("SELECT COUNT(*) AS n FROM signalements_membres").fetchone()["n"] == 1
+    # Le propriétaire traite le signalement : la suppression redevient possible (le signalement part avec le compte).
+    sid = c.get("/api/admin/signalements-membres", headers=hc).json()[0]["id"]
+    assert c.post(f"/api/admin/signalements-membres/{sid}/traite", headers=hc).status_code == 200
+    assert supprimer(c, ha, A).status_code == 200
+
+
+def test_l_auteur_d_un_signalement_peut_supprimer_son_compte(env, monkeypatch):
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    ha, hb, eid = _conversation_ouverte(c, codes)
+    c.post(f"/api/echanges/{eid}/signaler", json={"motif": "Arnaque ou tentative de vente"}, headers=hb)
+    assert supprimer(c, hb, B).status_code == 200
 
 
 def test_signaler_ferme_la_conversation_et_bloque_la_paire(env, monkeypatch):
@@ -2273,6 +2755,56 @@ def test_admin_supprime_un_compte(env, monkeypatch):
 
 
 ABONNEMENT = {"endpoint": "https://push.example.com/appareil-1", "p256dh": "B" * 87, "auth": "a" * 22}
+
+
+def test_message_d_accueil_une_fois_pour_les_nouveaux_comptes(env, monkeypatch):
+    """#34 : désactivé par défaut (texte provisoire) ; actif, il s'affiche une fois par compte non encore vu,
+    tous appareils confondus ; les comptes d'avant la migration 22 (accueil_vu = true) ne le voient pas."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    hc = connecter(c, codes, C)
+    ha = connecter(c, codes, A)
+    assert c.get("/api/accueil", headers=ha).json() == {"accueil": None}  # rien tant qu'il n'est pas actif
+    r = c.get("/api/admin/accueil", headers=hc).json()
+    assert r["actif"] is False and r["titre"] == ix.ACCUEIL_PROVISOIRE["titre"] and r["maj"] is None
+    # Réservé au propriétaire.
+    assert c.get("/api/admin/accueil", headers=ha).status_code == 403
+    assert c.put("/api/admin/accueil", json={"texte": "x", "actif": True}, headers=ha).status_code == 403
+    assert c.put("/api/admin/accueil", json={"titre": "T", "texte": "  ", "actif": True}, headers=hc).status_code == 422
+    assert c.put("/api/admin/accueil", json={"texte": "x" * (ix.ANNONCE_MAX + 1)}, headers=hc).status_code == 422
+    # Un compte « d'avant » : la migration l'a laissé à vu.
+    hb = connecter(c, codes, B)
+    with ix.base() as cx:
+        cx.execute("UPDATE users SET accueil_vu = true WHERE email = %s", (B,))
+    r = c.put("/api/admin/accueil", json={"titre": "  Salut   toi ", "texte": " Bienvenue ! ", "actif": True}, headers=hc)
+    assert r.status_code == 200 and (r.json()["titre"], r.json()["texte"], r.json()["actif"]) == ("Salut toi", "Bienvenue !", True)
+    assert c.get("/api/accueil", headers=ha).json() == {"accueil": {"titre": "Salut toi", "texte": "Bienvenue !"}}
+    assert c.get("/api/accueil", headers=hb).json() == {"accueil": None}
+    assert c.post("/api/accueil/vu", headers=ha).status_code == 204
+    ha2 = connecter(c, codes, A)  # un autre appareil du même compte
+    assert c.get("/api/accueil", headers=ha2).json() == {"accueil": None}
+    # Un compte créé ensuite le voit ; désactivé, plus personne ne le voit (sans perdre le « non vu »).
+    hd = connecter(c, codes, "test-d@example.com")
+    assert c.get("/api/accueil", headers=hd).json()["accueil"]["texte"] == "Bienvenue !"
+    c.put("/api/admin/accueil", json={"titre": "Salut toi", "texte": "Bienvenue !", "actif": False}, headers=hc)
+    assert c.get("/api/accueil", headers=hd).json() == {"accueil": None}
+    attente = c.get("/api/admin/accueil", headers=hc).json()["comptes_en_attente"]
+    assert attente >= 1
+    with ix.base() as cx:  # un compte bloqué ne compte pas parmi ceux qui attendent l'accueil
+        cx.execute("UPDATE users SET bloque = 'test' WHERE email = 'test-d@example.com'")
+    assert c.get("/api/admin/accueil", headers=hc).json()["comptes_en_attente"] == attente - 1
+
+
+def test_migration_22_laisse_les_comptes_existants_a_vu(env):
+    c, codes = env
+    connecter(c, codes, A)
+    with ix.connecter() as cx:
+        cx.execute("DROP TABLE accueil")
+        cx.execute("ALTER TABLE users DROP COLUMN accueil_vu")
+        cx.execute("DELETE FROM schema_migrations WHERE version = 22")
+        assert 22 in ix.appliquer_migrations(cx)
+        assert cx.execute("SELECT accueil_vu FROM users WHERE email = %s", (A,)).fetchone()["accueil_vu"] is True
+        assert cx.execute("SELECT COUNT(*) AS n FROM accueil").fetchone()["n"] == 0  # aucun texte inséré
 
 
 def test_message_a_tous_popup_une_fois_et_notifications(env, monkeypatch):
@@ -2435,3 +2967,73 @@ def test_mail_entrant_ignore_les_autres_evenements(boite):
     corps = _evenement(type_="email.delivered")
     r = c.post("/api/mail/entrant", content=corps, headers=_signe(corps))
     assert r.status_code == 200 and r.json() == {"ignore": "email.delivered"} and appels == []
+
+
+# --- Notification de test (propriétaire, #31) -------------------------------------------------
+
+
+def test_notification_de_test_seulement_vers_les_appareils_du_proprietaire(env, monkeypatch):
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    monkeypatch.setenv("NOTIF_TEST_ACTIVE", "1")
+    monkeypatch.setenv("VAPID_PUBLIC_KEY", "cle-publique")
+    monkeypatch.setenv("VAPID_PRIVATE_KEY", "cle-privee")
+    envois = []
+    reponses = {"https://web.push.apple.com/proprio-1": 201, "https://fcm.googleapis.com/fcm/send/proprio-2": 410,
+                "https://updates.push.services.mozilla.com/proprio-3": 403, "https://web.push.apple.com/membre": 201}
+    monkeypatch.setattr(ix, "envoyer_push", lambda ab, charge, privee: envois.append((ab["endpoint"], charge)) or reponses[ab["endpoint"]])
+    ha, hc = connecter(c, codes, A), connecter(c, codes, C)
+    url = "/api/admin/push/test"
+    assert c.post(url, headers=ha).status_code == 403  # réservé au propriétaire
+
+    # Aucun appareil abonné : rien n'est envoyé, le résultat le dit.
+    assert c.post(url, headers=hc).json() == {"push": True, "appareils": 0, "notifies": 0, "erreurs": []}
+    assert envois == []
+
+    c.post("/api/push/abonnement", json={**ABONNEMENT, "endpoint": "https://web.push.apple.com/membre"}, headers=ha)
+    for e in ("https://web.push.apple.com/proprio-1", "https://fcm.googleapis.com/fcm/send/proprio-2",
+              "https://updates.push.services.mozilla.com/proprio-3"):
+        c.post("/api/push/abonnement", json={**ABONNEMENT, "endpoint": e}, headers=hc)
+    with ix.base() as cx:
+        annonces_avant = cx.execute("SELECT COUNT(*) AS n FROM annonces").fetchone()["n"]
+    r = c.post(url, headers=hc).json()
+    assert r["push"] is True and r["appareils"] == 3 and r["notifies"] == 1 and r["expires"] == 1
+    assert sorted(r["erreurs"], key=lambda e: e["code"]) == [{"service": "Mozilla", "code": 403}, {"service": "Google", "code": 410}]
+    assert "web.push.apple.com/membre" not in str(envois)  # jamais les appareils des membres
+    assert all(charge["texte"].startswith("Notification de test") for _, charge in envois)
+    assert "proprio" not in str(r)  # le résultat ne montre pas les adresses d'abonnement
+    with ix.base() as cx:
+        assert cx.execute("SELECT COUNT(*) AS n FROM annonces").fetchone()["n"] == annonces_avant  # ni popup ni historique
+        restants = {x["endpoint"] for x in cx.execute("SELECT endpoint FROM abonnements_push").fetchall()}
+    assert "https://fcm.googleapis.com/fcm/send/proprio-2" not in restants  # abonnement expiré effacé
+    assert c.get("/api/annonce", headers=ha).json()["annonce"] is None
+
+
+def test_notification_de_test_desactivee_sans_la_variable(env, monkeypatch):
+    """#31 : sans NOTIF_TEST_ACTIVE=1 (la production), la route répond 404 à tous et l'Administration le sait."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    monkeypatch.delenv("NOTIF_TEST_ACTIVE", raising=False)
+    monkeypatch.setattr(ix, "envoyer_push", lambda *a: (_ for _ in ()).throw(AssertionError("aucun envoi")))
+    hc, ha = connecter(c, codes, C), connecter(c, codes, A)
+    assert c.post("/api/admin/push/test", headers=hc).status_code == 404
+    assert c.post("/api/admin/push/test", headers=ha).status_code == 404  # même réponse pour un membre
+    assert c.get("/api/admin/annonces", headers=hc).json()["notif_test"] is False
+    for valeur in ("0", "true", ""):  # seule la valeur exacte « 1 » l'active
+        monkeypatch.setenv("NOTIF_TEST_ACTIVE", valeur)
+        assert c.post("/api/admin/push/test", headers=hc).status_code == 404
+    monkeypatch.setenv("NOTIF_TEST_ACTIVE", "1")
+    assert c.get("/api/admin/annonces", headers=hc).json()["notif_test"] is True
+    assert c.post("/api/admin/push/test", headers=ha).status_code == 403  # activée : réservée au propriétaire
+
+
+def test_notification_de_test_sans_cles(env, monkeypatch):
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    monkeypatch.setenv("NOTIF_TEST_ACTIVE", "1")
+    monkeypatch.delenv("VAPID_PUBLIC_KEY", raising=False)
+    monkeypatch.delenv("VAPID_PRIVATE_KEY", raising=False)
+    monkeypatch.setattr(ix, "envoyer_push", lambda *a: (_ for _ in ()).throw(AssertionError("aucun envoi")))
+    hc = connecter(c, codes, C)
+    c.post("/api/push/abonnement", json=ABONNEMENT, headers=hc)
+    assert c.post("/api/admin/push/test", headers=hc).json() == {"push": False, "appareils": 1, "notifies": 0, "erreurs": []}

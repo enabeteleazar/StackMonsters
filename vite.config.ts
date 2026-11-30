@@ -1,4 +1,4 @@
-/// <reference types="vitest" />
+/// <reference types="vitest/config" />
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { createHash } from 'node:crypto'
@@ -16,7 +16,10 @@ function serviceWorkerDuBuild(): Plugin {
     configResolved(config) {
       sortie = resolve(config.root, config.build.outDir)
     },
-    closeBundle() {
+    // Rolldown appelle aussi closeBundle après un build en échec (avec l'erreur) : rien à compléter dans ce cas,
+    // et l'erreur d'origine doit rester visible.
+    closeBundle(erreur?: Error) {
+      if (erreur) return
       const fichiers = readdirSync(resolve(sortie, 'assets')).sort().map((nom) => `/assets/${nom}`)
       const version = createHash('sha256')
         .update(fichiers.join())
@@ -70,11 +73,17 @@ export default defineConfig(({ mode }) => {
     ],
     build: {
       outDir: 'dist',
+      // Cible par défaut de Vite 8 (baseline-widely-available : Safari 16.4, Chrome et Edge 111, Firefox 114) :
+      // iOS 14 à 16.3 n'est plus pris en charge (décision du 29/11). Un navigateur plus ancien reçoit un message
+      // au lieu d'une page blanche (public/navigateur.js, appelé par index.html).
       assetsInlineLimit: 0,
       // ZXing part dans son propre morceau, chargé au premier scan seulement.
-      rollupOptions: {
+      // Vite 8 (Rolldown) : la forme objet de manualChunks n'existe plus, remplacée par codeSplitting.groups.
+      rolldownOptions: {
         output: {
-          manualChunks: { zxing: ['barcode-detector'] },
+          codeSplitting: {
+            groups: [{ name: 'zxing', test: /[\\/]node_modules[\\/](barcode-detector|zxing-wasm)[\\/]/ }],
+          },
         },
       },
     },

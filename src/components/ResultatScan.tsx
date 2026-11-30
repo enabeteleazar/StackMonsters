@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera as CameraIcon, CheckCircle2, ImageOff, Loader2, Plus, Sparkles, X } from 'lucide-react'
 import { categorieDuNom, varianteDuNom } from '../categories'
+import { abandonner, conclure } from '../animationResultat'
 import { api, ErreurAPI, NonAutorise } from '../api'
 import { estCodeInterne, normaliserCodeBarres } from '../codeBarres'
 import { reduirePhoto } from '../photo'
@@ -32,7 +33,7 @@ type Etape =
 
 /**
  * Résultat d'un scan, sans cul-de-sac :
- * 1. déjà possédée : un exemplaire est ajouté tout de suite et « Doublon ajouté » est notifié (sans réseau,
+ * 1. déjà possédée : un exemplaire est ajouté tout de suite et « Double ajouté » est notifié (sans réseau,
  *    la fiche miniature et le « +1 » restent proposés) ;
  * 2. présente dans le Wiki : ajout immédiat, lueur de succès, choix rapide de l'état ;
  * 3. inconnue : invitation à créer la fiche, formulaire court (nom et photo). Si le nom correspond à une
@@ -100,13 +101,16 @@ export default function ResultatScan(p: Props) {
   const ajouterDoublon = async (canette: Canette) => {
     try {
       const { nb: total } = await api.ajuster(canette.ean, 1)
+      // Le +1 est enregistré : l'animation de scan (#51) peut l'annoncer.
+      conclure('doublon', { total })
       await p.surCollectionChangee()
-      p.surTermine(`Doublon ajouté · ${canette.nom || 'Canette'} × ${total}`)
+      p.surTermine(`Double ajouté · ${canette.nom || 'Canette'} × ${total}`)
     } catch (e) {
+      abandonner()
       setConnue(canette)
       setNb(canette.nb)
       setEtape({ nom: 'possedee' })
-      echec(e, 'Doublon non ajouté')
+      echec(e, 'Double non ajouté')
     }
   }
 
@@ -136,6 +140,7 @@ export default function ResultatScan(p: Props) {
         }
         await ajouterDepuisFiche(fiche)
       } catch (e) {
+        abandonner()
         if (e instanceof NonAutorise) p.surNonAutorise()
         else setEtape({ nom: 'erreur' })
       }
@@ -143,6 +148,19 @@ export default function ResultatScan(p: Props) {
     // Une seule recherche par scan : le composant est recréé pour chaque code.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Animation de scan (#51, Badge) : elle ne suit que ce que l'écran constate. Elle ne joue qu'une fois, et
+  // seulement après une lecture du scanner (sinon conclure ne fait rien).
+  useEffect(() => {
+    if (etape.nom === 'etat') conclure('nouvelle')
+    else if (etape.nom === 'inconnue') conclure('inconnue')
+    else if (etape.nom === 'erreur') abandonner()
+  }, [etape])
+
+  const fermer = () => {
+    abandonner()
+    p.surFermeture()
+  }
 
   /** Canette de la collection sous ce code ; null si elle n'y est pas. */
   const lirePossedee = async (ean: string) => {
@@ -206,7 +224,7 @@ export default function ResultatScan(p: Props) {
     <div className="verdict" role="dialog" aria-modal="true" aria-label="Résultat du scan">
       <div className="scan-entete">
         <span className="ean">{p.ean}</span>
-        <button className="btn-icone" onClick={p.surFermeture} aria-label="Fermer">
+        <button className="btn-icone" onClick={fermer} aria-label="Fermer">
           <X size={20} />
         </button>
       </div>
@@ -215,7 +233,7 @@ export default function ResultatScan(p: Props) {
         {etape.nom === 'recherche' && (
           <div className="vide">
             <Loader2 size={30} className="anim-tourne" />
-            {p.existante ? 'Ajout du doublon…' : 'Recherche dans le Wiki…'}
+            {p.existante ? 'Ajout du double…' : 'Recherche dans le Wiki…'}
           </div>
         )}
 
@@ -238,7 +256,7 @@ export default function ResultatScan(p: Props) {
             <p className="sous">Un exemplaire de plus pour tes échanges ?</p>
             <div className="actions">
               <button className="btn btn-primaire actions-principal" disabled={occupe} onClick={() => void plusUn()}>
-                <Plus size={19} /> Ajouter un doublon / +1
+                <Plus size={19} /> Ajouter un double / +1
               </button>
               <button className="btn btn-fantome" onClick={p.surFicheComplete}>Voir la fiche</button>
               <button className="btn btn-fantome" onClick={p.surScanner}>Scanner la suivante</button>
@@ -280,7 +298,7 @@ export default function ResultatScan(p: Props) {
               <h2>Canette inconnue&nbsp;!</h2>
               <p>
                 {codeValide
-                  ? 'Sois le premier pionnier à l’ajouter au Wiki Monster.'
+                  ? 'Sois le premier à l’ajouter au Wiki Monster.'
                   : 'Ce code-barres n’a pas pu être lu correctement. Vérifie-le dans le formulaire complet.'}
               </p>
             </div>

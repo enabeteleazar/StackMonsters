@@ -4,10 +4,12 @@ import PiedPublic from './PiedPublic'
 type Props = {
   surConnexion: () => void
   serviceIndisponible: boolean
+  /** Information à montrer en arrivant (m2 : confirmation de la demande de suppression). */
+  information?: string | null
 }
 
 /** Page d'accueil des visiteurs sans session : accroche puis inscription. */
-export default function AccueilPublic({ surConnexion, serviceIndisponible }: Props) {
+export default function AccueilPublic({ surConnexion, serviceIndisponible, information = null }: Props) {
   return (
     <div className="accueil-public">
       <header className="accueil-public-entete">
@@ -46,6 +48,12 @@ export default function AccueilPublic({ surConnexion, serviceIndisponible }: Pro
 
         </section>
 
+        {information && (
+          <p className="accueil-public-info" role="status">
+            {information}
+          </p>
+        )}
+
         {serviceIndisponible && (
           <p className="accueil-public-alerte" role="status">
             Le service est momentanément indisponible. Réessaie dans un instant.
@@ -56,7 +64,7 @@ export default function AccueilPublic({ surConnexion, serviceIndisponible }: Pro
           <button className="accueil-public-cta" onClick={surConnexion}>
             <UserRound size={26} strokeWidth={1.8} />
             <span className="accueil-public-cta-separateur" aria-hidden="true" />
-            Entrez
+            C’est parti
             <ArrowRight size={24} />
           </button>
         </div>

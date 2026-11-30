@@ -151,7 +151,7 @@ export default function Verdict(p: Props) {
                 ))}
               </dl>
             </div>
-            {/* Partage des doublons désactivé dans les Réglages : pas de bloc Échanges. */}
+            {/* Partage des doubles désactivé dans les Réglages : pas de bloc Échanges. */}
             {p.existante!.partage_doubles !== false && (p.existante!.nb >= 2 || !!p.existante!.recherches) && (
               <div className="fiche-echanges" role="region" aria-label="Échanges">
                 <span className="etiquette">Échanges</span>

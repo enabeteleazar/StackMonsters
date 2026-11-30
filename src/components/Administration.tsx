@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowLeft, BarChart3, BookOpen, Flag, Lock, LockOpen, Megaphone, Search, Send, ShieldQuestion, Trash2, Users,
+  ArrowLeft, BarChart3, BellRing, BookOpen, Flag, Lock, LockOpen, Megaphone, Search, Send, ShieldQuestion, Trash2, Users,
 } from 'lucide-react'
-import { api, ErreurAPI, NonAutorise } from '../api'
+import { api, ErreurAPI, NonAutorise, type AccueilAdmin } from '../api'
 import type { CompteAdmin, FicheWiki as Fiche } from '../types'
 import FicheWiki from './FicheWiki'
 import PhotoWiki from './PhotoWiki'
 import SignalementsMembres from './SignalementsMembres'
+import { dateSuppression } from '../suppression'
 
 type Props = {
   surRetour: () => void
@@ -62,7 +63,12 @@ export default function Administration({ surRetour, surStats, surMessage, surNon
         {onglet === 'comptes' && <Comptes echec={echec} surMessage={surMessage} />}
         {onglet === 'fiches' && <Fiches echec={echec} surNonAutorise={surNonAutorise} />}
         {onglet === 'membres' && <SignalementsMembres surNonAutorise={surNonAutorise} />}
-        {onglet === 'message' && <MessageATous echec={echec} surMessage={surMessage} />}
+        {onglet === 'message' && (
+          <>
+            <MessageATous echec={echec} surMessage={surMessage} />
+            <MessageAccueil echec={echec} surMessage={surMessage} />
+          </>
+        )}
 
         <div className="reglages-actions stats-actions">
           <button className="accueil-co-secondaire" onClick={surStats}>
@@ -125,7 +131,7 @@ function Comptes({ echec, surMessage }: { echec: (e: unknown) => void; surMessag
 
   const supprimer = (c: CompteAdmin) => {
     const saisie = prompt(
-      `Supprimer définitivement ${c.email} ? Sa collection, ses échanges et ses messages seront effacés ; ` +
+      `Supprimer définitivement ${c.email}, tout de suite et sans délai de grâce ? Sa collection, ses échanges et ses messages seront effacés ; ` +
         'le Wiki reste. Sans blocage, il pourra recréer un compte. Recopie l’adresse pour confirmer :',
     )
     if (saisie === null) return
@@ -163,6 +169,9 @@ function Comptes({ echec, surMessage }: { echec: (e: unknown) => void; surMessag
                   <b>{c.email}</b>
                   {c.proprietaire && <span className="admin-pastille">Propriétaire</span>}
                   {c.bloque && <span className="admin-pastille danger">Bloqué</span>}
+                  {c.suppression_prevue_le && (
+                    <span className="admin-pastille danger">Suppression programmée le {dateSuppression(c.suppression_prevue_le)}</span>
+                  )}
                   {!!c.signalements && (
                     <span className="admin-pastille danger">
                       {c.signalements} signalement{c.signalements > 1 ? 's' : ''}
@@ -276,12 +285,39 @@ function MessageATous({ echec, surMessage }: { echec: (e: unknown) => void; surM
   const [texte, setTexte] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const [etat, setEtat] = useState<Awaited<ReturnType<typeof api.adminAnnonces>> | null>(null)
+  const [test, setTest] = useState<{ occupe: boolean; resultat: string | null }>({ occupe: false, resultat: null })
 
-  const charger = useCallback(async () => {
+  // Notification de test : seulement vers les appareils abonnés de ce compte ; rien n'est montré aux membres.
+  const tester = async () => {
+    setTest({ occupe: true, resultat: null })
     try {
-      setEtat(await api.adminAnnonces())
+      const r = await api.adminPushTest()
+      let resultat: string
+      if (!r.push) resultat = 'Notifications non configurées sur le serveur (clés VAPID absentes) : aucun envoi.'
+      else if (r.appareils === 0) {
+        resultat = 'Aucun appareil abonné sur ce compte. Active « Notifications » dans les Réglages de l’appli installée, puis réessaie.'
+      } else {
+        resultat = `Notification de test envoyée sur ${r.notifies} appareil${r.notifies > 1 ? 's' : ''} (sur ${r.appareils}).`
+        if (r.erreurs.length) resultat += ` Échec : ${r.erreurs.map((e) => `${e.service} (${e.code})`).join(', ')}.`
+        if (r.expires) resultat += ` ${r.expires} abonnement${r.expires > 1 ? 's' : ''} expiré${r.expires > 1 ? 's' : ''} retiré${r.expires > 1 ? 's' : ''}.`
+      }
+      setTest({ occupe: false, resultat })
     } catch (e) {
+      setTest({ occupe: false, resultat: null })
       echec(e)
+    }
+  }
+
+  // Seule la lecture la plus récente compte : une lecture lente lancée à l'ouverture ne doit pas écraser
+  // l'historique relu juste après un envoi.
+  const lecture = useRef(0)
+  const charger = useCallback(async () => {
+    const numero = ++lecture.current
+    try {
+      const r = await api.adminAnnonces()
+      if (numero === lecture.current) setEtat(r)
+    } catch (e) {
+      if (numero === lecture.current) echec(e)
     }
   }, [echec])
 
@@ -345,6 +381,20 @@ function MessageATous({ echec, surMessage }: { echec: (e: unknown) => void; surM
         <Send size={17} /> Envoyer à tous
       </button>
 
+      {/* Notification de test (#31) : seulement là où le serveur l'active (Preview), pas en production. */}
+      {etat?.notif_test && (
+        <>
+          <h2 className="reglages-titre">Tester sur mes appareils</h2>
+          <p className="sous">
+            Envoie une notification système uniquement aux appareils abonnés de ton compte. Les membres ne voient rien.
+          </p>
+          <button className="btn btn-fantome" disabled={test.occupe} onClick={() => void tester()}>
+            <BellRing size={17} /> M’envoyer une notification de test
+          </button>
+          {test.resultat && <p className="admin-test-resultat" role="status">{test.resultat}</p>}
+        </>
+      )}
+
       {!!etat?.annonces.length && (
         <>
           <h2 className="reglages-titre">Messages envoyés</h2>
@@ -361,6 +411,90 @@ function MessageATous({ echec, surMessage }: { echec: (e: unknown) => void; surM
           </ul>
         </>
       )}
+    </div>
+  )
+}
+
+/**
+ * Message d'accueil des nouveaux comptes (#34) : popup une seule fois par compte (tous appareils), à la première
+ * ouverture de l'appli, seulement s'il est actif. Les comptes créés avant la mise en place ne le voient pas.
+ */
+function MessageAccueil({ echec, surMessage }: { echec: (e: unknown) => void; surMessage: (m: string) => void }) {
+  const [enregistre, setEnregistre] = useState<AccueilAdmin | null>(null)
+  const [titre, setTitre] = useState('')
+  const [texte, setTexte] = useState('')
+  const [actif, setActif] = useState(false)
+  const [occupe, setOccupe] = useState(false)
+
+  const appliquer = (a: AccueilAdmin) => {
+    setEnregistre(a)
+    setTitre(a.titre)
+    setTexte(a.texte)
+    setActif(a.actif)
+  }
+
+  useEffect(() => {
+    api.adminAccueil().then(appliquer).catch(echec)
+  }, [echec])
+
+  const modifie = !!enregistre && (titre !== enregistre.titre || texte !== enregistre.texte || actif !== enregistre.actif)
+
+  const enregistrer = async () => {
+    setOccupe(true)
+    try {
+      const r = await api.adminAccueilEnregistrer({ titre: titre.trim(), texte: texte.trim(), actif })
+      appliquer(r)
+      surMessage(r.actif ? 'Message d’accueil enregistré et actif' : 'Message d’accueil enregistré, désactivé')
+    } catch (e) {
+      echec(e)
+    } finally {
+      setOccupe(false)
+    }
+  }
+
+  if (!enregistre) return null
+  return (
+    <div className="admin-section admin-accueil">
+      <h2 className="reglages-titre">Message d’accueil des nouveaux comptes</h2>
+      <p className="sous">
+        Une popup, une seule fois par compte, à la première ouverture de l’appli. Les comptes déjà inscrits ne la
+        voient pas. Aucune notification n’est envoyée.
+        {enregistre.maj === null && ' Texte provisoire, jamais enregistré.'}
+      </p>
+      <input
+        className="admin-message admin-titre"
+        value={titre}
+        maxLength={60}
+        placeholder="Titre (par défaut : Bienvenue sur StackMonsters)"
+        aria-label="Titre du message d’accueil"
+        onChange={(e) => setTitre(e.target.value)}
+      />
+      <textarea
+        className="admin-message admin-accueil-texte"
+        value={texte}
+        maxLength={1000}
+        rows={6}
+        placeholder="Texte du message d’accueil"
+        aria-label="Texte du message d’accueil"
+        onChange={(e) => setTexte(e.target.value)}
+      />
+      <p className="sous admin-compteur">{texte.length} / 1000</p>
+      <label className="admin-accueil-actif">
+        <input type="checkbox" role="switch" checked={actif} onChange={(e) => setActif(e.target.checked)} />
+        <span>{actif ? 'Actif : montré aux nouveaux comptes' : 'Désactivé : personne ne le voit'}</span>
+      </label>
+      {enregistre.actif && (
+        <p className="sous">
+          {enregistre.comptes_en_attente} compte{enregistre.comptes_en_attente > 1 ? 's' : ''} ne l’{enregistre.comptes_en_attente > 1 ? 'ont' : 'a'} pas encore vu.
+        </p>
+      )}
+      <button
+        className="btn btn-primaire"
+        disabled={occupe || !modifie || (actif && !texte.trim())}
+        onClick={() => void enregistrer()}
+      >
+        Enregistrer le message d’accueil
+      </button>
     </div>
   )
 }
