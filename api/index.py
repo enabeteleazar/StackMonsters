@@ -554,6 +554,16 @@ CREATE INDEX IF NOT EXISTS users_suppression_prevue ON users (suppression_prevue
 CREATE INDEX IF NOT EXISTS collection_ean_doubles ON collection (ean) WHERE nb >= 2;
 CREATE INDEX IF NOT EXISTS signalements_membres_signale ON signalements_membres (signale);
 """),
+    # BUG-02 (#46, K-02) : une adresse bloquée reste bloquée après l'effacement de son compte (purge après le délai
+    # de grâce, ou suppression par le propriétaire). Seule une empreinte HMAC de l'adresse est gardée (secret serveur
+    # SM_SECRET_ADRESSES), jamais l'adresse en clair. Additive : table neuve, vide ; l'API précédente l'ignore.
+    # Retour arrière (les adresses bloquées dont le compte a été effacé pourraient se réinscrire) :
+    # DROP TABLE IF EXISTS adresses_bloquees; DELETE FROM schema_migrations WHERE version = 25;
+    (25, """
+CREATE TABLE IF NOT EXISTS adresses_bloquees (
+    empreinte TEXT PRIMARY KEY,
+    depuis TIMESTAMPTZ NOT NULL);
+"""),
 ]
 # « wiki » est le catalogue partagé : une fiche par EAN, sans propriétaire ni donnée de collection
 # (ni quantité, ni état, ni notes). Il est rempli à l'ajout d'une canette ; à la première création de
@@ -838,6 +848,25 @@ def _empreinte_ip(adresse: str) -> str:
     return hmac.new(_secret(), f"unique-ip:{adresse}".encode(), hashlib.sha256).hexdigest()
 
 
+def _empreinte_adresse(email: str) -> str | None:
+    """Empreinte HMAC d'une adresse e-mail bloquée (BUG-02) ; None si SM_SECRET_ADRESSES n'est pas configuré.
+
+    Secret distinct de SESSION_SECRET : les empreintes sont gardées sans limite de durée, et changer SESSION_SECRET
+    ne doit pas les rendre inopérantes. Ce secret ne doit jamais changer une fois des empreintes enregistrées."""
+    s = os.environ.get("SM_SECRET_ADRESSES", "")
+    if not s:
+        return None
+    return hmac.new(s.encode(), f"adresse-bloquee:{email.strip().lower()}".encode(), hashlib.sha256).hexdigest()
+
+
+def _adresse_bloquee(cx: psycopg.Connection, email: str) -> bool:
+    """Compte bloqué, ou adresse d'un compte bloqué puis effacé (BUG-02)."""
+    if cx.execute("SELECT 1 FROM users WHERE email = %s AND bloque IS NOT NULL", (email,)).fetchone():
+        return True
+    e = _empreinte_adresse(email)
+    return e is not None and cx.execute("SELECT 1 FROM adresses_bloquees WHERE empreinte = %s", (e,)).fetchone() is not None
+
+
 def _adresse_limitee(adresse: str) -> str:
     """Adresse retenue pour les limites : un abonné IPv6 dispose en général d'un /64 entier."""
     if ":" in adresse:
@@ -1097,7 +1126,7 @@ def demande(d: Demande, request: Request) -> dict:
         ).fetchone()
         if recentes["n"] >= DEMANDES_MAX:
             raise _trop_de_tentatives(recentes["premiere"] + FENETRE_DEMANDES - now)
-        if cx.execute("SELECT 1 FROM users WHERE email = %s AND bloque IS NOT NULL", (email,)).fetchone():
+        if _adresse_bloquee(cx, email):
             return {"ok": True}  # compte bloqué : aucun code, et la réponse ne le révèle pas
         code_row = cx.execute(
             "INSERT INTO codes (email, hash, expire, cree) VALUES (%s, %s, %s, %s) RETURNING id",
@@ -1130,7 +1159,7 @@ def verification(v: Verification, request: Request) -> dict:
             raise HTTPException(401, "code invalide ou expiré")
         if not hmac.compare_digest(c["hash"], _hash_code(email, v.code)):
             raise HTTPException(401, "code invalide ou expiré")
-        if cx.execute("SELECT 1 FROM users WHERE email = %s AND bloque IS NOT NULL", (email,)).fetchone():
+        if _adresse_bloquee(cx, email):
             raise HTTPException(403, "compte bloqué")
         # Délai de grâce écoulé, purge pas encore passée : l'effacement a lieu maintenant, puis la connexion crée un
         # nouveau compte vide. Pendant le délai, la ligne existe : c'est une reconnexion (jamais de doublon).
@@ -1243,11 +1272,27 @@ def _date_iso(d) -> str | None:
     return d.isoformat() if d is not None else None
 
 
+class EmpreinteImpossible(HTTPException):
+    """Compte bloqué à effacer sans SM_SECRET_ADRESSES : l'effacement attend la configuration du secret."""
+
+    def __init__(self) -> None:
+        super().__init__(503, "SM_SECRET_ADRESSES non configuré : un compte bloqué ne peut pas encore être effacé")
+
+
 def _effacer_compte(cx: psycopg.Connection, user_id: int, email: str) -> None:
     """Effacement définitif, dans la transaction de l'appelant : le compte, sa collection (photos et notes
     comprises), ses sessions, ses recherches, ses échanges et messages (ON DELETE CASCADE), et ses codes.
 
-    Le Wiki, anonyme, est conservé : ses fiches n'ont aucun lien avec le compte."""
+    Le Wiki, anonyme, est conservé : ses fiches n'ont aucun lien avec le compte.
+
+    Compte bloqué (BUG-02) : l'empreinte HMAC de son adresse est gardée, sinon la même adresse se réinscrirait sans
+    blocage. Sans SM_SECRET_ADRESSES, un compte bloqué n'est pas effacé (EmpreinteImpossible) : le blocage prime."""
+    if cx.execute("SELECT 1 FROM users WHERE id = %s AND bloque IS NOT NULL", (user_id,)).fetchone():
+        empreinte = _empreinte_adresse(email)
+        if empreinte is None:
+            raise EmpreinteImpossible()
+        cx.execute("INSERT INTO adresses_bloquees (empreinte, depuis) VALUES (%s, now()) ON CONFLICT DO NOTHING",
+                   (empreinte,))
     cx.execute("DELETE FROM codes WHERE email = %s", (email,))
     cx.execute("DELETE FROM users WHERE id = %s", (user_id,))
 
@@ -1265,8 +1310,11 @@ def purger_comptes(cx: psycopg.Connection) -> int:
             r = cx.execute(
                 "SELECT id, email FROM users WHERE suppression_prevue_le <= now() AND email <> %s "
                 "AND NOT EXISTS (SELECT 1 FROM signalements_membres s WHERE s.auteur = users.id AND s.traite IS NULL) "
+                # BUG-02 : sans SM_SECRET_ADRESSES, un compte bloqué attend (son empreinte ne pourrait pas être gardée).
+                "AND (bloque IS NULL OR %s) "
                 "ORDER BY suppression_prevue_le, id LIMIT 1 FOR UPDATE SKIP LOCKED",
-                (os.environ.get("OWNER_EMAIL", "").strip().lower(),),  # "" : aucune adresse ne correspond
+                (os.environ.get("OWNER_EMAIL", "").strip().lower(),  # "" : aucune adresse ne correspond
+                 bool(os.environ.get("SM_SECRET_ADRESSES"))),
             ).fetchone()
             if r is None:
                 return effaces
@@ -2225,13 +2273,17 @@ def admin_bloquer(compte_id: int, b: Blocage, u: dict = Depends(utilisateur), cx
     """Bloque (toutes ses sessions sont fermées, plus aucun code de connexion) ou débloque un compte."""
     _reserve_au_proprietaire(u)
     with cx.transaction():
-        _compte_gere(cx, compte_id)
+        compte = _compte_gere(cx, compte_id)
         if b.bloque:
             cx.execute("UPDATE users SET bloque = COALESCE(bloque, %s) WHERE id = %s", (maintenant(), compte_id))
             cx.execute("DELETE FROM sessions WHERE user_id = %s", (compte_id,))
             cx.execute("DELETE FROM abonnements_push WHERE user_id = %s", (compte_id,))
         else:
             cx.execute("UPDATE users SET bloque = NULL WHERE id = %s", (compte_id,))
+            # Par précaution (BUG-02) : aucune empreinte ne doit survivre au déblocage de cette adresse.
+            empreinte = _empreinte_adresse(compte["email"])
+            if empreinte:
+                cx.execute("DELETE FROM adresses_bloquees WHERE empreinte = %s", (empreinte,))
         r = cx.execute("SELECT bloque FROM users WHERE id = %s", (compte_id,)).fetchone()
     return {"id": compte_id, "bloque": r["bloque"]}
 

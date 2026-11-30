@@ -24,6 +24,7 @@ def env(monkeypatch):
         )
         cx.execute("DELETE FROM wiki WHERE ean LIKE '200000000%' OR ean LIKE 'LOCAL-%' OR ean LIKE 'TEST-%'")
         cx.execute("DELETE FROM limites_ip")  # base de test uniquement (voir conftest.py)
+        cx.execute("DELETE FROM adresses_bloquees")  # BUG-02 : base de test uniquement
         cx.execute("DELETE FROM annonces")  # base de test uniquement
         cx.execute("DELETE FROM abonnements_push")
         cx.execute("DELETE FROM wiki_exclus WHERE ean LIKE '200000000%' OR ean LIKE 'TEST-%'")
@@ -3088,7 +3089,80 @@ def test_notification_de_test_sans_cles(env, monkeypatch):
     assert c.post("/api/admin/push/test", headers=hc).json() == {"push": False, "appareils": 1, "notifies": 0, "erreurs": []}
 
 
-# ---------------------------------------------------------------- 0.7.3, lot 4
+# ---------------------------------------------------------------- 0.7.3, lot 4 et BUG-02
+
+def test_bug02_adresse_bloquee_apres_effacement_par_le_proprietaire(env, monkeypatch):
+    """BUG-02 : un compte bloqué puis supprimé par le propriétaire ne se réinscrit pas avec la même adresse ;
+    seule une empreinte HMAC est gardée, jamais l'adresse en clair."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    connecter(c, codes, A)
+    hc = connecter(c, codes, C)
+    comptes = {x["email"]: x for x in c.get("/api/admin/comptes", headers=hc).json()}
+    ida = comptes[A]["id"]
+    assert c.post(f"/api/admin/comptes/{ida}/blocage", json={"bloque": True}, headers=hc).status_code == 200
+    r = c.request("DELETE", f"/api/admin/comptes/{ida}", json={"confirmation": A}, headers=hc)
+    assert r.status_code == 204
+    with ix.base() as cx:
+        lignes = cx.execute("SELECT empreinte FROM adresses_bloquees").fetchall()
+        assert {"empreinte": ix._empreinte_adresse(A)} in lignes
+        assert all(A not in l["empreinte"] and "@" not in l["empreinte"] for l in lignes)
+    codes.pop(A, None)
+    assert c.post("/api/auth/demande", json={"email": " Test-A@Example.com "}).status_code == 200  # même réponse
+    assert A not in codes
+    # Code obtenu avant l'effacement (ou deviné) : la vérification refuse aussi.
+    with ix.base() as cx:
+        cx.execute("INSERT INTO codes (email, hash, expire, cree) VALUES (%s, %s, %s, %s)",
+                   (A, ix._hash_code(A, "123456"), int(ix.time.time()) + 600, int(ix.time.time())))
+    assert c.post("/api/auth/verification", json={"email": A, "code": "123456"}).status_code == 403
+    # Une autre adresse n'est pas touchée.
+    connecter(c, codes, B)
+    # Levée par le script (même secret que le site) : la personne peut recréer un compte.
+    sys.path.insert(0, str(ix.Path(__file__).resolve().parent.parent / "scripts"))
+    from debloquer import debloquer
+    with ix.connecter() as cx:
+        assert debloquer(cx, leves=[A]) == [f"adresse bloquée {A} : enregistrée"]
+        debloquer(cx, leves=[A], appliquer=True)
+    with ix.base() as cx:
+        assert cx.execute("SELECT 1 FROM adresses_bloquees WHERE empreinte = %s", (ix._empreinte_adresse(A),)).fetchone() is None
+    connecter(c, codes, A)
+
+
+def test_bug02_sans_secret_le_compte_bloque_n_est_pas_efface(env, monkeypatch):
+    """Sans SM_SECRET_ADRESSES, l'empreinte ne peut pas être gardée : le blocage prime, le compte attend."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    ha, hc = connecter(c, codes, A), connecter(c, codes, C)
+    assert supprimer(c, ha, A).status_code == 200
+    ida = {x["email"]: x for x in c.get("/api/admin/comptes", headers=hc).json()}[A]["id"]
+    assert c.post(f"/api/admin/comptes/{ida}/blocage", json={"bloque": True}, headers=hc).status_code == 200
+    monkeypatch.delenv("SM_SECRET_ADRESSES")
+    assert _purger(A) == 0
+    r = c.request("DELETE", f"/api/admin/comptes/{ida}", json={"confirmation": A}, headers=hc)
+    assert r.status_code == 503 and "SM_SECRET_ADRESSES" in r.json()["detail"]
+    with ix.base() as cx:
+        assert cx.execute("SELECT 1 FROM users WHERE id = %s", (ida,)).fetchone()
+    monkeypatch.setenv("SM_SECRET_ADRESSES", "secret-adresses-de-test")
+    assert _purger(A) == 1
+    codes.pop(A, None)
+    c.post("/api/auth/demande", json={"email": A})
+    assert A not in codes
+
+
+def test_bug02_deblocage_et_compte_non_bloque_sans_empreinte(env, monkeypatch):
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    ha, hc = connecter(c, codes, A), connecter(c, codes, C)
+    ida = {x["email"]: x for x in c.get("/api/admin/comptes", headers=hc).json()}[A]["id"]
+    c.post(f"/api/admin/comptes/{ida}/blocage", json={"bloque": True}, headers=hc)
+    assert c.post(f"/api/admin/comptes/{ida}/blocage", json={"bloque": False}, headers=hc).status_code == 200
+    ha = connecter(c, codes, A)
+    assert supprimer(c, ha, A).status_code == 200
+    assert _purger(A) == 1
+    with ix.base() as cx:
+        assert cx.execute("SELECT 1 FROM adresses_bloquees WHERE empreinte = %s", (ix._empreinte_adresse(A),)).fetchone() is None
+    connecter(c, codes, A)  # compte non bloqué : aucune trace, réinscription libre
+
 
 def test_wiki_par_code_principal_secondaire_inconnu_et_forme(env, monkeypatch):
     """P-F-01 : /wiki/code/{code} trouve la fiche par son code principal ou secondaire, sous la forme de /wiki."""

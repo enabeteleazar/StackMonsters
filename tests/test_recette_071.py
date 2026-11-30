@@ -254,7 +254,6 @@ def test_n3_purge_reportee_tant_qu_un_signalement_de_l_auteur_n_est_pas_traite(e
         assert ix.purger_comptes(cx) == 0
 
 
-@pytest.mark.xfail(strict=True, reason="BUG-02 hors périmètre SM-023 : décision d'Eleazar (empreinte de l'adresse)")
 def test_n3_compte_bloque_pendant_le_delai_puis_purge(env, monkeypatch):
     """Interaction #3 × blocage : A demande la suppression, puis le propriétaire bloque A pendant le délai. Attendu :
     le blocage n'est pas contourné par la purge (sinon A se réinscrit avec la même adresse, sans blocage)."""

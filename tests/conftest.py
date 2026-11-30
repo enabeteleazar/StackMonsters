@@ -13,6 +13,7 @@ if not URL_TEST:
 
 os.environ["DATABASE_URL"] = URL_TEST
 os.environ["SESSION_SECRET"] = "secret-de-test"
+os.environ["SM_SECRET_ADRESSES"] = "secret-adresses-de-test"  # BUG-02 : empreintes des adresses bloquées
 os.environ.pop("RESEND_API_KEY", None)
 os.environ.pop("OWNER_EMAIL", None)
 
