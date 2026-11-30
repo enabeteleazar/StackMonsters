@@ -3,6 +3,7 @@ import { ArrowLeft, Bell, Check, CheckCheck, ChevronRight, Flag, Lock, Megaphone
 import { api, ErreurAPI, NonAutorise } from '../api'
 import { MOTIFS_SIGNALEMENT_MEMBRE, type ConversationEchange, type EtatEchanges, type MessageEchange, type NotificationEchange } from '../types'
 import PhotoWiki from './PhotoWiki'
+import { texteNotification } from '../notificationsVues'
 
 type Props = {
   etat: EtatEchanges | null
@@ -24,13 +25,6 @@ const jourCourt = (secondes: number) =>
 const RELECTURE_MS = 5000
 
 /** Texte d'une notification : jamais de nom ni d'adresse, seulement « un collectionneur ». */
-export function texteNotification(n: NotificationEchange) {
-  const nom = n.fiche.nom || 'cette canette'
-  if (n.role === 'chercheur' && n.statut === 'signalee') return `Un collectionneur a ${nom} en double.`
-  if (n.role === 'chercheur') return `Demande envoyée pour ${nom}. En attente de sa réponse.`
-  return `Un collectionneur est intéressé par ton double de ${nom}.`
-}
-
 /**
  * Échanges entre collectionneurs : notifications de mise en relation (Échange ou Annuler) et messagerie interne,
  * ouverte quand les deux ont choisi « Échange ».

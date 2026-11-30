@@ -1,6 +1,13 @@
 import { lire, ecrire } from './stockage'
-import type { EtatEchanges } from './types'
-import { texteNotification } from './components/Echanges'
+import type { EtatEchanges, NotificationEchange } from './types'
+
+/** Texte d'une notification d'échange (popup et écran Échanges, chargé à la demande). */
+export function texteNotification(n: NotificationEchange) {
+  const nom = n.fiche.nom || 'cette canette'
+  if (n.role === 'chercheur' && n.statut === 'signalee') return `Un collectionneur a ${nom} en double.`
+  if (n.role === 'chercheur') return `Demande envoyée pour ${nom}. En attente de sa réponse.`
+  return `Un collectionneur est intéressé par ton double de ${nom}.`
+}
 
 /** Notification d'échange à montrer en popup : une clé unique par étape (une nouvelle étape = nouvelle popup). */
 type NotificationAMontrer = { cle: string; texte: string }
