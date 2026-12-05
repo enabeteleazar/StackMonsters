@@ -1,5 +1,7 @@
 import { devices, expect, test, type Browser, type Page } from '@playwright/test'
-import { avecCle, codes, ean13, fermerInvitation, nav, PROPRIETAIRE, PWA, saisirCodeDeConnexion, unique } from './aides'
+import {
+  avecCle, capture, codes, ean13, fermerInvitation, nav, PROPRIETAIRE, PWA, saisirCodeDeConnexion, unique,
+} from './aides'
 
 const email = () => `e2e-${unique()}@example.com`
 const codeReel = () => avecCle(`3${unique().slice(-11).padStart(11, '0')}`) // hors préfixe interne 20
@@ -26,6 +28,41 @@ async function ajouterParCode(page: Page, code: string, nom: string) {
   await page.getByRole('button', { name: 'Ajouter', exact: true }).click()
   await page.getByRole('button', { name: 'Pleine', exact: true }).click()
   await expect(page.getByText('Ajoutée à ta collection · Pleine')).toBeVisible()
+}
+
+/** Carte de décision du scan (SM-035) : rien n'est écrit tant qu'aucun « Ajouter… » n'est appuyé. */
+const carteScan = (page: Page) => page.getByRole('dialog', { name: 'Résultat du scan' }).locator('.carte-scan-verticale')
+
+/** Canette déjà possédée : la carte l'indique sans rien ajouter, « Ajouter quand même » compte un exemplaire. */
+async function ajouterUnExemplaire(page: Page, code: string, nom: string | RegExp, total: number) {
+  await saisirCode(page, code)
+  const avant = total - 1
+  await expect(carteScan(page).getByText('Déjà dans ta collection')).toBeVisible()
+  await expect(carteScan(page).getByText(`${avant} exemplaire${avant > 1 ? 's' : ''}`, { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Ajouter quand même' }).click()
+  await expect(
+    page.getByText(typeof nom === 'string' ? `Exemplaire ajouté · ${nom} × ${total}` : new RegExp(`^Exemplaire ajouté · .* × ${total}$`)),
+  ).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Résultat du scan' })).toHaveCount(0)
+}
+
+/** Quantité enregistrée côté serveur pour le compte de cette page (0 : absente de sa collection). */
+async function nbEnBase(page: Page, ean: string) {
+  const jeton = await page.evaluate(() => localStorage.getItem('canstack-jeton') ?? '')
+  const r = await page.request.get(`/api/cans/${ean}`, { headers: { Authorization: `Bearer ${jeton}` } })
+  if (r.status() === 404) return 0
+  expect(r.ok()).toBe(true)
+  return ((await r.json()) as { nb: number }).nb
+}
+
+/** Requêtes d'écriture de la page sur la collection (méthode, chemin et paramètres). */
+function ecritures(page: Page) {
+  const liste: string[] = []
+  page.on('request', (r) => {
+    const u = new URL(r.url())
+    if (u.pathname.startsWith('/api/cans') && r.method() !== 'GET') liste.push(`${r.method()} ${u.pathname}${u.search}`)
+  })
+  return liste
 }
 
 async function nouvellePage(browser: Browser) {
@@ -367,8 +404,7 @@ test('échanges : les doubles d’un membre sont partagés d’office, un autre 
   const code = ean13()
   await connecter(page, email())
   await ajouterParCode(page, code, nom)
-  await saisirCode(page, code) // déjà possédée : double ajouté d'office, 2 exemplaires
-  await expect(page.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
+  await ajouterUnExemplaire(page, code, nom, 2) // déjà possédée : 2e exemplaire ajouté volontairement
   await nav(page, 'Collection').click()
   await page.getByRole('button', { name: nom }).click()
   // Aucun bouton par canette : le double est partagé d'office (Réglages, activé par défaut).
@@ -432,46 +468,174 @@ test('la politique de confidentialité est accessible sans compte', async ({ pag
   await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
 })
 
-test('scan : canette inconnue, puis présente dans le Wiki, puis déjà possédée', async ({ page, browser }) => {
+test('scan (SM-035) : carte sans écriture, Ignorer, ajout, déjà possédée, 2e exemplaire volontaire', async ({ page, browser }) => {
   const code = ean13()
+  const variante = ean13()
   const nom = `Scannée ${unique()}`
   await connecter(page, email())
   await saisirCode(page, code)
   await expect(page.getByText('Canette inconnue')).toBeVisible()
   await page.getByRole('button', { name: 'Fermer' }).click()
-  await ajouterParCode(page, code, nom)
+  // Fiche avec photo, pour les captures (la photo est publiée dans le Wiki).
+  await saisirCode(page, code)
+  await page.getByRole('button', { name: 'Ajouter au Wiki' }).click()
+  await page.fill('#s-nom', `${nom} Ultra`)
+  await page.getByLabel('Prendre une photo de la canette').setInputFiles('public/images/monster-mega-detouree.webp')
+  await expect(page.locator('.photo-zone img')).toBeVisible()
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).click()
+  await expect(page.getByText('Facultatif : ta canette est déjà enregistrée.')).toBeVisible()
+  await page.getByRole('button', { name: 'Terminé' }).click()
+  await expect(page.getByText(`Ajoutée à ta collection · ${nom} Ultra`)).toBeVisible()
+  await ajouterParCode(page, variante, `${nom} Zero`) // cas 10 : autre variante, autre code
+  expect(await nbEnBase(page, code)).toBe(1)
 
-  // Un autre compte scanne le même code : ajout immédiat, lueur de succès, choix de l'état.
+  // Un autre compte scanne le même code (cas 9 : même produit, deux collections).
   const autre = await nouvellePage(browser)
+  const ecrites = ecritures(autre)
   await connecter(autre, email())
-  await saisirCode(autre, code)
-  await expect(autre.locator('.carte-scan.succes')).toBeVisible()
-  await expect(autre.getByText(nom)).toBeVisible()
-  await autre.getByRole('button', { name: 'Vide', exact: true }).click()
-  await expect(autre.getByText('Ajoutée à ta collection · Vide')).toBeVisible()
 
-  // Nouveau scan : le double s'ajoute tout seul, une notification le dit.
+  // Cas A : carte de la fiche, rien n'est enregistré à la lecture.
   await saisirCode(autre, code)
-  await expect(autre.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
+  const carte = carteScan(autre)
+  await expect(carte.getByText(`${nom} Ultra`)).toBeVisible()
+  await expect(carte.getByText('Monster · Ultra')).toBeVisible()
+  await expect(carte.locator('img')).toBeVisible()
+  await expect(carte.getByText('Déjà dans ta collection')).toHaveCount(0)
+  await expect(autre.getByRole('button', { name: 'Ajouter', exact: true })).toBeVisible()
+  await expect(autre.locator('.anim-badge, .anim-amorce')).toHaveCount(0)
+  await expect(autre.locator('.toast')).toHaveCount(0, { timeout: 10_000 }) // capture sans notification
+  await capture(autre, 'sm035-cas-A-nouvelle')
+  expect(ecrites).toEqual([])
+  expect(await nbEnBase(autre, code)).toBe(0)
+
+  // Cas 4 : « Ignorer » ferme sans aucune écriture.
+  await autre.getByRole('button', { name: 'Ignorer' }).click()
   await expect(autre.getByRole('dialog', { name: 'Résultat du scan' })).toHaveCount(0)
+  expect(ecrites).toEqual([])
+  expect(await nbEnBase(autre, code)).toBe(0)
+
+  // Cas 1 : « Ajouter », puis l'état est facultatif (« Terminé »).
+  await saisirCode(autre, code)
+  await autre.getByRole('button', { name: 'Ajouter', exact: true }).click()
+  await expect(autre.locator('.carte-scan.succes')).toBeVisible()
+  await autre.getByRole('button', { name: 'Terminé' }).click()
+  await expect(autre.getByText(`Ajoutée à ta collection · ${nom} Ultra`)).toBeVisible()
+  await expect(nav(autre, 'Accueil')).toBeVisible() // retour à l'accueil, le scanner reste à portée
+  await expect(autre.getByRole('button', { name: 'Scan canette' })).toBeVisible()
+  expect(ecrites).toEqual(['PUT /api/cans?nouvelle=1'])
+  expect(await nbEnBase(autre, code)).toBe(1)
+
+  // Cas 2 : déjà possédée : badge, nombre d'exemplaires, aucune écriture au scan.
+  await saisirCode(autre, code)
+  await expect(carte.getByText('Déjà dans ta collection')).toBeVisible()
+  await expect(carte.getByText('1 exemplaire', { exact: true })).toBeVisible()
+  await expect(autre.getByRole('button', { name: 'Ajouter quand même' })).toBeVisible()
+  await expect(autre.locator('.toast')).toHaveCount(0, { timeout: 10_000 }) // capture sans notification
+  await capture(autre, 'sm035-cas-B-possedee')
+  await autre.getByRole('button', { name: 'Ignorer' }).click()
+  expect(ecrites).toEqual(['PUT /api/cans?nouvelle=1'])
+  expect(await nbEnBase(autre, code)).toBe(1)
+
+  // Cas 3 : deuxième exemplaire volontaire.
+  await ajouterUnExemplaire(autre, code, `${nom} Ultra`, 2)
+  expect(ecrites).toEqual(['PUT /api/cans?nouvelle=1', `PATCH /api/cans/${code}/nb`])
+  expect(await nbEnBase(autre, code)).toBe(2)
   await nav(autre, 'Collection').click()
-  await autre.getByRole('button', { name: nom }).click()
+  await autre.getByRole('button', { name: `${nom} Ultra` }).click()
   await expect(autre.locator('.fiche-infos div').filter({ hasText: 'Quantité' })).toContainText('2')
+  await autre.getByRole('button', { name: 'Fermer' }).first().click()
+
+  // Cas 10 : l'autre variante (autre code) n'est pas prise pour la canette possédée.
+  await saisirCode(autre, variante)
+  await expect(carte.getByText(`${nom} Zero`)).toBeVisible()
+  await expect(carte.getByText('Déjà dans ta collection')).toHaveCount(0)
+  await autre.getByRole('button', { name: 'Ignorer' }).click()
+
+  // Cas 8 : code inexploitable (refusé à la saisie) ou absent du Wiki : rien n'est ajouté.
+  await nav(autre, 'Accueil').click()
+  await autre.getByRole('button', { name: 'Scan canette' }).click()
+  await autre.getByLabel('Code saisi à la main').fill('12345')
+  await expect(autre.getByRole('button', { name: 'OK', exact: true })).toBeDisabled()
+  await autre.getByLabel('Code saisi à la main').fill(ean13())
+  await autre.getByRole('button', { name: 'OK', exact: true }).click()
+  await expect(autre.getByText('Canette inconnue')).toBeVisible()
+  await autre.getByRole('button', { name: 'Fermer' }).click()
+
+  // Cas 9 : la collection du premier compte n'a pas bougé.
+  expect(ecrites).toEqual(['PUT /api/cans?nouvelle=1', `PATCH /api/cans/${code}/nb`])
+  expect(await nbEnBase(page, code)).toBe(1)
+  expect(await nbEnBase(autre, variante)).toBe(0)
 })
 
-test('scan : l’ajout automatique depuis le Wiki peut être annulé', async ({ page, browser }) => {
+test('scan (SM-035) : appuis multiples sur « Ajouter » ou « Ajouter quand même » : un seul ajout', async ({ page, browser }) => {
   const code = ean13()
-  const nom = `Annulée ${unique()}`
+  const nom = `Rafale ${unique()}`
+  await connecter(page, email())
+  await ajouterParCode(page, code, nom)
+
+  const autre = await nouvellePage(browser)
+  const ecrites = ecritures(autre)
+  await connecter(autre, email())
+  // Réponse lente : les appuis suivants arrivent pendant la requête.
+  await autre.route(/\/api\/cans/, async (route) => {
+    if (route.request().method() !== 'GET') await new Promise((r) => setTimeout(r, 600))
+    await route.continue()
+  })
+
+  // Trois appuis dans la même tâche, avant tout rendu : seul le verrou synchrone peut les écarter.
+  await saisirCode(autre, code)
+  await autre.getByRole('button', { name: 'Ajouter', exact: true }).evaluate((b: HTMLButtonElement) => {
+    b.click()
+    b.click()
+    b.click()
+  })
+  await autre.getByRole('button', { name: 'Terminé' }).click()
+  await expect(autre.getByText(`Ajoutée à ta collection · ${nom}`)).toBeVisible()
+  expect(ecrites).toEqual(['PUT /api/cans?nouvelle=1'])
+  expect(await nbEnBase(autre, code)).toBe(1)
+
+  await saisirCode(autre, code)
+  const bouton = autre.getByRole('button', { name: 'Ajouter quand même' })
+  await bouton.evaluate((b: HTMLButtonElement) => {
+    b.click()
+    b.click()
+  })
+  await bouton.dblclick({ force: true }).catch(() => undefined) // l'écran peut déjà être fermé
+  await expect(autre.getByText(`Exemplaire ajouté · ${nom} × 2`)).toBeVisible()
+  expect(ecrites).toEqual(['PUT /api/cans?nouvelle=1', `PATCH /api/cans/${code}/nb`])
+  expect(await nbEnBase(autre, code)).toBe(2)
+})
+
+test('scan (SM-035) : quantité changée ailleurs, la carte est relue sans rien ajouter', async ({ page, browser }) => {
+  const code = ean13()
+  const nom = `Ailleurs ${unique()}`
   await connecter(page, email())
   await ajouterParCode(page, code, nom)
 
   const autre = await nouvellePage(browser)
   await connecter(autre, email())
   await saisirCode(autre, code)
-  await autre.getByRole('button', { name: 'Annuler l’ajout' }).click()
-  await expect(autre.getByText('Ajout annulé')).toBeVisible()
-  await nav(autre, 'Collection').click()
-  await expect(autre.getByText(nom)).toHaveCount(0)
+  await autre.getByRole('button', { name: 'Ajouter', exact: true }).click()
+  await autre.getByRole('button', { name: 'Terminé' }).click()
+  // La carte affiche 1 exemplaire ; pendant ce temps, un autre appareil du même compte en ajoute un.
+  await saisirCode(autre, code)
+  await expect(carteScan(autre).getByText('1 exemplaire', { exact: true })).toBeVisible()
+  const jeton = await autre.evaluate(() => localStorage.getItem('canstack-jeton') ?? '')
+  const r = await autre.request.patch(`/api/cans/${code}/nb`, {
+    headers: { Authorization: `Bearer ${jeton}` }, data: { delta: 1 },
+  })
+  expect(r.ok()).toBe(true)
+
+  // « Ajouter quand même » sur une quantité périmée : 409, rien n'est ajouté, la carte montre 2 exemplaires.
+  await autre.getByRole('button', { name: 'Ajouter quand même' }).click()
+  await expect(autre.getByText('Le nombre d’exemplaires a changé entre-temps : rien n’a été ajouté.', { exact: false })).toBeVisible()
+  await expect(carteScan(autre).getByText('2 exemplaires', { exact: true })).toBeVisible()
+  expect(await nbEnBase(autre, code)).toBe(2)
+  // Nouvelle décision, sur la quantité à jour : un exemplaire de plus, exactement.
+  await autre.getByRole('button', { name: 'Ajouter quand même' }).click()
+  await expect(autre.getByText(`Exemplaire ajouté · ${nom} × 3`)).toBeVisible()
+  expect(await nbEnBase(autre, code)).toBe(3)
+  expect(await nbEnBase(page, code)).toBe(1)
 })
 
 /**
@@ -557,16 +721,26 @@ test('animation de scan (#51) : badge du bon cas après l’amorce, rien pour un
   const autre = await nouvellePage(browser)
   await cameraSimulee(autre)
   await connecter(autre, email())
+  const ecrites = ecritures(autre)
   await scannerCode(autre, code)
-  await expect(autre.getByText(nom)).toBeVisible()
+  await expect(carteScan(autre).getByText(nom)).toBeVisible()
+  // SM-035 : le badge est joué à l'affichage de la carte ; il annonce la lecture, rien n'est encore ajouté.
   await verifierBadge(autre, 'nouvelle')
+  expect(ecrites).toEqual([])
+  await autre.getByRole('button', { name: 'Ajouter', exact: true }).click()
   await autre.getByRole('button', { name: 'Vide', exact: true }).click()
   await expect(autre.getByText('Ajoutée à ta collection · Vide')).toBeVisible()
 
+  // Cas 5 : lecture répétée (le lecteur simulé renvoie le code en boucle) : un seul écran, aucune écriture.
+  ecrites.length = 0
   await scannerCode(autre, code)
-  await expect(autre.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
-  // Le doublon ferme aussitôt l'écran de résultat (simple notification) : seul le badge est vérifié.
-  await verifierBadge(autre, 'doublon', false)
+  await expect(carteScan(autre).getByText('Déjà dans ta collection')).toBeVisible()
+  await verifierBadge(autre, 'doublon')
+  await expect(autre.getByRole('dialog', { name: 'Résultat du scan' })).toHaveCount(1)
+  expect((await poses(autre)).filter((x) => x.classe.startsWith('verdict'))).toHaveLength(1)
+  expect(ecrites).toEqual([])
+  expect(await nbEnBase(autre, code)).toBe(1)
+  await autre.getByRole('button', { name: 'Ignorer' }).click()
 
   // Saisie manuelle : ni amorce ni badge.
   await autre.evaluate(() => ((window as unknown as Record<string, unknown>).__poses = []))
@@ -609,14 +783,17 @@ test('un scan donne son vrai code-barres à une fiche du Wiki qui n’en avait p
   await autre.fill('#s-nom', nom.slice(0, 12))
   await autre.getByRole('button', { name: 'Associer ce code-barres' }).click()
   await expect(autre.getByText('Code-barres associé')).toBeVisible()
+  // L'association n'ajoute rien : la carte est proposée, l'ajout reste une décision.
+  await expect(carteScan(autre).getByText(nom)).toBeVisible()
+  expect(await nbEnBase(autre, reel)).toBe(0)
+  await autre.getByRole('button', { name: 'Ajouter', exact: true }).click()
   await autre.getByRole('button', { name: 'Pleine', exact: true }).click()
 
   await nav(autre, 'Wiki').click()
   await autre.getByText(nom).click()
   await expect(autre.locator('.bandeau-info .ean')).toHaveCount(0) // codes réservés au propriétaire
   await autre.getByRole('button', { name: 'Fermer' }).click()
-  await saisirCode(autre, reel)
-  await expect(autre.getByText(/^Double ajouté · .* × 2$/)).toBeVisible()
+  await ajouterUnExemplaire(autre, reel, /./, 2)
   // Le premier collectionneur a suivi : sa canette porte maintenant le vrai code.
   await nav(page, 'Collection').click()
   await page.reload()
@@ -639,16 +816,16 @@ test('un second code-barres rejoint une fiche qui a déjà un vrai code', async 
   await autre.getByRole('button', { name: 'Ajouter au Wiki' }).click()
   await autre.fill('#s-nom', `Monster ${nom} 500ml`) // la marque et le volume ne gênent pas la correspondance
   await autre.getByRole('button', { name: 'Associer ce code-barres' }).click()
+  await autre.getByRole('button', { name: 'Ajouter', exact: true }).click()
   await autre.getByRole('button', { name: 'Vide', exact: true }).click()
 
   await nav(autre, 'Wiki').click()
   await autre.getByText(nom).click()
   await expect(autre.locator('.bandeau-info .ean')).toHaveCount(0) // codes réservés au propriétaire
   await expect(autre.locator('.autre-code')).toHaveCount(0)
-  // Un nouveau scan du second code retrouve la canette déjà possédée.
+  // Un nouveau scan du second code retrouve la canette déjà possédée (sous son code principal).
   await autre.getByRole('button', { name: 'Fermer' }).click()
-  await saisirCode(autre, second)
-  await expect(autre.getByText(/^Double ajouté · .* × 2$/)).toBeVisible()
+  await ajouterUnExemplaire(autre, second, /./, 2)
 })
 
 test('collection : recherche, panneau Filtres et pastilles, comme le Wiki', async ({ page }) => {
@@ -681,8 +858,7 @@ test('échanges : mise en relation, double accord, puis messagerie', async ({ pa
   const code = ean13()
   await connecter(page, email()) // possesseur
   await ajouterParCode(page, code, nom)
-  await saisirCode(page, code) // 2 exemplaires
-  await expect(page.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
+  await ajouterUnExemplaire(page, code, nom, 2) // 2 exemplaires
 
   const autre = await nouvellePage(browser) // chercheur
   await connecter(autre, email())
@@ -757,8 +933,7 @@ test('fiche en cours de vérification : mention pour les membres, refus qui masq
   const possesseur = await nouvellePage(browser) // un membre : sa fiche reste en attente
   await connecter(possesseur, email())
   await ajouterParCode(possesseur, code, nom)
-  await saisirCode(possesseur, code) // 2 exemplaires
-  await expect(possesseur.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
+  await ajouterUnExemplaire(possesseur, code, nom, 2) // 2 exemplaires
 
   // Un autre membre voit la mention sur la carte et sur la fiche, et peut quand même la chercher.
   const chercheur = await nouvellePage(browser)
@@ -804,8 +979,7 @@ test('échanges : signaler un membre ferme la conversation, le propriétaire l�
   const code = ean13()
   await connecter(page, email())
   await ajouterParCode(page, code, nom)
-  await saisirCode(page, code)
-  await expect(page.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
+  await ajouterUnExemplaire(page, code, nom, 2)
 
   const autre = await nouvellePage(browser)
   await connecter(autre, email())
@@ -855,8 +1029,7 @@ test('un membre visé par un signalement en cours ne peut pas supprimer son comp
   const adresse = email()
   await connecter(page, adresse) // le membre qui sera signalé
   await ajouterParCode(page, code, nom)
-  await saisirCode(page, code)
-  await expect(page.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
+  await ajouterUnExemplaire(page, code, nom, 2)
 
   const autre = await nouvellePage(browser)
   await connecter(autre, email())

@@ -3,6 +3,10 @@ import { Camera as CameraIcon, CheckCircle2, ImageOff, Loader2, Plus, Sparkles, 
 import { categorieDuNom, varianteDuNom } from '../categories'
 import { abandonner, conclure } from '../animationResultat'
 import { api, ErreurAPI, NonAutorise } from '../api'
+import {
+  canetteDepuisFiche, type CasCarte, commeNouvelle, creerVerrou, decider, estConflit, identification, libelles,
+  messageAjout,
+} from '../carteScan'
 import { estCodeInterne, normaliserCodeBarres } from '../codeBarres'
 import { reduirePhoto } from '../photo'
 import { suivre } from '../suivi'
@@ -23,33 +27,58 @@ type Props = {
   surNonAutorise: () => void
 }
 
+/** Carte proposée après la lecture : rien n'est encore enregistré. */
+type Carte = {
+  cas: CasCarte
+  /** Possédée : la ligne de la collection (nb à jour) ; nouvelle : la canette qui serait ajoutée. */
+  canette: Canette
+  /** Photo affichée : celle de la collection (possédée) ou de la fiche du Wiki (nouvelle), chargée à la demande. */
+  photo: { source: 'wiki' | 'collection'; version: string | null }
+}
+
 type Etape =
   | { nom: 'recherche' }
-  | { nom: 'possedee' }
+  | { nom: 'carte'; carte: Carte }
   | { nom: 'inconnue' }
   | { nom: 'creation' }
-  | { nom: 'etat'; canette: Canette; apercu: string | null }
+  | { nom: 'ajoutee'; canette: Canette; apercu: string | null }
   | { nom: 'erreur' }
 
+const cartePossedee = (c: Canette): Carte => ({
+  cas: 'possedee',
+  canette: c,
+  photo: { source: 'collection', version: c.photo_version },
+})
+
+const carteNouvelle = (fiche: FicheWiki): Carte => ({
+  cas: 'nouvelle',
+  canette: canetteDepuisFiche(fiche),
+  photo: { source: 'wiki', version: fiche.photo },
+})
+
 /**
- * Résultat d'un scan, sans cul-de-sac :
- * 1. déjà possédée : un exemplaire est ajouté tout de suite et « Double ajouté » est notifié (sans réseau,
- *    la fiche miniature et le « +1 » restent proposés) ;
- * 2. présente dans le Wiki : ajout immédiat, lueur de succès, choix rapide de l'état ;
- * 3. inconnue : invitation à créer la fiche, formulaire court (nom et photo). Si le nom correspond à une
- *    fiche du Wiki qui n'a qu'un code interne, le code scanné peut lui être associé.
+ * Résultat d'un scan (SM-035) : la lecture n'enregistre jamais rien.
+ * 1. fiche du Wiki connue, ou canette déjà possédée (même sous un code secondaire) : une carte unique, avec
+ *    « Ajouter » / « Ignorer », ou le badge « Déjà dans ta collection », le nombre d'exemplaires et
+ *    « Ajouter quand même » / « Ignorer ». Seul l'appui sur « Ajouter… » écrit (verrou au premier appui) ;
+ *    « Ignorer » ferme sans aucune requête. Si le serveur répond 409 (déjà ajoutée ailleurs, quantité changée),
+ *    la carte est relue et l'utilisateur décide de nouveau : rien n'est ajouté à sa place.
+ * 2. après un ajout nouveau : choix de l'état, facultatif (l'ajout est déjà enregistré) ; un exemplaire de plus
+ *    ramène directement à l'accueil avec une notification.
+ * 3. inconnue : invitation à créer la fiche, formulaire court (nom et photo). Si le nom correspond à une fiche du
+ *    Wiki qui n'a qu'un code interne, le code scanné peut lui être associé ; la carte est ensuite proposée.
  */
 export default function ResultatScan(p: Props) {
-  const [etape, setEtape] = useState<Etape>({ nom: 'recherche' })
+  const [etape, setEtape] = useState<Etape>(() =>
+    p.existante ? { nom: 'carte', carte: cartePossedee(p.existante) } : { nom: 'recherche' },
+  )
   const [occupe, setOccupe] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
-  const [nb, setNb] = useState(p.existante?.nb ?? 1)
-  const [ajouts, setAjouts] = useState(0)
-  // Canette possédée affichée : celle du scan, ou celle retrouvée après une association de code.
-  const [connue, setConnue] = useState<Canette | null>(p.existante)
   const [fiches, setFiches] = useState<FicheWiki[]>([])
   const [info, setInfo] = useState<string | null>(null)
   const lance = useRef(false)
+  // Verrou synchrone de « Ajouter » : pris avant tout rendu, il écarte les appuis multiples.
+  const verrou = useRef(creerVerrou())
   const code = normaliserCodeBarres(p.ean) ?? p.ean
   const codeValide = p.ean.startsWith('LOCAL-') || normaliserCodeBarres(p.ean) !== null
   // Seul un vrai code-barres peut remplacer le code interne d'une fiche.
@@ -72,97 +101,6 @@ export default function ResultatScan(p: Props) {
     }
   }
 
-  // L'ajout est enregistré tout de suite ; l'état se précise ensuite, et l'ajout reste annulable.
-  const ajouter = async (canette: Canette) => {
-    await api.enregistrer(canette)
-    suivre('can_added')
-    const sansPhoto: Canette = { ...canette }
-    delete sansPhoto.photo // les mises à jour suivantes conservent la photo enregistrée
-    setEtape({ nom: 'etat', canette: sansPhoto, apercu: canette.photo ?? null })
-    void p.surCollectionChangee()
-  }
-
-  const ajouterDepuisFiche = async (fiche: FicheWiki) => {
-    const photo = fiche.photo ? await api.wikiPhotoData(fiche.ean, fiche.photo).catch(() => null) : null
-    await ajouter({
-      ...CANETTE_VIDE(fiche.ean),
-      nom: fiche.nom,
-      volume: fiche.volume,
-      categorie: fiche.categorie,
-      flavor: fiche.flavor,
-      status: fiche.status,
-      region: fiche.region,
-      variante: fiche.variante,
-      photo,
-    })
-  }
-
-  /** Canette déjà possédée : +1 immédiat, puis simple notification. En cas d'échec, l'écran « +1 » reste. */
-  const ajouterDoublon = async (canette: Canette) => {
-    try {
-      const { nb: total } = await api.ajuster(canette.ean, 1)
-      // Le +1 est enregistré : l'animation de scan (#51) peut l'annoncer.
-      conclure('doublon', { total })
-      await p.surCollectionChangee()
-      p.surTermine(`Double ajouté · ${canette.nom || 'Canette'} × ${total}`)
-    } catch (e) {
-      abandonner()
-      setConnue(canette)
-      setNb(canette.nb)
-      setEtape({ nom: 'possedee' })
-      echec(e, 'Double non ajouté')
-    }
-  }
-
-  useEffect(() => {
-    if (lance.current) return
-    lance.current = true
-    void (async () => {
-      if (p.existante) {
-        await ajouterDoublon(p.existante)
-        return
-      }
-      try {
-        // Fiche cherchée par son code sur le serveur (P-F-01) : le catalogue complet n'est plus téléchargé à chaque scan.
-        const fiche = codeValide ? (await api.wikiParCode(code)).fiche : null
-        if (!fiche) {
-          // Code inconnu : le catalogue sert aux propositions d'association par le nom saisi, comme avant.
-          if (peutAssocier) setFiches((await api.wiki()).fiches)
-          setEtape({ nom: 'inconnue' })
-          return
-        }
-        // Code supplémentaire d'une fiche : la canette est peut-être déjà possédée sous le code principal.
-        if (fiche.ean !== code) {
-          const deja = await lirePossedee(fiche.ean)
-          if (deja) {
-            await ajouterDoublon(deja)
-            return
-          }
-        }
-        await ajouterDepuisFiche(fiche)
-      } catch (e) {
-        abandonner()
-        if (e instanceof NonAutorise) p.surNonAutorise()
-        else setEtape({ nom: 'erreur' })
-      }
-    })()
-    // Une seule recherche par scan : le composant est recréé pour chaque code. Dépendances vides voulues (aucun
-    // linter des hooks n'est installé : à relire à la main).
-  }, [])
-
-  // Animation de scan (#51, Badge) : elle ne suit que ce que l'écran constate. Elle ne joue qu'une fois, et
-  // seulement après une lecture du scanner (sinon conclure ne fait rien).
-  useEffect(() => {
-    if (etape.nom === 'etat') conclure('nouvelle')
-    else if (etape.nom === 'inconnue') conclure('inconnue')
-    else if (etape.nom === 'erreur') abandonner()
-  }, [etape])
-
-  const fermer = () => {
-    abandonner()
-    p.surFermeture()
-  }
-
   /** Canette de la collection sous ce code ; null si elle n'y est pas. */
   const lirePossedee = async (ean: string) => {
     try {
@@ -173,53 +111,152 @@ export default function ResultatScan(p: Props) {
     }
   }
 
-  /** Affiche la canette possédée sous ce code, le cas échéant ; faux si elle n'est pas dans la collection. */
-  const montrerSiPossedee = async (ean: string) => {
-    const deja = await lirePossedee(ean)
-    if (!deja) return false
-    setConnue(deja)
-    setNb(deja.nb)
-    setEtape({ nom: 'possedee' })
-    return true
+  /** Carte d'une fiche du Wiki : possédée si le serveur la trouve dans la collection (sous son code principal). */
+  const montrerFiche = async (fiche: FicheWiki, verifier: boolean) => {
+    const deja = verifier ? await lirePossedee(fiche.ean) : null
+    setEtape({ nom: 'carte', carte: deja ? cartePossedee(deja) : carteNouvelle(fiche) })
+  }
+
+  useEffect(() => {
+    if (lance.current || p.existante) return
+    lance.current = true
+    void (async () => {
+      try {
+        // Fiche cherchée par son code sur le serveur (P-F-01) : le catalogue complet n'est plus téléchargé à chaque scan.
+        const fiche = codeValide ? (await api.wikiParCode(code)).fiche : null
+        if (!fiche) {
+          // Code inconnu : le catalogue sert aux propositions d'association par le nom saisi, comme avant.
+          if (peutAssocier) setFiches((await api.wiki()).fiches)
+          setEtape({ nom: 'inconnue' })
+          return
+        }
+        // Code secondaire, ou liste locale en retard sur le serveur : la possession est relue sous le code principal.
+        await montrerFiche(fiche, fiche.ean !== code || fiche.je_possede === true)
+      } catch (e) {
+        abandonner()
+        if (e instanceof NonAutorise) p.surNonAutorise()
+        else setEtape({ nom: 'erreur' })
+      }
+    })()
+    // Une seule recherche par scan : le composant est recréé pour chaque code. Dépendances vides voulues (aucun
+    // linter des hooks n'est installé : à relire à la main).
+  }, [])
+
+  // Animation de scan (#51, Badge) : jouée à l'affichage de la carte, elle annonce le résultat de la lecture
+  // (nouvelle, ou déjà possédée × N), pas un ajout. Elle ne joue qu'une fois, et seulement après une lecture du
+  // scanner (sinon conclure ne fait rien).
+  useEffect(() => {
+    if (etape.nom === 'carte') {
+      const { cas, canette } = etape.carte
+      if (cas === 'nouvelle') conclure('nouvelle')
+      else conclure('doublon', { total: canette.nb })
+    } else if (etape.nom === 'inconnue') conclure('inconnue')
+    else if (etape.nom === 'erreur') abandonner()
+  }, [etape])
+
+  const fermer = () => {
+    abandonner()
+    p.surFermeture()
+  }
+
+  /** Après un 409 (ou une canette disparue) : la carte est relue, rien n'est ajouté, l'utilisateur décide de nouveau. */
+  const relire = async (carte: Carte, e: unknown) => {
+    const deja = await lirePossedee(carte.canette.ean)
+    if (deja) {
+      setInfo(
+        carte.cas === 'nouvelle'
+          ? 'Elle est déjà dans ta collection : rien n’a été ajouté. Tu peux décider de nouveau.'
+          : 'Le nombre d’exemplaires a changé entre-temps : rien n’a été ajouté. Tu peux décider de nouveau.',
+      )
+      setEtape({ nom: 'carte', carte: cartePossedee(deja) })
+    } else if (carte.cas === 'possedee') {
+      setInfo('Cette canette n’est plus dans ta collection : rien n’a été ajouté.')
+      setEtape({
+        nom: 'carte',
+        carte: { cas: 'nouvelle', canette: commeNouvelle(carte.canette), photo: { source: 'wiki', version: null } },
+      })
+    } else echec(e, 'Rien n’a été ajouté')
+  }
+
+  /** « Ajouter » ou « Ajouter quand même » : la seule écriture de la carte. */
+  const valider = async (carte: Carte) => {
+    const issue = await decider(verrou.current, async () => {
+      setOccupe(true)
+      setErreur(null)
+      setInfo(null)
+      if (carte.cas === 'possedee') {
+        return { canette: await api.ajuster(carte.canette.ean, 1, carte.canette.nb), apercu: null }
+      }
+      // La photo de la fiche rejoint la collection au moment de l'ajout seulement.
+      // Formulaire court : la photo prise par l'utilisateur, déjà dans la canette.
+      const photo = carte.photo.source === 'wiki' && carte.photo.version
+        ? await api.wikiPhotoData(carte.canette.ean, carte.photo.version).catch(() => null)
+        : (carte.canette.photo ?? null)
+      return { canette: await api.enregistrer({ ...carte.canette, photo }, { nouvelle: true }), apercu: photo }
+    })
+    setOccupe(false)
+    if (issue.statut === 'ignore') return
+    if (issue.statut === 'echec') {
+      const e = issue.erreur
+      if (e instanceof NonAutorise) return p.surNonAutorise()
+      const disparue = carte.cas === 'possedee' && e instanceof ErreurAPI && e.status === 404
+      if (estConflit(e) || disparue) {
+        try {
+          await relire(carte, e)
+        } catch (e2) {
+          echec(e2, 'Rien n’a été ajouté')
+        }
+        return
+      }
+      setErreur(
+        e instanceof ErreurAPI
+          ? `Rien n’a été ajouté — ${e.detail}`
+          : 'Hors ligne ou serveur injoignable : rien n’a été ajouté.',
+      )
+      return
+    }
+    const { canette, apercu } = issue.valeur
+    if (carte.cas === 'possedee') {
+      await p.surCollectionChangee()
+      p.surTermine(messageAjout('possedee', canette.nom, canette.nb))
+      return
+    }
+    suivre('can_added')
+    afficherAjoutee(carte.canette, canette, apercu)
+  }
+
+  /** Ajout nouveau enregistré : l'état se précise ensuite, facultativement. */
+  const afficherAjoutee = (envoyee: Canette, recue: Canette, apercu: string | null) => {
+    // Les mises à jour suivantes conservent la photo enregistrée (champ absent) et partent de la ligne du serveur.
+    const suite: Canette = { ...envoyee, ean: recue.ean, nb: recue.nb, photo_version: recue.photo_version }
+    delete suite.photo
+    setEtape({ nom: 'ajoutee', canette: suite, apercu })
+    void p.surCollectionChangee()
   }
 
   // Le code scanné rejoint la fiche (pour tous) : code principal si elle n'avait qu'un code interne,
-  // code supplémentaire sinon. La canette rejoint ensuite la collection, sans écraser un exemplaire existant.
+  // code supplémentaire sinon. La carte est ensuite proposée : la confirmation porte sur l'association, pas sur l'ajout.
   const associer = (fiche: FicheWiki) =>
     proteger(async () => {
       const question = estCodeInterne(fiche.ean)
-        ? `Donner le code-barres ${code} à « ${fiche.nom} » ? Il servira à tous les collectionneurs.`
-        : `Ajouter ${code} comme autre code-barres de « ${fiche.nom} » ? Il servira à tous les collectionneurs.`
+        ? `Donner le code-barres ${code} à « ${fiche.nom} » ? Il servira à tous les collectionneurs.`
+        : `Ajouter ${code} comme autre code-barres de « ${fiche.nom} » ? Il servira à tous les collectionneurs.`
       if (!confirm(question)) return
       const maj = await api.wikiAssocierCode(fiche.ean, code)
-      setInfo(`Code-barres associé à « ${maj.nom} » dans le Wiki. Merci, pionnier !`)
-      if (await montrerSiPossedee(maj.ean)) {
-        await p.surCollectionChangee()
-        return
-      }
-      await ajouterDepuisFiche(maj)
+      setInfo(`Code-barres associé à « ${maj.nom} » dans le Wiki. Merci, pionnier !`)
+      await montrerFiche(maj, true)
     }, 'Association impossible')
 
-  const plusUn = () =>
-    proteger(async () => {
-      setNb((await api.ajuster(connue?.ean ?? p.ean, 1)).nb)
-      setAjouts((n) => n + 1)
-      await p.surCollectionChangee()
-    }, 'Quantité non modifiée')
+  /** Formulaire court validé (« Ajouter ») : création seule, jamais d'écrasement d'une canette possédée. */
+  const creer = (champs: ChampsCreation) =>
+    void valider({ cas: 'nouvelle', canette: { ...CANETTE_VIDE(code), ...champs }, photo: { source: 'collection', version: null } })
 
   const choisirEtat = (canette: Canette, etat: string) =>
     proteger(async () => {
       await api.enregistrer({ ...canette, etat })
       await p.surCollectionChangee()
-      p.surTermine(`Ajoutée à ta collection · ${etat}`)
+      p.surTermine(messageAjout('nouvelle', canette.nom, canette.nb, etat))
     }, 'État non enregistré')
-
-  const annulerAjout = (canette: Canette) =>
-    proteger(async () => {
-      await api.supprimer(canette.ean)
-      await p.surCollectionChangee()
-      p.surTermine('Ajout annulé')
-    }, 'Annulation impossible')
 
   return (
     <div className="verdict" role="dialog" aria-modal="true" aria-label="Résultat du scan">
@@ -234,38 +271,23 @@ export default function ResultatScan(p: Props) {
         {etape.nom === 'recherche' && (
           <div className="vide">
             <Loader2 size={30} className="anim-tourne" />
-            {p.existante ? 'Ajout du double…' : 'Recherche dans le Wiki…'}
+            Recherche dans le Wiki…
           </div>
         )}
 
         {info && <p className="scan-info" role="status">{info}</p>}
 
-        {etape.nom === 'possedee' && connue && (
-          <>
-            <span className="badge badge-possede scan-badge">
-              <CheckCircle2 size={13} /> Déjà dans ta collection
-            </span>
-            <CarteMini
-              titre={connue.nom || 'Sans nom'}
-              detail={connue.volume}
-              photo={<PhotoWiki source="collection" ean={connue.ean} version={connue.photo_version} />}
-            >
-              <span key={ajouts} className={`scan-quantite${ajouts ? ' scan-quantite-plus' : ''}`}>
-                Quantité : <b>{nb}</b>
-              </span>
-            </CarteMini>
-            <p className="sous">Un exemplaire de plus pour tes échanges ?</p>
-            <div className="actions">
-              <button className="btn btn-primaire actions-principal" disabled={occupe} onClick={() => void plusUn()}>
-                <Plus size={19} /> Ajouter un double / +1
-              </button>
-              <button className="btn btn-fantome" onClick={p.surFicheComplete}>Voir la fiche</button>
-              <button className="btn btn-fantome" onClick={p.surScanner}>Scanner la suivante</button>
-            </div>
-          </>
+        {etape.nom === 'carte' && (
+          <CarteDecision
+            carte={etape.carte}
+            occupe={occupe}
+            surAjouter={() => void valider(etape.carte)}
+            surIgnorer={fermer}
+            surFiche={etape.carte.cas === 'possedee' ? p.surFicheComplete : null}
+          />
         )}
 
-        {etape.nom === 'etat' && (
+        {etape.nom === 'ajoutee' && (
           <>
             <span className="badge badge-possede scan-badge">
               <Sparkles size={13} /> Ajoutée à ta collection
@@ -274,10 +296,19 @@ export default function ResultatScan(p: Props) {
               succes
               titre={etape.canette.nom || 'Nouvelle canette'}
               detail={etape.canette.volume}
-              photo={etape.apercu ? <img src={etape.apercu} alt="" /> : <ImageOff size={26} />}
+              photo={
+                etape.apercu ? (
+                  <img src={etape.apercu} alt="" />
+                ) : etape.canette.photo_version ? (
+                  <PhotoWiki source="collection" ean={etape.canette.ean} version={etape.canette.photo_version} />
+                ) : (
+                  <ImageOff size={26} />
+                )
+              }
             />
             <div className="scan-etat" role="group" aria-labelledby="titre-etat">
-              <h3 id="titre-etat">Dans quel état est-elle ?</h3>
+              <h3 id="titre-etat">Dans quel état est-elle ?</h3>
+              <p className="sous">Facultatif : ta canette est déjà enregistrée.</p>
               <div className="choix-etat">
                 {ETATS.map((etat) => (
                   <button key={etat} disabled={occupe} onClick={() => void choisirEtat(etape.canette, etat)}>
@@ -285,8 +316,14 @@ export default function ResultatScan(p: Props) {
                   </button>
                 ))}
               </div>
-              <button className="scan-annuler" disabled={occupe} onClick={() => void annulerAjout(etape.canette)}>
-                Annuler l’ajout
+            </div>
+            <div className="actions">
+              <button
+                className="btn btn-fantome"
+                disabled={occupe}
+                onClick={() => p.surTermine(messageAjout('nouvelle', etape.canette.nom, etape.canette.nb))}
+              >
+                Terminé
               </button>
             </div>
           </>
@@ -320,9 +357,7 @@ export default function ResultatScan(p: Props) {
             occupe={occupe}
             fichesExistantes={peutAssocier ? fiches : []}
             surAssocier={(fiche) => void associer(fiche)}
-            surValider={(champs) =>
-              void proteger(() => ajouter({ ...CANETTE_VIDE(code), ...champs }), 'Ajout impossible')
-            }
+            surValider={creer}
             surAnnuler={() => setEtape({ nom: 'inconnue' })}
           />
         )}
@@ -347,21 +382,80 @@ export default function ResultatScan(p: Props) {
   )
 }
 
+/** Carte unique du scan : photo au centre, nom, identification, et les deux décisions côte à côte. */
+function CarteDecision({
+  carte,
+  occupe,
+  surAjouter,
+  surIgnorer,
+  surFiche,
+}: {
+  carte: Carte
+  occupe: boolean
+  surAjouter: () => void
+  surIgnorer: () => void
+  /** Canette possédée : accès à sa fiche détaillée. */
+  surFiche: (() => void) | null
+}) {
+  const { canette, cas, photo } = carte
+  const l = libelles(cas, canette.nb)
+  const { marque, details } = identification(canette)
+  return (
+    <>
+      <CarteMini
+        verticale
+        titre={canette.nom || 'Sans nom'}
+        detail={marque}
+        photo={<PhotoWiki source={photo.source} ean={canette.ean} version={photo.version} taille={40} />}
+      >
+        {details.length > 0 && <p className="carte-scan-details">{details.join(' · ')}</p>}
+        {l.badge && (
+          <span className="badge badge-possede scan-badge">
+            <CheckCircle2 size={13} /> {l.badge}
+          </span>
+        )}
+        {l.quantite && <span className="scan-quantite">{l.quantite}</span>}
+      </CarteMini>
+      <div className="actions actions-carte-scan">
+        <button
+          className="btn btn-primaire actions-principal"
+          disabled={occupe}
+          aria-busy={occupe}
+          onClick={surAjouter}
+        >
+          {occupe ? <Loader2 size={19} className="anim-tourne" /> : <Plus size={19} />} {l.principal}
+        </button>
+        <button className="btn btn-fantome" disabled={occupe} onClick={surIgnorer}>
+          Ignorer
+        </button>
+      </div>
+      {surFiche && (
+        <button className="scan-lien" onClick={surFiche}>
+          Voir la fiche
+        </button>
+      )}
+    </>
+  )
+}
+
 function CarteMini({
   titre,
   detail,
   photo,
   succes = false,
+  verticale = false,
   children,
 }: {
   titre: string
   detail: string
   photo: React.ReactNode
   succes?: boolean
+  /** Photo au centre, en grand (carte de décision du scan). */
+  verticale?: boolean
   children?: React.ReactNode
 }) {
   return (
-    <div className={`carte-scan${succes ? ' succes' : ''}`}>
+    <div className={`carte-scan${succes ? ' succes' : ''}${verticale ? ' carte-scan-verticale' : ''}`}>
       <div className="carte-scan-photo">{photo}</div>
       <div className="carte-scan-texte">
         <h3>{titre}</h3>
@@ -371,6 +465,7 @@ function CarteMini({
     </div>
   )
 }
+
 
 type ChampsCreation = Pick<Canette, 'nom' | 'photo'> & Partial<Pick<Canette, 'categorie' | 'variante'>>
 

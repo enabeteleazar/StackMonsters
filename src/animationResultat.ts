@@ -1,15 +1,16 @@
 /**
  * Animation de validation du scan (#51, « Badge », src/badge.ts), selon le RÉSULTAT constaté par l'écran de résultat
  * (src/components/ResultatScan.tsx) : à la lecture confirmée, l'appli n'a que le code ; le résultat n'est connu
- * qu'après le serveur (doublon : +1 enregistré ; nouvelle : recherche dans le Wiki, photo, puis ajout enregistré ;
- * inconnue : code absent du Wiki). L'animation n'annonce que ce qui a eu lieu :
+ * qu'après le serveur (doublon : canette déjà possédée, × N exemplaires ; nouvelle : fiche connue du Wiki, pas encore
+ * possédée ; inconnue : code absent du Wiki). Depuis SM-035, le scan n'écrit plus rien : l'animation est jouée à
+ * l'affichage de la carte et annonce le résultat de la lecture, pas un ajout (l'utilisateur décide ensuite) :
  *
  * 1. lecture confirmée → `amorcer()` : le son et la vibration partent (scanner.ts) et l'amorce neutre (coins resserrés,
  *    anneau qui tourne) s'affiche aussitôt, que la réponse soit rapide ou lente ;
  * 2. résultat constaté → `conclure(cas)` : l'animation du cas remplace l'amorce dès que celle-ci a été visible
  *    AMORCE_MIN ; avant, elle est seulement reportée à cet instant. Seule la superposition est séquencée : l'écran
  *    de résultat et les données n'attendent jamais l'animation ;
- * 3. échec (hors ligne, Wiki injoignable, +1 refusé), fermeture, ou rien après PLAFOND_AMORCE → `abandonner()` :
+ * 3. échec (hors ligne, Wiki injoignable), fermeture, ou rien après PLAFOND_AMORCE → `abandonner()` :
  *    l'amorce s'efface, aucune animation de cas n'est jouée.
  *
  * Sans lecture en cours (code saisi à la main, ajout fait plus tard depuis le formulaire), `conclure` ne joue rien :

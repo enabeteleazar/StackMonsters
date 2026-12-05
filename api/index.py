@@ -390,6 +390,9 @@ class Decision(BaseModel):
 
 class Delta(BaseModel):
     delta: int = Field(ge=-99, le=99)
+    # Quantité affichée quand l'utilisateur a décidé (SM-035) : le delta ne s'applique que si elle n'a pas changé.
+    # Un double envoi, un renvoi ou deux requêtes simultanées ne comptent ainsi qu'une fois. Absent : comportement inchangé.
+    attendu: int | None = Field(default=None, ge=1)
 
 
 class Demande(BaseModel):
@@ -1149,10 +1152,15 @@ def _possede(cx: psycopg.Connection, user_id: int, ean: str) -> bool:
 
 
 @router.put("/cans")
-def enregistrer(c: Canette, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
+def enregistrer(c: Canette, nouvelle: bool = False, u: dict = Depends(utilisateur),
+                cx: psycopg.Connection = Depends(connexion)) -> dict:
+    """nouvelle=1 (ajout depuis le scan, SM-035) : création seule. Une canette déjà possédée n'est jamais écrasée
+    (quantité, état et notes gardés) : 409. Deux ajouts simultanés donnent une seule ligne, nb = 1, et un 409."""
     with cx.transaction():
         # Une fiche déjà en base reste modifiable telle quelle, même si son code est ancien ou non conforme.
         deja_la = _possede(cx, u["id"], c.ean)
+        if nouvelle and deja_la:
+            raise HTTPException(409, "cette canette est déjà dans ta collection")
         ean = c.ean if deja_la else _normaliser_code(c.ean)
         if ean is None:
             raise HTTPException(422, "code-barres invalide")
@@ -1221,16 +1229,28 @@ def enregistrer(c: Canette, u: dict = Depends(utilisateur), cx: psycopg.Connecti
                 "UPDATE wiki SET photo = %s, maj = %s WHERE ean = %s AND photo IS NULL",
                 (c.photo, maintenant(), fiche),
             )
-        cx.execute(
-            """INSERT INTO collection (user_id, ean, nom, volume, etat, nb, notes, photo, ajout, maj)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (user_id, ean) DO UPDATE SET
-                  nom=EXCLUDED.nom, volume=EXCLUDED.volume, etat=EXCLUDED.etat,
-                  nb=EXCLUDED.nb, notes=EXCLUDED.notes, maj=EXCLUDED.maj,
-                  photo = CASE WHEN %s THEN EXCLUDED.photo ELSE collection.photo END""",
-            (u["id"], ean, c.nom, c.volume, c.etat, c.nb, c.notes, c.photo,
-             c.ajout or maintenant(), maintenant(), "photo" in c.model_fields_set),  # champ absent : photo conservée
-        )
+        valeurs = (u["id"], ean, c.nom, c.volume, c.etat, c.nb, c.notes, c.photo, c.ajout or maintenant(), maintenant())
+        if nouvelle:
+            # Création seule : une ligne arrivée entre-temps (autre appareil, double envoi) n'est pas touchée, et
+            # l'exception annule aussi la fiche du Wiki créée plus haut.
+            n = cx.execute(
+                """INSERT INTO collection (user_id, ean, nom, volume, etat, nb, notes, photo, ajout, maj)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (user_id, ean) DO NOTHING""",
+                valeurs,
+            ).rowcount
+            if n == 0:
+                raise HTTPException(409, "cette canette est déjà dans ta collection")
+        else:
+            cx.execute(
+                """INSERT INTO collection (user_id, ean, nom, volume, etat, nb, notes, photo, ajout, maj)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (user_id, ean) DO UPDATE SET
+                      nom=EXCLUDED.nom, volume=EXCLUDED.volume, etat=EXCLUDED.etat,
+                      nb=EXCLUDED.nb, notes=EXCLUDED.notes, maj=EXCLUDED.maj,
+                      photo = CASE WHEN %s THEN EXCLUDED.photo ELSE collection.photo END""",
+                (*valeurs, "photo" in c.model_fields_set),  # champ absent : photo conservée
+            )
         cx.execute("DELETE FROM recherches WHERE user_id = %s AND fiche = %s", (u["id"], fiche))  # trouvée !
         return _canette(cx, u["id"], ean)
 
@@ -1238,10 +1258,16 @@ def enregistrer(c: Canette, u: dict = Depends(utilisateur), cx: psycopg.Connecti
 @router.patch("/cans/{ean}/nb")
 def ajuster(ean: str, d: Delta, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     with cx.transaction():
+        # Avec « attendu », la condition est réévaluée après le verrou de ligne : de deux requêtes simultanées,
+        # une seule s'applique.
         n = cx.execute(
-            "UPDATE collection SET nb = GREATEST(1, nb + %s), maj = %s WHERE user_id = %s AND ean = %s",
-            (d.delta, maintenant(), u["id"], ean)).rowcount
+            "UPDATE collection SET nb = GREATEST(1, nb + %s), maj = %s WHERE user_id = %s AND ean = %s"
+            + (" AND nb = %s" if d.attendu is not None else ""),
+            (d.delta, maintenant(), u["id"], ean, *(() if d.attendu is None else (d.attendu,)))).rowcount
         r = _canette(cx, u["id"], ean) if n else None
+        change = n == 0 and d.attendu is not None and _possede(cx, u["id"], ean)
+    if change:
+        raise HTTPException(409, "la quantité a changé entre-temps")
     if r is None:
         raise HTTPException(404, "canette inconnue")
     return r
