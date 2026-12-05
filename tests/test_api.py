@@ -24,6 +24,7 @@ def env(monkeypatch):
         )
         cx.execute("DELETE FROM wiki WHERE ean LIKE '200000000%' OR ean LIKE 'LOCAL-%' OR ean LIKE 'TEST-%'")
         cx.execute("DELETE FROM limites_ip")  # base de test uniquement (voir conftest.py)
+        cx.execute("DELETE FROM adresses_bloquees")  # BUG-02 : base de test uniquement
         cx.execute("DELETE FROM annonces")  # base de test uniquement
         cx.execute("DELETE FROM abonnements_push")
         cx.execute("DELETE FROM wiki_exclus WHERE ean LIKE '200000000%' OR ean LIKE 'TEST-%'")
@@ -60,8 +61,12 @@ def test_sans_session_tout_est_refuse(env):
 def test_connexion_et_collection(env):
     c, codes = env
     h = connecter(c, codes, A)
-    assert c.get("/api/auth/moi", headers=h).json() == {"email": A, "partage_doubles": True, "suppression_prevue_le": None}
+    assert c.get("/api/auth/moi", headers=h).json() == {
+        "email": A, "partage_doubles": True, "suppression_prevue_le": None,
+        "proprietaire": False, "version": ix.VERSION, "references": 0,
+    }
     assert c.put("/api/cans", json=canette(), headers=h).status_code == 200
+    assert c.get("/api/auth/moi", headers=h).json()["references"] == 1  # P-F-02 : même nombre que /health
     assert [x["ean"] for x in c.get("/api/cans", headers=h).json()] == ["2000000000015"]
     assert c.patch("/api/cans/2000000000015/nb", json={"delta": 2}, headers=h).json()["nb"] == 3
 
@@ -460,11 +465,21 @@ def test_version_lue_dans_package_json(env):
     h = connecter(c, codes, A)
     attendue = json.loads((ix.Path(ix.__file__).resolve().parent.parent / "package.json").read_text())["version"]
     assert c.get("/api/health", headers=h).json()["version"] == attendue != "0.0.0"
+    assert c.get("/api/auth/moi", headers=h).json()["version"] == attendue  # lue par les Réglages (P-F-02)
 
 
 def test_documentation_fermee(env):
     c, _ = env
     assert all(c.get(p).status_code == 404 for p in ("/docs", "/redoc", "/openapi.json"))
+
+
+def test_moi_donne_le_statut_de_proprietaire(env, monkeypatch):
+    """P-F-02 : les Réglages lisent le statut d'administrateur dans /auth/moi (plus besoin de /stats)."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", A)
+    ha, hb = connecter(c, codes, A), connecter(c, codes, B)
+    assert c.get("/api/auth/moi", headers=ha).json()["proprietaire"] is True
+    assert c.get("/api/auth/moi", headers=hb).json()["proprietaire"] is False
 
 
 def test_stats_reservees_au_proprietaire(env, monkeypatch):
@@ -622,12 +637,12 @@ def test_ajuster_une_canette_dont_la_fiche_est_protegee(env, monkeypatch):
 
 
 def restaurer(monkeypatch, tmp_path, fiches, email):
-    from scripts import migrer
+    from scripts import importer_collection
 
     fichier = tmp_path / "sauvegarde.json"
     fichier.write_text(json.dumps(fiches), encoding="utf-8")
-    monkeypatch.setattr(sys, "argv", ["migrer.py", str(fichier), "--email", email])
-    migrer.main()
+    monkeypatch.setattr(sys, "argv", ["importer_collection.py", str(fichier), "--email", email])
+    importer_collection.main()
 
 
 def test_restauration_dans_un_compte_existant(env, monkeypatch, tmp_path):
@@ -1250,6 +1265,9 @@ def test_fiche_a_plusieurs_codes_barres(env, monkeypatch):
 
     r = c.post(f"/api/wiki/{REELS[0]}/code-barres", json={"ean": REELS[2]}, headers=hb)
     assert r.status_code == 200 and r.json()["ean"] == REELS[0] and r.json()["codes"] == [REELS[2]]
+    # D-13 : même forme que les autres routes de fiche (marques du compte, sans la vue du propriétaire).
+    assert {"je_cherche", "je_possede", "partage_doubles"} <= r.json().keys() and "moderation" not in r.json()
+    assert r.json()["je_possede"] is True  # la canette de B, enregistrée sous le second code, a rejoint la fiche
     assert fiche(c, hb, REELS[0])["codes"] == [REELS[2]]
     # La canette de B rejoint la fiche ; scanner le second code ne crée plus de doublon.
     assert [x["ean"] for x in c.get("/api/cans", headers=hb).json()] == [REELS[0]]
@@ -2261,7 +2279,7 @@ def test_echange_complet_jusqu_a_la_messagerie(env):
     n = eb["notifications"][0]
     assert (n["role"], n["statut"], n["action"], n["fiche"]["nom"]) == ("chercheur", "signalee", True, "Mango")
     assert A not in str(eb)
-    assert _echanges(c, ha) == {"notifications": [], "conversations": [], "annonces": [], "non_lus": 0}
+    assert _echanges(c, ha) == {"notifications": [], "conversations": [], "annonces": [], "annonce": None, "non_lus": 0}
     assert _echanges(c, hb)["notifications"][0]["id"] == n["id"]  # pas de doublon d'une lecture à l'autre
 
     # Un tiers ne peut rien faire sur cet échange.
@@ -2381,6 +2399,36 @@ def test_messages_limites_par_heure(env, monkeypatch):
     url = f"/api/echanges/{n['id']}/messages"
     assert [c.post(url, json={"texte": str(i)}, headers=hb).status_code for i in range(3)] == [200, 200, 429]
     assert c.post(url, json={"texte": "à moi"}, headers=ha).status_code == 200  # compté par compte
+
+
+def test_associations_de_code_barres_limitees_par_compte_sauf_proprietaire(env, monkeypatch):
+    """S-01 : rattacher un code modifie le catalogue partagé ; limite par compte et par heure (le propriétaire non)."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", A)
+    monkeypatch.setenv("SM_CODES_BARRES_MAX_HEURE", "2")
+    ha, hb = connecter(c, codes, A), connecter(c, codes, B)
+    url = "/api/wiki/2000000000992/code-barres"  # fiche inexistante : 404, mais l'appel est compté
+    corps = {"ean": REELS[0]}
+    assert [c.post(url, json=corps, headers=hb).status_code for _ in range(3)] == [404, 404, 429]
+    assert [c.post(url, json=corps, headers=ha).status_code for _ in range(3)] == [404, 404, 404]
+
+
+def test_message_refuse_si_la_conversation_est_fermee_entre_les_deux_verifications(env, monkeypatch):
+    """S-02 : un signalement qui ferme la conversation pendant l'envoi (après la première lecture, avant l'insertion)
+    l'emporte : 409 et aucun message."""
+    c, codes = env
+    ha, hb, eid = _conversation_ouverte(c, codes)
+    compter = ix._compter
+
+    def compter_puis_fermer(*args, **kw):
+        compter(*args, **kw)
+        with ix.base() as autre:  # le signalement concurrent, validé entre les deux transactions de l'envoi
+            autre.execute("UPDATE echanges SET statut = 'fermee' WHERE id = %s", (eid,))
+
+    monkeypatch.setattr(ix, "_compter", compter_puis_fermer)
+    assert c.post(f"/api/echanges/{eid}/messages", json={"texte": "trop tard"}, headers=ha).status_code == 409
+    monkeypatch.setattr(ix, "_compter", compter)
+    assert c.get(f"/api/echanges/{eid}/messages", headers=ha).json()["messages"] == []
 
 
 def _conversation_ouverte(c, codes, nb=2):
@@ -2839,8 +2887,10 @@ def test_message_a_tous_popup_une_fois_et_notifications(env, monkeypatch):
     # Popup : une fois par compte, jamais pour l'auteur.
     a = c.get("/api/annonce", headers=ha).json()["annonce"]
     assert a["texte"] == "Nouvelle version disponible !" and a["titre"] == "Mise à jour"
+    assert _echanges(c, ha)["annonce"] == a  # P-F-03 : aussi portée par /echanges, que l'appli relit seule
     assert c.post(f"/api/annonce/{a['id']}/vue", headers=ha).status_code == 204
     assert c.get("/api/annonce", headers=ha).json()["annonce"] is None
+    assert _echanges(c, ha)["annonce"] is None
     assert c.get("/api/annonce", headers=hb).json()["annonce"]["id"] == a["id"]
     assert c.get("/api/annonce", headers=hc).json()["annonce"] is None
     # Le message reste aussi dans l'onglet Notifications (hors pastille), même une fois vu.
@@ -3037,3 +3087,152 @@ def test_notification_de_test_sans_cles(env, monkeypatch):
     hc = connecter(c, codes, C)
     c.post("/api/push/abonnement", json=ABONNEMENT, headers=hc)
     assert c.post("/api/admin/push/test", headers=hc).json() == {"push": False, "appareils": 1, "notifies": 0, "erreurs": []}
+
+
+# ---------------------------------------------------------------- 0.7.3, lot 4 et BUG-02
+
+def test_bug02_adresse_bloquee_apres_effacement_par_le_proprietaire(env, monkeypatch):
+    """BUG-02 : un compte bloqué puis supprimé par le propriétaire ne se réinscrit pas avec la même adresse ;
+    seule une empreinte HMAC est gardée, jamais l'adresse en clair."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    connecter(c, codes, A)
+    hc = connecter(c, codes, C)
+    comptes = {x["email"]: x for x in c.get("/api/admin/comptes", headers=hc).json()}
+    ida = comptes[A]["id"]
+    assert c.post(f"/api/admin/comptes/{ida}/blocage", json={"bloque": True}, headers=hc).status_code == 200
+    r = c.request("DELETE", f"/api/admin/comptes/{ida}", json={"confirmation": A}, headers=hc)
+    assert r.status_code == 204
+    with ix.base() as cx:
+        lignes = cx.execute("SELECT empreinte FROM adresses_bloquees").fetchall()
+        assert {"empreinte": ix._empreinte_adresse(A)} in lignes
+        assert all(A not in l["empreinte"] and "@" not in l["empreinte"] for l in lignes)
+    codes.pop(A, None)
+    assert c.post("/api/auth/demande", json={"email": " Test-A@Example.com "}).status_code == 200  # même réponse
+    assert A not in codes
+    # Code obtenu avant l'effacement (ou deviné) : la vérification refuse aussi.
+    with ix.base() as cx:
+        cx.execute("INSERT INTO codes (email, hash, expire, cree) VALUES (%s, %s, %s, %s)",
+                   (A, ix._hash_code(A, "123456"), int(ix.time.time()) + 600, int(ix.time.time())))
+    assert c.post("/api/auth/verification", json={"email": A, "code": "123456"}).status_code == 403
+    # Une autre adresse n'est pas touchée.
+    connecter(c, codes, B)
+    # Levée par le script (même secret que le site) : la personne peut recréer un compte.
+    sys.path.insert(0, str(ix.Path(__file__).resolve().parent.parent / "scripts"))
+    from debloquer import debloquer
+    with ix.connecter() as cx:
+        assert debloquer(cx, leves=[A]) == [f"adresse bloquée {A} : enregistrée"]
+        debloquer(cx, leves=[A], appliquer=True)
+    with ix.base() as cx:
+        assert cx.execute("SELECT 1 FROM adresses_bloquees WHERE empreinte = %s", (ix._empreinte_adresse(A),)).fetchone() is None
+    connecter(c, codes, A)
+
+
+def test_bug02_sans_secret_le_compte_bloque_n_est_pas_efface(env, monkeypatch):
+    """Sans SM_SECRET_ADRESSES, l'empreinte ne peut pas être gardée : le blocage prime, le compte attend."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    ha, hc = connecter(c, codes, A), connecter(c, codes, C)
+    assert supprimer(c, ha, A).status_code == 200
+    ida = {x["email"]: x for x in c.get("/api/admin/comptes", headers=hc).json()}[A]["id"]
+    assert c.post(f"/api/admin/comptes/{ida}/blocage", json={"bloque": True}, headers=hc).status_code == 200
+    monkeypatch.delenv("SM_SECRET_ADRESSES")
+    assert _purger(A) == 0
+    r = c.request("DELETE", f"/api/admin/comptes/{ida}", json={"confirmation": A}, headers=hc)
+    assert r.status_code == 503 and "SM_SECRET_ADRESSES" in r.json()["detail"]
+    with ix.base() as cx:
+        assert cx.execute("SELECT 1 FROM users WHERE id = %s", (ida,)).fetchone()
+    monkeypatch.setenv("SM_SECRET_ADRESSES", "secret-adresses-de-test")
+    assert _purger(A) == 1
+    codes.pop(A, None)
+    c.post("/api/auth/demande", json={"email": A})
+    assert A not in codes
+
+
+def test_bug02_deblocage_et_compte_non_bloque_sans_empreinte(env, monkeypatch):
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    ha, hc = connecter(c, codes, A), connecter(c, codes, C)
+    ida = {x["email"]: x for x in c.get("/api/admin/comptes", headers=hc).json()}[A]["id"]
+    c.post(f"/api/admin/comptes/{ida}/blocage", json={"bloque": True}, headers=hc)
+    assert c.post(f"/api/admin/comptes/{ida}/blocage", json={"bloque": False}, headers=hc).status_code == 200
+    ha = connecter(c, codes, A)
+    assert supprimer(c, ha, A).status_code == 200
+    assert _purger(A) == 1
+    with ix.base() as cx:
+        assert cx.execute("SELECT 1 FROM adresses_bloquees WHERE empreinte = %s", (ix._empreinte_adresse(A),)).fetchone() is None
+    connecter(c, codes, A)  # compte non bloqué : aucune trace, réinscription libre
+
+
+def test_wiki_par_code_principal_secondaire_inconnu_et_forme(env, monkeypatch):
+    """P-F-01 : /wiki/code/{code} trouve la fiche par son code principal ou secondaire, sous la forme de /wiki."""
+    c, codes = env
+    monkeypatch.setenv("OWNER_EMAIL", C)
+    ha, hc = connecter(c, codes, A), connecter(c, codes, C)
+    c.put("/api/cans", json=canette(nom="Mango"), headers=ha)
+    with ix.base() as cx:  # code réel : hors du ménage de la fixture
+        cx.execute("DELETE FROM wiki WHERE ean = '4006381333931'")
+        cx.execute("DELETE FROM wiki_codes WHERE ean IN ('4006381333931', '5000112548167') OR fiche = '4006381333931'")
+    # Code réel associé à la fiche de code interne : il devient le code principal, l'interne reste secondaire.
+    assert c.post("/api/wiki/2000000000015/code-barres", json={"ean": "4006381333931"}, headers=hc).status_code == 200
+    # Puis un code supplémentaire (autre pays).
+    assert c.post("/api/wiki/4006381333931/code-barres", json={"ean": "5000112548167"}, headers=hc).status_code == 200
+    attendue = fiche(c, ha, "4006381333931")
+    assert attendue and attendue["codes"] == ["5000112548167"]
+    for code in ("4006381333931", "5000112548167", " 5000112548167 "):
+        r = c.get(f"/api/wiki/code/{code}", headers=ha)
+        assert r.status_code == 200 and r.json()["fiche"] == attendue, code
+    assert c.get("/api/wiki/code/4006381333948", headers=ha).json() == {"fiche": None}
+    assert c.get("/api/wiki/code/" + "1" * 80, headers=ha).json() == {"fiche": None}
+    assert c.get("/api/wiki/code/2000000000015").status_code == 401
+    # Vue du propriétaire : mêmes champs que dans son /wiki (modération, provenance…).
+    assert c.get("/api/wiki/code/5000112548167", headers=hc).json()["fiche"] == fiche(c, hc, "4006381333931")
+    # Fiche refusée : absente pour un membre, visible du propriétaire.
+    c.post("/api/wiki/4006381333931/moderation", json={"decision": "refusee", "motif": "Photo"}, headers=hc)
+    assert c.get("/api/wiki/code/4006381333931", headers=ha).json() == {"fiche": None}
+    assert c.get("/api/wiki/code/5000112548167", headers=ha).json() == {"fiche": None}
+    assert c.get("/api/wiki/code/5000112548167", headers=hc).json()["fiche"]["moderation"] == "refusee"
+    with ix.base() as cx:
+        cx.execute("DELETE FROM wiki WHERE ean = '4006381333931'")
+        cx.execute("DELETE FROM wiki_codes WHERE fiche = '4006381333931'")
+
+
+def test_migration_24_index_utilises_et_requetes_reecrites(env, monkeypatch):
+    """P-API-01 et D-03 : les index de la migration 24 existent, et la règle « doubles » n'est écrite qu'une fois."""
+    with ix.base() as cx:
+        noms = {r["indexname"] for r in cx.execute("SELECT indexname FROM pg_indexes WHERE tablename IN "
+                                                   "('collection', 'signalements_membres')").fetchall()}
+    assert {"collection_ean_doubles", "signalements_membres_signale"} <= noms
+    source = open(ix.__file__, encoding="utf-8").read()
+    assert source.count("c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = wiki.ean)") == 0
+    assert "c.ean = wiki.ean OR" not in source and "c.ean = e.fiche OR" not in source and "c.ean = r.fiche OR" not in source
+
+
+def test_echanges_relu_n_insere_pas_une_paire_deja_connue(env):
+    """P-API-03 : relire /echanges ne retente aucune insertion pour une paire existante (même annulée)."""
+    c, codes = env
+    ha, hb = _mise_en_relation(c, codes)
+    assert len(_echanges(c, hb)["notifications"]) == 1  # première lecture : la paire est créée
+    with ix.base() as cx:
+        avant = cx.execute("SELECT COUNT(*) AS n, MAX(id) AS m FROM echanges").fetchone()
+        eid = cx.execute("SELECT nextval(pg_get_serial_sequence('echanges', 'id')) AS v").fetchone()["v"]
+    for _ in range(3):
+        _echanges(c, ha), _echanges(c, hb)
+    with ix.base() as cx:
+        apres = cx.execute("SELECT COUNT(*) AS n, MAX(id) AS m FROM echanges").fetchone()
+        suivant = cx.execute("SELECT nextval(pg_get_serial_sequence('echanges', 'id')) AS v").fetchone()["v"]
+    assert apres == avant
+    assert suivant == eid + 1  # aucune insertion tentée (une tentative en conflit consommerait la séquence)
+
+
+def test_cans_partage_doubles_lu_une_fois_meme_forme(env):
+    """P-API-06 : /cans garde partage_doubles dans chaque ligne, à jour du réglage du compte."""
+    c, codes = env
+    ha = connecter(c, codes, A)
+    c.put("/api/cans", json=canette(nom="Mango"), headers=ha)
+    c.put("/api/cans", json=canette(ean="2000000000022", nom="Ultra"), headers=ha)
+    assert {x["partage_doubles"] for x in c.get("/api/cans", headers=ha).json()} == {True}
+    c.patch("/api/auth/partage-doubles", json={"echange": False}, headers=ha)
+    lignes = c.get("/api/cans", headers=ha).json()
+    assert len(lignes) == 2 and {x["partage_doubles"] for x in lignes} == {False}
+    assert c.get("/api/cans/2000000000022", headers=ha).json()["partage_doubles"] is False

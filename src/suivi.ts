@@ -2,18 +2,13 @@
 // Actif seulement en production. VITE_TRACK_URL permet de changer l'adresse de collecte (vide : adresse par défaut).
 // Rien ne part sans consentement. Pour ne pas compter vos propres visites : localStorage.setItem('sm_ignore', '1')
 
+import { ecrire, effacer, lire } from './stockage'
+
 type Evenement = 'visit' | 'connection' | 'can_added'
 
 const COLLECTE = (import.meta.env.VITE_TRACK_URL as string | undefined) || 'https://stackmonster-dashboard.vercel.app/api/collect'
 const actif = import.meta.env.PROD
 
-const lire = (cle: string): string | null => {
-  try {
-    return localStorage.getItem(cle)
-  } catch {
-    return null
-  }
-}
 
 export type Consentement = 'oui' | 'non' | null
 export const EVENEMENT_CONSENTEMENT = 'sm-consentement'
@@ -38,23 +33,14 @@ export function choixValide(enregistre: string | null, maintenant: number): Cons
 
 export function consentement(): Consentement {
   const choix = choixValide(lire('sm_consentement'), Date.now())
-  if (choix !== 'oui') {
-    try {
-      localStorage.removeItem('sm_vid')
-    } catch {
-      /* rien à effacer */
-    }
-  }
+  if (choix !== 'oui') effacer('sm_vid')
   return choix
 }
 
 export function definirConsentement(valeur: 'oui' | 'non'): void {
-  try {
-    localStorage.setItem('sm_consentement', JSON.stringify({ choix: valeur, date: Date.now() }))
-    if (valeur === 'non') localStorage.removeItem('sm_vid')
-  } catch {
-    /* navigation privée : le choix vaut pour cette page seulement */
-  }
+  // Stockage indisponible (navigation privée) : le choix vaut pour cette page seulement.
+  ecrire('sm_consentement', JSON.stringify({ choix: valeur, date: Date.now() }))
+  if (valeur === 'non') effacer('sm_vid')
   window.dispatchEvent(new CustomEvent(EVENEMENT_CONSENTEMENT, { detail: valeur }))
 }
 
@@ -62,11 +48,7 @@ function identifiant(): string {
   const existant = lire('sm_vid')
   if (existant) return existant
   const nouveau = crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)
-  try {
-    localStorage.setItem('sm_vid', nouveau)
-  } catch {
-    /* navigation privée : identifiant valable pour cette page seulement */
-  }
+  ecrire('sm_vid', nouveau) // navigation privée : identifiant valable pour cette page seulement
   return nouveau
 }
 
@@ -143,11 +125,8 @@ export function suivre(type: Evenement): void {
 /** À appeler une fois au chargement : compte une visite par session. */
 export function initSuivi(): void {
   if (consentement() !== 'oui') return
-  try {
-    if (sessionStorage.getItem('sm_s')) return
-    sessionStorage.setItem('sm_s', '1')
-  } catch {
-    /* sessionStorage indisponible : on compte quand même */
-  }
+  // sessionStorage indisponible : on compte quand même.
+  if (lire('sm_s', 'session')) return
+  ecrire('sm_s', '1', 'session')
   suivre('visit')
 }

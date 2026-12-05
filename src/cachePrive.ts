@@ -8,7 +8,7 @@ export const CACHE_PRIVE = 'sm-prive'
 /** Ancien cache commun à toutes les sessions (avant #38) : toujours supprimé avec le cache privé. */
 const ANCIEN_CACHE = 'sm-donnees'
 /** Paramètre ajouté à la clé par public/sw.js. */
-export const PARAM_SESSION = 'sm-session'
+const PARAM_SESSION = 'sm-session'
 
 const disponible = (): boolean => typeof caches !== 'undefined'
 

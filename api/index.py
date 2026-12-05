@@ -28,6 +28,7 @@ from typing import Iterator, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi.datastructures import DefaultPlaceholder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg.rows import dict_row
@@ -78,6 +79,23 @@ RECHERCHE_ACTIVE = (
 DEUX_COMPTES_ACTIFS = (
     "NOT EXISTS (SELECT 1 FROM users ux WHERE ux.id IN (e.chercheur, e.possesseur) AND ux.suppression_prevue_le IS NOT NULL)"
 )
+# Codes d'une fiche (principal et secondaires) : « c.ean » est l'un d'eux. Forme indexable (P-API-01, 0.7.3) :
+# l'ancienne « c.ean = fiche OR c.ean IN (…) » lisait toute la table collection pour chaque fiche.
+def _parmi_codes(fiche: str) -> str:
+    return f"c.ean = ANY (ARRAY(SELECT {fiche} UNION ALL SELECT k.ean FROM wiki_codes k WHERE k.fiche = {fiche}))"
+
+
+# Compte « u » dont les doubles sont proposés aux autres : partage activé, ni suppression programmée ni blocage.
+PARTAGE_ACTIF = "u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL"
+
+
+def _doubles_partages(fiche: str) -> str:
+    """Lignes de collection en double (2 exemplaires ou plus) de cette fiche, sous l'un de ses codes, chez un compte
+    qui partage ses doubles (D-03 : une seule écriture de la règle). S'utilise après « SELECT … »."""
+    return (f"FROM collection c JOIN users u ON u.id = c.user_id AND {PARTAGE_ACTIF} "
+            f"WHERE c.nb >= 2 AND {_parmi_codes(fiche)}")
+
+
 COLONNES_COLLECTION = (
     "c.ean, COALESCE(NULLIF(w.nom, ''), c.nom) AS nom, "
     "COALESCE(NULLIF(w.volume, ''), c.volume) AS volume, c.etat, c.nb, c.notes, c.ajout, "
@@ -87,9 +105,12 @@ COLONNES_COLLECTION = (
     "COALESCE(NULLIF(w.categorie, ''), w.gamme, '') AS categorie, "
     "COALESCE(w.flavor, '') AS flavor, COALESCE(" + _statut("w.") + ", '') AS status, COALESCE(w.region, '') AS region, "
     "COALESCE(w.variante, '') AS variante, "
-    "(SELECT u.partage_doubles FROM users u WHERE u.id = c.user_id) AS partage_doubles, "
+    # Réglage du compte, le même pour toutes ses lignes : lu par la jointure JOINTURE_COMPTE (une seule lecture
+    # de users au lieu d'une sous-requête par ligne, P-API-06). Gardé dans chaque ligne : forme de /cans inchangée.
+    "pu.partage_doubles AS partage_doubles, "
     "(SELECT COUNT(*) FROM recherches r WHERE r.fiche = w.ean AND " + RECHERCHE_ACTIVE + ") AS recherches"
 )
+JOINTURE_COMPTE = "JOIN users pu ON pu.id = c.user_id"
 # Fiche du Wiki d'une ligne de collection : par son code, par la fiche dont c'est un code secondaire,
 # ou par celle qui a remplacé ce code (wiki_exclus.vers).
 JOINTURE_WIKI = (
@@ -236,295 +257,18 @@ def _normaliser_code(code: str) -> str | None:
         return None
     return f"0{code}" if len(code) == 12 else code
 
-CHAMPS = """ean TEXT NOT NULL, nom TEXT NOT NULL DEFAULT '', edition TEXT NOT NULL DEFAULT '',
-    volume TEXT NOT NULL DEFAULT '', etat TEXT NOT NULL DEFAULT '', nb INTEGER NOT NULL DEFAULT 1,
-    notes TEXT NOT NULL DEFAULT '', photo TEXT, ajout TEXT NOT NULL, maj TEXT NOT NULL"""
-
-# Migrations versionnées, appliquées uniquement par scripts/migrer_schema.py : à ajouter à la fin, sans jamais
-# modifier une version déjà déployée. Chacune tourne une seule fois, dans la transaction du script.
-
-# Le Wiki est le seul endroit où une canette existe : chaque ligne de collection pointe vers une fiche.
-# Crée la fiche des lignes qui n'en ont pas (code inchangé, nom/édition/volume de la ligne la plus
-# ancienne qui a un nom) ; une fiche possédée n'est plus « retirée ». Les photos ne sont pas copiées :
-# elles avaient été envoyées comme privées. Aucune ligne de collection n'est modifiée.
-FICHES_MANQUANTES = """
-DELETE FROM wiki_exclus x WHERE EXISTS (SELECT 1 FROM collection c WHERE c.ean = x.ean);
-INSERT INTO wiki (ean, nom, volume, source, cree, maj)
-    SELECT DISTINCT ON (c.ean) c.ean, c.nom, c.volume, 'migration', c.ajout, c.maj FROM collection c
-    WHERE NOT EXISTS (SELECT 1 FROM wiki w WHERE w.ean = c.ean)
-      AND NOT EXISTS (SELECT 1 FROM wiki_codes k WHERE k.ean = c.ean)
-    ORDER BY c.ean, (c.nom = ''), c.ajout
-ON CONFLICT (ean) DO NOTHING;
-"""
-
-MIGRATIONS: list[tuple[int, str]] = [
-    (1, f"""
-CREATE TABLE IF NOT EXISTS canettes (ean TEXT PRIMARY KEY, nom TEXT NOT NULL DEFAULT '',
-    edition TEXT NOT NULL DEFAULT '', volume TEXT NOT NULL DEFAULT '', etat TEXT NOT NULL DEFAULT '',
-    nb INTEGER NOT NULL DEFAULT 1, notes TEXT NOT NULL DEFAULT '', photo TEXT,
-    ajout TEXT NOT NULL, maj TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS users (id BIGSERIAL PRIMARY KEY, email TEXT NOT NULL UNIQUE, cree BIGINT NOT NULL);
-CREATE TABLE IF NOT EXISTS codes (id BIGSERIAL PRIMARY KEY, email TEXT NOT NULL, hash TEXT NOT NULL,
-    expire BIGINT NOT NULL, essais INTEGER NOT NULL DEFAULT 0, cree BIGINT NOT NULL);
-CREATE INDEX IF NOT EXISTS codes_email ON codes (email);
-CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY,
-    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expire BIGINT NOT NULL);
-CREATE TABLE IF NOT EXISTS connexions_uniques (ip_hash TEXT PRIMARY KEY, premiere_connexion BIGINT NOT NULL);
-CREATE TABLE IF NOT EXISTS limites_ip (cle TEXT PRIMARY KEY, debut BIGINT NOT NULL, n INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS collection (user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    {CHAMPS}, PRIMARY KEY (user_id, ean));
-CREATE TABLE IF NOT EXISTS wiki (ean TEXT PRIMARY KEY, nom TEXT NOT NULL DEFAULT '',
-    edition TEXT NOT NULL DEFAULT '', volume TEXT NOT NULL DEFAULT '',
-    gamme TEXT NOT NULL DEFAULT '',
-    categorie TEXT NOT NULL DEFAULT '', flavor TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT '', region TEXT NOT NULL DEFAULT '',
-    pays TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
-    photo TEXT, cree TEXT NOT NULL, maj TEXT NOT NULL);
-ALTER TABLE wiki ADD COLUMN IF NOT EXISTS edition TEXT NOT NULL DEFAULT '';
-ALTER TABLE wiki ADD COLUMN IF NOT EXISTS gamme TEXT NOT NULL DEFAULT '';
-ALTER TABLE wiki ADD COLUMN IF NOT EXISTS categorie TEXT NOT NULL DEFAULT '';
-ALTER TABLE wiki ADD COLUMN IF NOT EXISTS flavor TEXT NOT NULL DEFAULT '';
-ALTER TABLE wiki ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT '';
-ALTER TABLE wiki ADD COLUMN IF NOT EXISTS region TEXT NOT NULL DEFAULT '';
-"""),
-    # Codes-barres retirés du Wiki : une fiche supprimée ou renommée ne doit pas être recréée.
-    (2, "CREATE TABLE IF NOT EXISTS wiki_exclus (ean TEXT PRIMARY KEY, exclu TEXT NOT NULL);"),
-    (3, """UPDATE wiki SET categorie = gamme, gamme = '' WHERE categorie = '' AND gamme <> '';
-INSERT INTO wiki (ean, nom, edition, volume, cree, maj)
-    SELECT DISTINCT ON (ean) ean, nom, edition, volume, ajout, maj FROM collection
-    WHERE NOT EXISTS (SELECT 1 FROM wiki) AND ean NOT LIKE 'LOCAL-%'
-    ORDER BY ean, (nom = ''), maj;
-"""),
-    # Numéro déjà utilisé par une migration retirée avant livraison (couleur) : certaines bases de développement
-    # l'ont enregistré. Il reste réservé et ne fait rien ; un numéro ne doit jamais être réattribué.
-    (4, "SELECT 1;"),
-    # Date de passage au statut « Nouveauté » (affiché « Active » après 30 jours).
-    (5, "ALTER TABLE wiki ADD COLUMN IF NOT EXISTS nouveaute_depuis BIGINT;"),
-    # Codes-barres supplémentaires d'une fiche (autre pays, autre format) : scanner l'un d'eux retrouve la fiche.
-    (6, """CREATE TABLE IF NOT EXISTS wiki_codes (ean TEXT PRIMARY KEY,
-        fiche TEXT NOT NULL REFERENCES wiki(ean) ON UPDATE CASCADE ON DELETE CASCADE, ajout TEXT NOT NULL);
-    CREATE INDEX IF NOT EXISTS wiki_codes_fiche ON wiki_codes (fiche);"""),
-    # Plus aucune canette hors du Wiki (LOCAL-, fiches retirées) : voir FICHES_MANQUANTES. Le texte est
-    # recopié ici pour que la migration ne change jamais, même si la constante évolue.
-    (7, """
-DELETE FROM wiki_exclus x WHERE EXISTS (SELECT 1 FROM collection c WHERE c.ean = x.ean);
-INSERT INTO wiki (ean, nom, edition, volume, cree, maj)
-    SELECT DISTINCT ON (c.ean) c.ean, c.nom, c.edition, c.volume, c.ajout, c.maj FROM collection c
-    WHERE NOT EXISTS (SELECT 1 FROM wiki w WHERE w.ean = c.ean)
-      AND NOT EXISTS (SELECT 1 FROM wiki_codes k WHERE k.ean = c.ean)
-    ORDER BY c.ean, (c.nom = ''), c.ajout
-ON CONFLICT (ean) DO NOTHING;
-"""),
-    # Code remplacé (code interne → vrai code, correction) : « vers » mène à la fiche qui le porte désormais.
-    # Vide pour une fiche supprimée par le propriétaire.
-    (8, "ALTER TABLE wiki_exclus ADD COLUMN IF NOT EXISTS vers TEXT;"),
-    # Provenance anonyme d'une fiche (comment elle a été créée, dernière correction du propriétaire) et
-    # signalements d'erreurs envoyés par les comptes, sans lien avec eux.
-    (9, """
-ALTER TABLE wiki ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT '';
-ALTER TABLE wiki ADD COLUMN IF NOT EXISTS corrigee TEXT;
-CREATE TABLE IF NOT EXISTS wiki_signalements (id BIGSERIAL PRIMARY KEY,
-    fiche TEXT NOT NULL REFERENCES wiki(ean) ON UPDATE CASCADE ON DELETE CASCADE,
-    motif TEXT NOT NULL, cree TEXT NOT NULL, traite TEXT);
-CREATE INDEX IF NOT EXISTS wiki_signalements_fiche ON wiki_signalements (fiche);
-"""),
-    # Recherche dans le catalogue : texte sans accents ni majuscules (sm_texte, IMMUTABLE pour pouvoir
-    # l'indexer) et index trigramme sur nom, saveur, pays, gamme et code-barres. Voir DOC_RECHERCHE.
-    (10, """
-CREATE EXTENSION IF NOT EXISTS pg_trgm SCHEMA public;
-CREATE EXTENSION IF NOT EXISTS unaccent SCHEMA public;
--- Noms complets (public.…) : PostgreSQL 17+ restreint le search_path pendant la création d'un index.
-CREATE OR REPLACE FUNCTION public.sm_texte(t text) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE
-    AS $$ SELECT pg_catalog.lower(public.unaccent('public.unaccent'::regdictionary, coalesce(t, ''))) $$;
-CREATE INDEX IF NOT EXISTS wiki_recherche ON wiki USING gin (
-    sm_texte(nom || ' ' || flavor || ' ' || region || ' ' || COALESCE(NULLIF(categorie, ''), gamme) || ' ' || ean)
-    gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS wiki_recherche_nom ON wiki USING gin (sm_texte(nom) gin_trgm_ops);
-"""),
-    # Modération des fiches créées par les membres (« à vérifier » jusqu'à la décision du propriétaire) et
-    # historique des décisions. Les fiches existantes sont considérées comme acceptées. Pas d'auteur gardé.
-    (11, """
-ALTER TABLE wiki ADD COLUMN IF NOT EXISTS moderation TEXT NOT NULL DEFAULT 'acceptee'
-    CHECK (moderation IN ('en_attente', 'acceptee', 'refusee'));
-CREATE TABLE IF NOT EXISTS wiki_moderations (id BIGSERIAL PRIMARY KEY,
-    fiche TEXT NOT NULL REFERENCES wiki(ean) ON UPDATE CASCADE ON DELETE CASCADE,
-    decision TEXT NOT NULL CHECK (decision IN ('acceptee', 'refusee')), motif TEXT NOT NULL DEFAULT '',
-    cree TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS wiki_moderations_fiche ON wiki_moderations (fiche);
-CREATE INDEX IF NOT EXISTS wiki_moderation_en_attente ON wiki (moderation) WHERE moderation <> 'acceptee';
-"""),
-    # Sessions : date de connexion (plafond de 90 jours), date d'émission du jeton (rotation) et date de
-    # remplacement (délai de grâce). Les sessions existantes gardent leur échéance : elles sont datées de
-    # leur connexion supposée (échéance - 30 jours), personne n'est déconnecté.
-    (12, """
-ALTER TABLE sessions ADD COLUMN IF NOT EXISTS cree BIGINT;
-ALTER TABLE sessions ADD COLUMN IF NOT EXISTS emis BIGINT;
-ALTER TABLE sessions ADD COLUMN IF NOT EXISTS remplacee BIGINT;
-UPDATE sessions SET cree = expire - 2592000 WHERE cree IS NULL;
-UPDATE sessions SET emis = cree WHERE emis IS NULL;
-ALTER TABLE sessions ALTER COLUMN cree SET NOT NULL;
-ALTER TABLE sessions ALTER COLUMN emis SET NOT NULL;
-CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id);
-"""),
-    # Compatibilité avec la version précédente de l'API, qui crée ses sessions sans « cree » ni « emis » :
-    # sans valeur par défaut, sa connexion échouait (NOT NULL) dès que la base passait en version 12.
-    (13, """
-ALTER TABLE sessions ALTER COLUMN cree SET DEFAULT (EXTRACT(EPOCH FROM now())::BIGINT);
-ALTER TABLE sessions ALTER COLUMN emis SET DEFAULT (EXTRACT(EPOCH FROM now())::BIGINT);
-"""),
-    # Fiches normalisées (issue #5). Rien n'est perdu : les valeurs d'avant sont copiées dans
-    # sauvegarde_migration_14 ; une saveur trop longue ne part dans la description que si celle-ci est vide ;
-    # un volume illisible reste tel quel (signalé « à reprendre » au propriétaire).
-    (14, r"""
-CREATE TABLE IF NOT EXISTS sauvegarde_migration_14 AS
-    SELECT 'wiki' AS source, NULL::bigint AS user_id, ean, volume, flavor, description, status FROM wiki
-    UNION ALL SELECT 'collection', user_id, ean, volume, '', '', '' FROM collection;
-ALTER TABLE wiki ADD COLUMN IF NOT EXISTS variante TEXT NOT NULL DEFAULT '';
-UPDATE wiki SET volume = substring(volume FROM '^\s*(\d{2,4})') || ' ml'
-    WHERE volume ~* '^\s*\d{2,4}\s*(ml)?\s*$' AND volume !~ '^\d{2,4} ml$'
-      AND substring(volume FROM '^\s*(\d{2,4})')::int BETWEEN 50 AND 3000;
-UPDATE collection SET volume = substring(volume FROM '^\s*(\d{2,4})') || ' ml'
-    WHERE volume ~* '^\s*\d{2,4}\s*(ml)?\s*$' AND volume !~ '^\d{2,4} ml$'
-      AND substring(volume FROM '^\s*(\d{2,4})')::int BETWEEN 50 AND 3000;
-UPDATE wiki SET status = 'Stop' WHERE status = 'Discontinued';
-UPDATE wiki SET description = flavor, flavor = '' WHERE length(flavor) > 60 AND description = '';
-UPDATE wiki SET variante = CASE
-        WHEN nom ~* '\mshots?\M' THEN 'Shot'
-        WHEN nom ~* '\mzero\M' THEN 'Zero Sugar'
-        WHEN nom ~* '\m(vr46|rossi|lando|norris|mclaren)\M' OR nom ~* '\s[x×]\s' THEN 'Collaboration'
-        ELSE '' END
-    WHERE variante = '';
-DROP INDEX IF EXISTS wiki_recherche;
-CREATE INDEX wiki_recherche ON wiki USING gin (
-    sm_texte(nom || ' ' || flavor || ' ' || region || ' ' || COALESCE(NULLIF(categorie, ''), gamme) || ' ' || variante
-             || ' ' || ean) gin_trgm_ops);
-"""),
-    # Variante : « Limited » / « Édition limitée » → Édition limitée, sinon Standard, pour les fiches nommées dont
-    # la variante est encore vide (mêmes règles que varianteDuNom dans src/categories.ts). Une variante déjà
-    # remplie ne change pas ; seules des valeurs vides sont complétées.
-    (15, r"""
-UPDATE wiki SET variante = CASE WHEN sm_texte(nom) ~ '\m(limited|limitee)\M' THEN 'Édition limitée' ELSE 'Standard' END
-    WHERE variante = '' AND btrim(nom) <> '';
-"""),
-    # Échanges, étape 1 (doubles et recherchées) : un membre propose ses doubles d'une canette (collection.echange,
-    # compté seulement s'il en a au moins 2) et note les canettes qu'il cherche (recherches). Les fiches n'en
-    # montrent que des compteurs, jamais qui. Tout part avec le compte (ON DELETE CASCADE) ; une recherche suit la
-    # fiche si son code-barres change (ON UPDATE CASCADE) et disparaît avec elle.
-    # Depuis, collection.echange n'est plus lue : le partage se règle pour tout le compte (users.partage_doubles,
-    # migration 17). La colonne reste (migration déjà appliquée, schéma conservé).
-    (16, """
-ALTER TABLE collection ADD COLUMN IF NOT EXISTS echange BOOLEAN NOT NULL DEFAULT false;
-CREATE INDEX IF NOT EXISTS collection_echange ON collection (ean) WHERE echange;
-CREATE TABLE IF NOT EXISTS recherches (
-    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    fiche TEXT NOT NULL REFERENCES wiki(ean) ON UPDATE CASCADE ON DELETE CASCADE,
-    ajout TEXT NOT NULL,
-    PRIMARY KEY (user_id, fiche));
-CREATE INDEX IF NOT EXISTS recherches_fiche ON recherches (fiche);
-"""),
-    # Réglage du compte : partager ou non ses doublons (seul réglage, activé par défaut). Activé, toute canette en
-    # 2 exemplaires ou plus compte comme double ; désactivé, aucun double du compte n'est compté.
-    (17, """
-ALTER TABLE users ADD COLUMN IF NOT EXISTS partage_doubles BOOLEAN NOT NULL DEFAULT true;
-"""),
-    # Échanges, étape 2 : mise en relation. Une ligne par trio (fiche, chercheur, possesseur), créée quand l'appli
-    # repère que l'un cherche une canette que l'autre a en double (statut « signalee » : notifié au chercheur).
-    # Le chercheur demande l'échange (« demandee » : notifié au possesseur), qui l'accepte (« acceptee » : la
-    # messagerie s'ouvre) ; l'un ou l'autre peut annuler (« annulee », rien n'est dit à l'autre). Les membres ne
-    # voient jamais l'adresse de l'autre. vu_* : dernier message lu par chacun. Tout part avec le compte.
-    (18, """
-CREATE TABLE IF NOT EXISTS echanges (
-    id BIGSERIAL PRIMARY KEY,
-    fiche TEXT NOT NULL REFERENCES wiki(ean) ON UPDATE CASCADE ON DELETE CASCADE,
-    chercheur BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    possesseur BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    statut TEXT NOT NULL DEFAULT 'signalee' CHECK (statut IN ('signalee', 'demandee', 'acceptee', 'annulee')),
-    cree TEXT NOT NULL,
-    maj TEXT NOT NULL,
-    vu_chercheur BIGINT NOT NULL DEFAULT 0,
-    vu_possesseur BIGINT NOT NULL DEFAULT 0,
-    UNIQUE (fiche, chercheur, possesseur),
-    CHECK (chercheur <> possesseur));
-CREATE INDEX IF NOT EXISTS echanges_chercheur ON echanges (chercheur);
-CREATE INDEX IF NOT EXISTS echanges_possesseur ON echanges (possesseur);
-CREATE TABLE IF NOT EXISTS messages (
-    id BIGSERIAL PRIMARY KEY,
-    echange BIGINT NOT NULL REFERENCES echanges(id) ON DELETE CASCADE,
-    auteur BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    texte TEXT NOT NULL,
-    cree TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS messages_echange ON messages (echange, id);
-"""),
-    # Échanges, étape 3 : fin d'une conversation. « Valider l'échange » : quand les deux ont validé (valide_*),
-    # -1 chez le possesseur, +1 chez le chercheur, statut « terminee ». « Signaler » : la conversation se ferme
-    # (« fermee ») et ces deux membres ne sont plus mis en relation ; le propriétaire du service examine le
-    # signalement (motif, conversation) puis le marque traité.
-    (19, """
-ALTER TABLE echanges ADD COLUMN IF NOT EXISTS valide_chercheur BOOLEAN NOT NULL DEFAULT false;
-ALTER TABLE echanges ADD COLUMN IF NOT EXISTS valide_possesseur BOOLEAN NOT NULL DEFAULT false;
-ALTER TABLE echanges DROP CONSTRAINT IF EXISTS echanges_statut_check;
-ALTER TABLE echanges ADD CONSTRAINT echanges_statut_check
-    CHECK (statut IN ('signalee', 'demandee', 'acceptee', 'annulee', 'terminee', 'fermee'));
-CREATE TABLE IF NOT EXISTS signalements_membres (
-    id BIGSERIAL PRIMARY KEY,
-    echange BIGINT NOT NULL REFERENCES echanges(id) ON DELETE CASCADE,
-    auteur BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    signale BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    motif TEXT NOT NULL,
-    detail TEXT NOT NULL DEFAULT '',
-    cree TEXT NOT NULL,
-    traite TEXT,
-    UNIQUE (echange, auteur));
-CREATE INDEX IF NOT EXISTS signalements_membres_paire ON signalements_membres (auteur, signale);
-"""),
-    # Administration : compte bloqué par le propriétaire (date du blocage ; plus de connexion possible), messages
-    # du propriétaire à tous les membres (popup à l'ouverture, une seule fois par compte, et notification
-    # système), et abonnements aux notifications (un par appareil, effacés avec le compte).
-    (20, """
-ALTER TABLE users ADD COLUMN IF NOT EXISTS bloque TEXT;
-ALTER TABLE users ADD COLUMN IF NOT EXISTS annonce_vue BIGINT NOT NULL DEFAULT 0;
-CREATE TABLE IF NOT EXISTS annonces (
-    id BIGSERIAL PRIMARY KEY,
-    texte TEXT NOT NULL,
-    cree BIGINT NOT NULL,
-    notifies INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS abonnements_push (
-    endpoint TEXT PRIMARY KEY,
-    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    p256dh TEXT NOT NULL,
-    auth TEXT NOT NULL,
-    cree TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS abonnements_push_user ON abonnements_push (user_id);
-"""),
-    # Titre facultatif d'un message à tous (popup, notification système, onglet Notifications).
-    (21, "ALTER TABLE annonces ADD COLUMN IF NOT EXISTS titre TEXT NOT NULL DEFAULT '';"),
-    # Message d'accueil des nouveaux comptes (#34) : un seul texte, modifiable par le propriétaire, désactivé tant
-    # qu'il n'a pas été enregistré actif. accueil_vu vaut true par défaut : les comptes existants ne le voient pas
-    # (aucune mise à jour de leurs lignes) ; seuls les comptes créés ensuite sont inscrits à false.
-    # Retour arrière : DROP TABLE accueil; ALTER TABLE users DROP COLUMN accueil_vu;
-    (22, """
-CREATE TABLE IF NOT EXISTS accueil (
-    id BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
-    titre TEXT NOT NULL DEFAULT '',
-    texte TEXT NOT NULL DEFAULT '',
-    actif BOOLEAN NOT NULL DEFAULT false,
-    maj TEXT);
-ALTER TABLE users ADD COLUMN IF NOT EXISTS accueil_vu BOOLEAN NOT NULL DEFAULT true;
-"""),
-    # Suppression du compte par le membre (#3, SM-019) : délai de grâce de 30 jours. suppression_prevue_le est la
-    # date de l'effacement définitif ; NULL (toutes les lignes existantes) : compte actif. Additive, sans réécriture
-    # des lignes ; l'API précédente l'ignore. Retour arrière (les demandes en cours seraient perdues, les comptes
-    # redeviendraient actifs) : DROP INDEX users_suppression_prevue; ALTER TABLE users DROP COLUMN suppression_prevue_le;
-    (23, """
-ALTER TABLE users ADD COLUMN IF NOT EXISTS suppression_prevue_le TIMESTAMPTZ;
-CREATE INDEX IF NOT EXISTS users_suppression_prevue ON users (suppression_prevue_le)
-    WHERE suppression_prevue_le IS NOT NULL;
-"""),
-]
+# Migrations versionnées et SQL de schéma : api/_sm/migrations.py (lot 6, étape 1). Import relatif pour
+# « api.index » (tests, uvicorn, scripts) ; import direct quand Vercel charge index.py seul (api/ dans sys.path).
+try:
+    from ._sm import fusion
+    from ._sm.migrations import CHAMPS, FICHES_MANQUANTES, MIGRATIONS
+except ImportError:
+    from _sm import fusion  # type: ignore[no-redef]
+    from _sm.migrations import CHAMPS, FICHES_MANQUANTES, MIGRATIONS  # type: ignore[no-redef]
 # « wiki » est le catalogue partagé : une fiche par EAN, sans propriétaire ni donnée de collection
 # (ni quantité, ni état, ni notes). Il est rempli à l'ajout d'une canette ; à la première création de
 # la table, il est amorcé depuis les collections existantes.
-# « canettes » est la table historique (collection unique) : scripts/migrer.py y écrit encore,
+# « canettes » est la table historique (collection unique) : scripts/importer_collection.py y écrit encore,
 # et elle est reprise dans la collection de OWNER_EMAIL à sa toute première connexion.
 
 
@@ -648,6 +392,9 @@ class Decision(BaseModel):
 
 class Delta(BaseModel):
     delta: int = Field(ge=-99, le=99)
+    # Quantité affichée quand l'utilisateur a décidé (SM-035) : le delta ne s'applique que si elle n'a pas changé.
+    # Un double envoi, un renvoi ou deux requêtes simultanées ne comptent ainsi qu'une fois. Absent : comportement inchangé.
+    attendu: int | None = Field(default=None, ge=1)
 
 
 class Demande(BaseModel):
@@ -802,6 +549,25 @@ def _adresse_ip(request: Request) -> str | None:
 
 def _empreinte_ip(adresse: str) -> str:
     return hmac.new(_secret(), f"unique-ip:{adresse}".encode(), hashlib.sha256).hexdigest()
+
+
+def _empreinte_adresse(email: str) -> str | None:
+    """Empreinte HMAC d'une adresse e-mail bloquée (BUG-02) ; None si SM_SECRET_ADRESSES n'est pas configuré.
+
+    Secret distinct de SESSION_SECRET : les empreintes sont gardées sans limite de durée, et changer SESSION_SECRET
+    ne doit pas les rendre inopérantes. Ce secret ne doit jamais changer une fois des empreintes enregistrées."""
+    s = os.environ.get("SM_SECRET_ADRESSES", "")
+    if not s:
+        return None
+    return hmac.new(s.encode(), f"adresse-bloquee:{email.strip().lower()}".encode(), hashlib.sha256).hexdigest()
+
+
+def _adresse_bloquee(cx: psycopg.Connection, email: str) -> bool:
+    """Compte bloqué, ou adresse d'un compte bloqué puis effacé (BUG-02)."""
+    if cx.execute("SELECT 1 FROM users WHERE email = %s AND bloque IS NOT NULL", (email,)).fetchone():
+        return True
+    e = _empreinte_adresse(email)
+    return e is not None and cx.execute("SELECT 1 FROM adresses_bloquees WHERE empreinte = %s", (e,)).fetchone() is not None
 
 
 def _adresse_limitee(adresse: str) -> str:
@@ -966,9 +732,11 @@ def _jeton(authorization: str | None) -> str:
     return (authorization or "").removeprefix("Bearer ").strip()
 
 
-def connexion(authorization: str | None = Header(default=None)) -> Iterator[psycopg.Connection]:
+# utilisateur() et connexion() lisent l'en-tête Authorization dans la requête plutôt que par Header() : même valeur,
+# mais FastAPI n'a plus à construire un champ Pydantic par route pour cet en-tête (P-API-05, démarrage à froid).
+def connexion(request: Request) -> Iterator[psycopg.Connection]:
     """Unique connexion d'une requête protégée ; sans jeton, la base n'est même pas contactée."""
-    if not _jeton(authorization):
+    if not _jeton(request.headers.get("authorization")):
         raise HTTPException(401, "connexion requise")
     with base() as cx:
         yield cx
@@ -980,9 +748,9 @@ SUPPRESSION_PROGRAMMEE = "suppression du compte programmée"
 
 
 def utilisateur(
-    request: Request, authorization: str | None = Header(default=None), cx: psycopg.Connection = Depends(connexion),
+    request: Request, cx: psycopg.Connection = Depends(connexion),
 ) -> dict:
-    h, now = _hash_session(_jeton(authorization)), int(time.time())
+    h, now = _hash_session(_jeton(request.headers.get("authorization"))), int(time.time())
     # Un compte dont la date d'effacement est passée n'a plus de session valable (la purge suit).
     u = cx.execute(
         "SELECT u.id, u.email, u.suppression_prevue_le, s.expire, s.cree, s.emis, s.remplacee FROM sessions s "
@@ -1001,7 +769,8 @@ def utilisateur(
         if u["suppression_prevue_le"] is not None and route not in ROUTES_PENDANT_LA_SUPPRESSION:
             raise HTTPException(403, SUPPRESSION_PROGRAMMEE)
         return {"id": u["id"], "email": u["email"], "hash": h, "cree": u["cree"], "emis": u["emis"],
-                "remplacee": u["remplacee"], "suppression_prevue_le": u["suppression_prevue_le"]}
+                "remplacee": u["remplacee"], "suppression_prevue_le": u["suppression_prevue_le"],
+                "proprietaire": _est_proprietaire(u["email"])}
     raise HTTPException(401, "connexion requise")
 
 
@@ -1017,9 +786,24 @@ def _ouvrir_session(cx: psycopg.Connection, user_id: int, cree: int, now: int) -
     return token
 
 
+class Routeur(APIRouter):
+    """Routeur sans response_model déduit des annotations de retour (P-API-04).
+
+    Par défaut, FastAPI transforme chaque « -> dict » ou « -> list[...] » en modèle Pydantic (TypeAdapter construit à
+    l'import, puis validation et sérialisation de chaque réponse). Les routes renvoient déjà du JSON simple (dict,
+    list, str, int, bool, None ; les dates passent par _date_iso) : la sérialisation par défaut donne le même JSON,
+    pour un démarrage à froid plus court. Un response_model explicite reste possible route par route.
+    """
+
+    def add_api_route(self, path: str, endpoint, **kw) -> None:  # noqa: ANN001
+        if isinstance(kw.get("response_model"), DefaultPlaceholder):
+            kw["response_model"] = None
+        super().add_api_route(path, endpoint, **kw)
+
+
 # --- routes publiques : connexion ----------------------------------------------
 
-auth = APIRouter(prefix="/auth")
+auth = Routeur(prefix="/auth")
 
 
 @auth.post("/demande")
@@ -1045,7 +829,7 @@ def demande(d: Demande, request: Request) -> dict:
         ).fetchone()
         if recentes["n"] >= DEMANDES_MAX:
             raise _trop_de_tentatives(recentes["premiere"] + FENETRE_DEMANDES - now)
-        if cx.execute("SELECT 1 FROM users WHERE email = %s AND bloque IS NOT NULL", (email,)).fetchone():
+        if _adresse_bloquee(cx, email):
             return {"ok": True}  # compte bloqué : aucun code, et la réponse ne le révèle pas
         code_row = cx.execute(
             "INSERT INTO codes (email, hash, expire, cree) VALUES (%s, %s, %s, %s) RETURNING id",
@@ -1078,7 +862,7 @@ def verification(v: Verification, request: Request) -> dict:
             raise HTTPException(401, "code invalide ou expiré")
         if not hmac.compare_digest(c["hash"], _hash_code(email, v.code)):
             raise HTTPException(401, "code invalide ou expiré")
-        if cx.execute("SELECT 1 FROM users WHERE email = %s AND bloque IS NOT NULL", (email,)).fetchone():
+        if _adresse_bloquee(cx, email):
             raise HTTPException(403, "compte bloqué")
         # Délai de grâce écoulé, purge pas encore passée : l'effacement a lieu maintenant, puis la connexion crée un
         # nouveau compte vide. Pendant le délai, la ligne existe : c'est une reconnexion (jamais de doublon).
@@ -1121,15 +905,21 @@ def verification(v: Verification, request: Request) -> dict:
 
 # --- routes protégées : la collection de l'utilisateur connecté -----------------
 
-router = APIRouter(dependencies=[Depends(utilisateur)])
+router = Routeur(dependencies=[Depends(utilisateur)])
 
 
 @router.get("/auth/moi")
 def moi(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
+    """Compte connecté. Porte aussi ce que les Réglages affichent (P-F-02) : statut de propriétaire, version du
+    service et nombre de canettes du compte, en une seule requête (avant : /health et /stats en plus)."""
     with cx.transaction():
-        r = cx.execute("SELECT partage_doubles FROM users WHERE id = %s", (u["id"],)).fetchone()
+        r = cx.execute(
+            "SELECT partage_doubles, (SELECT COUNT(*) FROM collection WHERE user_id = %s) AS nb_canettes "
+            "FROM users WHERE id = %s", (u["id"], u["id"]),
+        ).fetchone()
     return {"email": u["email"], "partage_doubles": r["partage_doubles"],
-            "suppression_prevue_le": _date_iso(u["suppression_prevue_le"])}
+            "suppression_prevue_le": _date_iso(u["suppression_prevue_le"]),
+            "proprietaire": u["proprietaire"], "version": VERSION, "references": r["nb_canettes"]}
 
 
 @router.patch("/auth/partage-doubles")
@@ -1185,11 +975,27 @@ def _date_iso(d) -> str | None:
     return d.isoformat() if d is not None else None
 
 
+class EmpreinteImpossible(HTTPException):
+    """Compte bloqué à effacer sans SM_SECRET_ADRESSES : l'effacement attend la configuration du secret."""
+
+    def __init__(self) -> None:
+        super().__init__(503, "SM_SECRET_ADRESSES non configuré : un compte bloqué ne peut pas encore être effacé")
+
+
 def _effacer_compte(cx: psycopg.Connection, user_id: int, email: str) -> None:
     """Effacement définitif, dans la transaction de l'appelant : le compte, sa collection (photos et notes
     comprises), ses sessions, ses recherches, ses échanges et messages (ON DELETE CASCADE), et ses codes.
 
-    Le Wiki, anonyme, est conservé : ses fiches n'ont aucun lien avec le compte."""
+    Le Wiki, anonyme, est conservé : ses fiches n'ont aucun lien avec le compte.
+
+    Compte bloqué (BUG-02) : l'empreinte HMAC de son adresse est gardée, sinon la même adresse se réinscrirait sans
+    blocage. Sans SM_SECRET_ADRESSES, un compte bloqué n'est pas effacé (EmpreinteImpossible) : le blocage prime."""
+    if cx.execute("SELECT 1 FROM users WHERE id = %s AND bloque IS NOT NULL", (user_id,)).fetchone():
+        empreinte = _empreinte_adresse(email)
+        if empreinte is None:
+            raise EmpreinteImpossible()
+        cx.execute("INSERT INTO adresses_bloquees (empreinte, depuis) VALUES (%s, now()) ON CONFLICT DO NOTHING",
+                   (empreinte,))
     cx.execute("DELETE FROM codes WHERE email = %s", (email,))
     cx.execute("DELETE FROM users WHERE id = %s", (user_id,))
 
@@ -1207,8 +1013,11 @@ def purger_comptes(cx: psycopg.Connection) -> int:
             r = cx.execute(
                 "SELECT id, email FROM users WHERE suppression_prevue_le <= now() AND email <> %s "
                 "AND NOT EXISTS (SELECT 1 FROM signalements_membres s WHERE s.auteur = users.id AND s.traite IS NULL) "
+                # BUG-02 : sans SM_SECRET_ADRESSES, un compte bloqué attend (son empreinte ne pourrait pas être gardée).
+                "AND (bloque IS NULL OR %s) "
                 "ORDER BY suppression_prevue_le, id LIMIT 1 FOR UPDATE SKIP LOCKED",
-                (os.environ.get("OWNER_EMAIL", "").strip().lower(),),  # "" : aucune adresse ne correspond
+                (os.environ.get("OWNER_EMAIL", "").strip().lower(),  # "" : aucune adresse ne correspond
+                 bool(os.environ.get("SM_SECRET_ADRESSES"))),
             ).fetchone()
             if r is None:
                 return effaces
@@ -1226,7 +1035,7 @@ def supprimer_compte(
     ses échanges en cours sont annulés, et les autres membres ne voient plus rien de lui. En se reconnectant d'ici
     là, le membre peut annuler. Au-delà, purger_comptes() fait l'effacement définitif (Vercel Cron, quotidien).
     """
-    if _est_proprietaire(u["email"]):  # il récupérerait la collection historique à sa prochaine connexion
+    if u["proprietaire"]:  # il récupérerait la collection historique à sa prochaine connexion
         raise HTTPException(403, "le compte propriétaire ne peut pas être supprimé")
     if s.confirmation.strip().lower() != u["email"]:
         raise HTTPException(422, "confirmation différente de l'adresse du compte")
@@ -1271,8 +1080,7 @@ def sante(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(conne
 @router.get("/stats")
 def statistiques(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Chiffres globaux de l'application, réservés à OWNER_EMAIL (403 pour les autres)."""
-    if not _est_proprietaire(u["email"]):
-        raise HTTPException(403, "réservé au propriétaire")
+    _reserve_au_proprietaire(u)
     with cx.transaction():
         n_users = cx.execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"]
         t = cx.execute("SELECT COUNT(*) AS refs FROM collection").fetchone()
@@ -1284,7 +1092,7 @@ def _canette(cx: psycopg.Connection, user_id: int, ean: str) -> dict | None:
     """Canette de la collection d'un compte, complétée par sa fiche du Wiki."""
     return cx.execute(
         f"SELECT {COLONNES_COLLECTION} "
-        f"FROM collection c {JOINTURE_WIKI} "
+        f"FROM collection c {JOINTURE_COMPTE} {JOINTURE_WIKI} "
         "WHERE c.user_id = %s AND c.ean = %s",
         (user_id, ean),
     ).fetchone()
@@ -1295,7 +1103,7 @@ def liste(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(conne
     with cx.transaction():
         return cx.execute(
             f"SELECT {COLONNES_COLLECTION} "
-            f"FROM collection c {JOINTURE_WIKI} "
+            f"FROM collection c {JOINTURE_COMPTE} {JOINTURE_WIKI} "
             "WHERE c.user_id = %s ORDER BY c.ajout DESC",
             (u["id"],),
         ).fetchall()
@@ -1310,16 +1118,10 @@ def lire(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depe
     return r
 
 
-@router.get("/cans/{ean}/photo")
-def photo_canette(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> Response:
-    """Photo d'une canette de sa propre collection, chargée à la demande : celle du Wiki en priorité."""
-    with cx.transaction():
-        r = cx.execute(
-            f"SELECT CASE WHEN {PHOTO_WIKI_VISIBLE} THEN w.photo ELSE c.photo END AS photo FROM collection c {JOINTURE_WIKI} "
-            "WHERE c.user_id = %s AND c.ean = %s",
-            (u["id"], ean),
-        ).fetchone()
-    m = PHOTO_RE.match(r["photo"]) if r and r["photo"] else None
+def _reponse_photo(data_url: str | None) -> Response:
+    """Photo stockée en data URL (canette ou fiche), servie en binaire ; 404 si absente ou illisible.
+    Gardée un jour par le navigateur, propre au jeton (Vary : Authorization)."""
+    m = PHOTO_RE.match(data_url) if data_url else None
     if not m:
         raise HTTPException(404, "photo inconnue")
     try:
@@ -1334,11 +1136,33 @@ def photo_canette(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connecti
     )
 
 
+@router.get("/cans/{ean}/photo")
+def photo_canette(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> Response:
+    """Photo d'une canette de sa propre collection, chargée à la demande : celle du Wiki en priorité."""
+    with cx.transaction():
+        r = cx.execute(
+            f"SELECT CASE WHEN {PHOTO_WIKI_VISIBLE} THEN w.photo ELSE c.photo END AS photo FROM collection c {JOINTURE_WIKI} "
+            "WHERE c.user_id = %s AND c.ean = %s",
+            (u["id"], ean),
+        ).fetchone()
+    return _reponse_photo(r["photo"] if r else None)
+
+
+def _possede(cx: psycopg.Connection, user_id: int, ean: str) -> bool:
+    """La collection du compte contient déjà une ligne sous ce code exact."""
+    return cx.execute("SELECT 1 FROM collection WHERE user_id = %s AND ean = %s", (user_id, ean)).fetchone() is not None
+
+
 @router.put("/cans")
-def enregistrer(c: Canette, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
+def enregistrer(c: Canette, nouvelle: bool = False, u: dict = Depends(utilisateur),
+                cx: psycopg.Connection = Depends(connexion)) -> dict:
+    """nouvelle=1 (ajout depuis le scan, SM-035) : création seule. Une canette déjà possédée n'est jamais écrasée
+    (quantité, état et notes gardés) : 409. Deux ajouts simultanés donnent une seule ligne, nb = 1, et un 409."""
     with cx.transaction():
         # Une fiche déjà en base reste modifiable telle quelle, même si son code est ancien ou non conforme.
-        deja_la = cx.execute("SELECT 1 FROM collection WHERE user_id = %s AND ean = %s", (u["id"], c.ean)).fetchone()
+        deja_la = _possede(cx, u["id"], c.ean)
+        if nouvelle and deja_la:
+            raise HTTPException(409, "cette canette est déjà dans ta collection")
         ean = c.ean if deja_la else _normaliser_code(c.ean)
         if ean is None:
             raise HTTPException(422, "code-barres invalide")
@@ -1348,25 +1172,23 @@ def enregistrer(c: Canette, u: dict = Depends(utilisateur), cx: psycopg.Connecti
             if not c.nom:
                 raise HTTPException(422, "un nom est obligatoire pour une canette sans code-barres")
             ean = convert.nom_en_13_chiffres(c.nom)
-            if cx.execute("SELECT 1 FROM collection WHERE user_id = %s AND ean = %s", (u["id"], ean)).fetchone():
+            if _possede(cx, u["id"], ean):
                 raise HTTPException(409, "une canette du même nom est déjà dans ta collection")
         if not deja_la:
             retiree = cx.execute("SELECT vers FROM wiki_exclus WHERE ean = %s", (ean,)).fetchone()
             if retiree and retiree["vers"]:  # ancien code : la canette est la fiche qui l'a remplacé
                 ean = retiree["vers"]
-                if cx.execute("SELECT 1 FROM collection WHERE user_id = %s AND ean = %s", (u["id"], ean)).fetchone():
+                if _possede(cx, u["id"], ean):
                     raise HTTPException(409, "cette canette est déjà dans ta collection, sous un autre code-barres")
             elif retiree:
                 raise HTTPException(409, "cette canette a été retirée du Wiki")
         principal = None if deja_la else _fiche_du_code(cx, ean)
         if principal:  # un code supplémentaire désigne la fiche existante : pas de doublon
-            if cx.execute(
-                "SELECT 1 FROM collection WHERE user_id = %s AND ean = %s", (u["id"], principal),
-            ).fetchone():
+            if _possede(cx, u["id"], principal):
                 raise HTTPException(409, "cette canette est déjà dans ta collection, sous un autre code-barres")
             ean = principal
         # Seul le propriétaire valide une « Nouveauté » ; venue d'un autre compte, elle est ignorée.
-        statut = c.status if c.status != "Nouveauté" or _est_proprietaire(u["email"]) else ""
+        statut = c.status if c.status != "Nouveauté" or u["proprietaire"] else ""
         # Le Wiki est le seul endroit où une canette existe : ajouter une canette crée sa fiche si besoin,
         # sans écraser les champs déjà remplis.
         # Ancienne ligne enregistrée sous un code devenu secondaire ou remplacé : sa fiche existe déjà.
@@ -1401,7 +1223,7 @@ def enregistrer(c: Canette, u: dict = Depends(utilisateur), cx: psycopg.Connecti
              # Provenance anonyme, fixée à la création de la fiche (jamais modifiée ensuite).
              "sans-code" if c.ean.startswith("LOCAL-") else "code-barres",
              # Une fiche créée par un membre est « à vérifier » ; une fiche existante garde son statut.
-             "acceptee" if _est_proprietaire(u["email"]) else "en_attente", maintenant(), maintenant()),
+             "acceptee" if u["proprietaire"] else "en_attente", maintenant(), maintenant()),
         )
         # Une photo envoyée devient celle de la fiche du Wiki si elle n'en a pas encore (visible par tous).
         if c.photo:
@@ -1409,16 +1231,28 @@ def enregistrer(c: Canette, u: dict = Depends(utilisateur), cx: psycopg.Connecti
                 "UPDATE wiki SET photo = %s, maj = %s WHERE ean = %s AND photo IS NULL",
                 (c.photo, maintenant(), fiche),
             )
-        cx.execute(
-            """INSERT INTO collection (user_id, ean, nom, volume, etat, nb, notes, photo, ajout, maj)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (user_id, ean) DO UPDATE SET
-                  nom=EXCLUDED.nom, volume=EXCLUDED.volume, etat=EXCLUDED.etat,
-                  nb=EXCLUDED.nb, notes=EXCLUDED.notes, maj=EXCLUDED.maj,
-                  photo = CASE WHEN %s THEN EXCLUDED.photo ELSE collection.photo END""",
-            (u["id"], ean, c.nom, c.volume, c.etat, c.nb, c.notes, c.photo,
-             c.ajout or maintenant(), maintenant(), "photo" in c.model_fields_set),  # champ absent : photo conservée
-        )
+        valeurs = (u["id"], ean, c.nom, c.volume, c.etat, c.nb, c.notes, c.photo, c.ajout or maintenant(), maintenant())
+        if nouvelle:
+            # Création seule : une ligne arrivée entre-temps (autre appareil, double envoi) n'est pas touchée, et
+            # l'exception annule aussi la fiche du Wiki créée plus haut.
+            n = cx.execute(
+                """INSERT INTO collection (user_id, ean, nom, volume, etat, nb, notes, photo, ajout, maj)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (user_id, ean) DO NOTHING""",
+                valeurs,
+            ).rowcount
+            if n == 0:
+                raise HTTPException(409, "cette canette est déjà dans ta collection")
+        else:
+            cx.execute(
+                """INSERT INTO collection (user_id, ean, nom, volume, etat, nb, notes, photo, ajout, maj)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (user_id, ean) DO UPDATE SET
+                      nom=EXCLUDED.nom, volume=EXCLUDED.volume, etat=EXCLUDED.etat,
+                      nb=EXCLUDED.nb, notes=EXCLUDED.notes, maj=EXCLUDED.maj,
+                      photo = CASE WHEN %s THEN EXCLUDED.photo ELSE collection.photo END""",
+                (*valeurs, "photo" in c.model_fields_set),  # champ absent : photo conservée
+            )
         cx.execute("DELETE FROM recherches WHERE user_id = %s AND fiche = %s", (u["id"], fiche))  # trouvée !
         return _canette(cx, u["id"], ean)
 
@@ -1426,10 +1260,16 @@ def enregistrer(c: Canette, u: dict = Depends(utilisateur), cx: psycopg.Connecti
 @router.patch("/cans/{ean}/nb")
 def ajuster(ean: str, d: Delta, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     with cx.transaction():
+        # Avec « attendu », la condition est réévaluée après le verrou de ligne : de deux requêtes simultanées,
+        # une seule s'applique.
         n = cx.execute(
-            "UPDATE collection SET nb = GREATEST(1, nb + %s), maj = %s WHERE user_id = %s AND ean = %s",
-            (d.delta, maintenant(), u["id"], ean)).rowcount
+            "UPDATE collection SET nb = GREATEST(1, nb + %s), maj = %s WHERE user_id = %s AND ean = %s"
+            + (" AND nb = %s" if d.attendu is not None else ""),
+            (d.delta, maintenant(), u["id"], ean, *(() if d.attendu is None else (d.attendu,)))).rowcount
         r = _canette(cx, u["id"], ean) if n else None
+        change = n == 0 and d.attendu is not None and _possede(cx, u["id"], ean)
+    if change:
+        raise HTTPException(409, "la quantité a changé entre-temps")
     if r is None:
         raise HTTPException(404, "canette inconnue")
     return r
@@ -1454,21 +1294,32 @@ def supprimer(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection =
 # --- Wiki : catalogue partagé, en lecture pour tous les comptes connectés ---------
 
 
+# Signalements ouverts et historique de modération d'une fiche : lus seulement par le propriétaire (_fiche).
+_SIGNALEMENTS_FICHE = (
+    "COALESCE((SELECT json_agg(json_build_object('id', s.id, 'motif', s.motif, 'cree', s.cree) ORDER BY s.id) "
+    "FROM wiki_signalements s WHERE s.fiche = wiki.ean AND s.traite IS NULL), '[]')"
+)
+_MODERATIONS_FICHE = (
+    "COALESCE((SELECT json_agg(json_build_object('decision', m.decision, 'motif', m.motif, 'cree', m.cree) "
+    "ORDER BY m.id) FROM wiki_moderations m WHERE m.fiche = wiki.ean), '[]')"
+)
 COLONNES_FICHE = (
     "ean, nom, volume, categorie, gamme, flavor, " + _statut("") + " AS status, region, variante, description, "
     "(photo IS NOT NULL) AS a_photo, maj, source, cree, corrigee, "
     "COALESCE((SELECT array_agg(k.ean ORDER BY k.ean) FROM wiki_codes k WHERE k.fiche = wiki.ean), '{}') AS codes, "
-    "COALESCE((SELECT json_agg(json_build_object('id', s.id, 'motif', s.motif, 'cree', s.cree) ORDER BY s.id) "
-    "FROM wiki_signalements s WHERE s.fiche = wiki.ean AND s.traite IS NULL), '[]') AS signalements, moderation, "
-    "COALESCE((SELECT json_agg(json_build_object('decision', m.decision, 'motif', m.motif, 'cree', m.cree) "
-    "ORDER BY m.id) FROM wiki_moderations m WHERE m.fiche = wiki.ean), '[]') AS moderations, "
+    + _SIGNALEMENTS_FICHE + " AS signalements, moderation, " + _MODERATIONS_FICHE + " AS moderations, "
     # Échanges : nombre de collectionneurs qui en ont des doubles (2 exemplaires ou plus, code principal ou
     # secondaire) avec le partage activé dans leurs Réglages, et nombre de ceux qui la cherchent.
-    "(SELECT COUNT(DISTINCT c.user_id) FROM collection c WHERE c.nb >= 2 "
-    "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL FROM users u WHERE u.id = c.user_id) AND (c.ean = wiki.ean OR "
-    "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = wiki.ean))) AS doubles, "
+    "(SELECT COUNT(DISTINCT c.user_id) " + _doubles_partages("wiki.ean") + ") AS doubles, "
     "(SELECT COUNT(*) FROM recherches r WHERE r.fiche = wiki.ean AND " + RECHERCHE_ACTIVE + ") AS recherches"
 )
+# Vue d'un membre : mêmes colonnes, sans calculer les deux agrégats que _fiche() ne lui montre pas (P-API-07).
+COLONNES_FICHE_MEMBRE = COLONNES_FICHE.replace(_SIGNALEMENTS_FICHE, "NULL").replace(_MODERATIONS_FICHE, "NULL")
+assert COLONNES_FICHE_MEMBRE.count("NULL AS ") == 2
+
+
+def _colonnes_fiche(proprietaire: bool) -> str:
+    return COLONNES_FICHE if proprietaire else COLONNES_FICHE_MEMBRE
 
 
 def _fiche(r: dict, proprietaire: bool = False) -> dict:
@@ -1500,15 +1351,24 @@ def _marquer_recherches(cx: psycopg.Connection, fiches: list[dict], user_id: int
     """Ajoute, pour ce compte : « je_cherche » (notée comme recherchée) et « je_possede » (dans sa collection,
     sous son code principal ou un code secondaire), et « partage_doubles », le réglage du compte (désactivé, la
     fiche masque son bloc Échanges)."""
-    partage = cx.execute("SELECT partage_doubles FROM users WHERE id = %s", (user_id,)).fetchone()
-    miennes = {r["fiche"] for r in cx.execute("SELECT fiche FROM recherches WHERE user_id = %s", (user_id,))}
-    possedees = {r["fiche"] for r in cx.execute(
-        "SELECT COALESCE((SELECT k.fiche FROM wiki_codes k WHERE k.ean = c.ean), c.ean) AS fiche "
-        "FROM collection c WHERE c.user_id = %s", (user_id,))}
+    if not fiches:
+        return fiches
+    # Une seule requête, limitée aux fiches demandées (P-API-08) : une ligne de collection compte pour une fiche si
+    # elle porte son code principal ou l'un de ses codes secondaires.
+    eans = [f["ean"] for f in fiches]
+    r = cx.execute(
+        "SELECT (SELECT partage_doubles FROM users WHERE id = %(u)s) AS partage, "
+        "ARRAY(SELECT fiche FROM recherches WHERE user_id = %(u)s AND fiche = ANY(%(f)s)) AS miennes, "
+        "ARRAY(SELECT COALESCE((SELECT k.fiche FROM wiki_codes k WHERE k.ean = c.ean), c.ean) FROM collection c "
+        "WHERE c.user_id = %(u)s AND (c.ean = ANY(%(f)s) "
+        "OR c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = ANY(%(f)s)))) AS possedees",
+        {"u": user_id, "f": eans},
+    ).fetchone()
+    miennes, possedees = set(r["miennes"]), set(r["possedees"])
     for f in fiches:
         f["je_cherche"] = f["ean"] in miennes
         f["je_possede"] = f["ean"] in possedees
-        f["partage_doubles"] = bool(partage and partage["partage_doubles"])
+        f["partage_doubles"] = bool(r["partage"])
     return fiches
 
 
@@ -1572,7 +1432,7 @@ def wiki_recherche(
     compte des accents ni des majuscules ; un code-barres exact trouve aussi la fiche par ses codes secondaires.
     Sans résultat, des noms proches sont proposés (« Tu cherchais… ? »).
     """
-    proprio = _est_proprietaire(u["email"])
+    proprio = u["proprietaire"]
     q = " ".join(q.split())
     mots = q.split(" ") if q else []
     conditions, params = [], []
@@ -1597,9 +1457,7 @@ def wiki_recherche(
         conditions.append("EXISTS (SELECT 1 FROM recherches r WHERE r.fiche = wiki.ean AND r.user_id = %s)")
         params.append(u["id"])
     if doubles:  # au moins un collectionneur en a des doubles, partage activé
-        conditions.append("EXISTS (SELECT 1 FROM collection c WHERE c.nb >= 2 "
-                          "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL FROM users u WHERE u.id = c.user_id) AND (c.ean = wiki.ean OR "
-                          "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = wiki.ean)))")
+        conditions.append("EXISTS (SELECT 1 " + _doubles_partages("wiki.ean") + ")")
     if signalees and proprio:
         conditions.append("EXISTS (SELECT 1 FROM wiki_signalements s WHERE s.fiche = wiki.ean AND s.traite IS NULL)")
     if a_verifier and proprio:
@@ -1622,14 +1480,25 @@ def wiki_recherche(
 
     with cx.transaction():
         lignes = cx.execute(
-            f"SELECT {COLONNES_FICHE}, COUNT(*) OVER () AS total_filtre FROM wiki{ou} ORDER BY {ordre} "
+            f"SELECT {_colonnes_fiche(proprio)}, COUNT(*) OVER () AS total_filtre FROM wiki{ou} ORDER BY {ordre} "
             "LIMIT %s OFFSET %s",
             (*params, *params_ordre, par_page, (page - 1) * par_page),
         ).fetchall()
         total = lignes[0]["total_filtre"] if lignes else (
             cx.execute(f"SELECT COUNT(*) AS n FROM wiki{ou}", params).fetchone()["n"] if page > 1 else 0
         )
-        total_catalogue = cx.execute(f"SELECT COUNT(*) AS n FROM wiki{visibles}").fetchone()["n"]
+        # Compteurs de la page en un seul aller-retour (P-API-08). Les « Je la cherche » d'une fiche refusée sont
+        # gardés mais invisibles pour un membre (comme la fiche) ; signalées et à vérifier : propriétaire seulement.
+        compteurs = cx.execute(
+            f"SELECT (SELECT COUNT(*) FROM wiki{visibles}) AS total_catalogue, "
+            "(SELECT COUNT(*) FROM recherches r JOIN wiki w ON w.ean = r.fiche WHERE r.user_id = %s"
+            + ("" if proprio else " AND w.moderation <> 'refusee'") + ") AS je_cherche, "
+            + ("(SELECT COUNT(DISTINCT fiche) FROM wiki_signalements WHERE traite IS NULL) AS signalees, "
+               "(SELECT COUNT(*) FROM wiki WHERE moderation = 'en_attente') AS a_verifier" if proprio
+               else "0 AS signalees, 0 AS a_verifier"),
+            (u["id"],),
+        ).fetchone()
+        total_catalogue = compteurs["total_catalogue"]
         suggestions = []
         if total == 0 and q:
             suggestions = [r["nom"] for r in cx.execute(
@@ -1639,29 +1508,18 @@ def wiki_recherche(
                 + " ORDER BY score DESC, lower(nom) LIMIT 3",
                 (q, q, q),
             ).fetchall() if r["score"] >= 0.3]
-        nb_signalees = cx.execute(
-            "SELECT COUNT(DISTINCT fiche) AS n FROM wiki_signalements WHERE traite IS NULL"
-        ).fetchone()["n"] if proprio else 0
-        nb_a_verifier = cx.execute(
-            "SELECT COUNT(*) AS n FROM wiki WHERE moderation = 'en_attente'"
-        ).fetchone()["n"] if proprio else 0
         fiches = _marquer_recherches(cx, [_fiche(r, proprio) for r in lignes], u["id"])
-        # Les « Je la cherche » d'une fiche refusée sont gardés mais invisibles pour un membre (comme la fiche).
-        nb_je_cherche = cx.execute(
-            "SELECT COUNT(*) AS n FROM recherches r JOIN wiki w ON w.ean = r.fiche WHERE r.user_id = %s"
-            + ("" if proprio else " AND w.moderation <> 'refusee'"), (u["id"],),
-        ).fetchone()["n"]
     return {
         "peut_editer": proprio,
         "fiches": fiches,
-        "je_cherche": nb_je_cherche,
+        "je_cherche": compteurs["je_cherche"],
         "total": total,
         "total_catalogue": total_catalogue,
         "page": page,
         "pages": max(1, -(-total // par_page)),
         "suggestions": suggestions,
-        "signalees": nb_signalees,
-        "a_verifier": nb_a_verifier,
+        "signalees": compteurs["signalees"],
+        "a_verifier": compteurs["a_verifier"],
     }
 
 
@@ -1669,19 +1527,41 @@ def wiki_recherche(
 def wiki_liste(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Toutes les fiches, sans les photos (servies à part, pour garder la réponse légère)."""
     with cx.transaction():
-        proprio = _est_proprietaire(u["email"])
+        proprio = u["proprietaire"]
         visibles = "" if proprio else " WHERE moderation <> 'refusee'"
         lignes = cx.execute(
-            f"SELECT {COLONNES_FICHE} FROM wiki{visibles} ORDER BY (nom = ''), lower(nom), ean"
+            f"SELECT {_colonnes_fiche(proprio)} FROM wiki{visibles} ORDER BY (nom = ''), lower(nom), ean"
         ).fetchall()
         fiches = _marquer_recherches(cx, [_fiche(r, proprio) for r in lignes], u["id"])
     return {"peut_editer": proprio, "fiches": fiches}
 
 
+@router.get("/wiki/code/{code}")
+def wiki_par_code(code: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
+    """Fiche dont « code » est le code principal ou un code secondaire, sous la même forme que dans /wiki ; null si
+    aucune (P-F-01 : le scan ne télécharge plus tout le catalogue). Même règle que trouverFicheParCodeBarres côté
+    client (code exact, principal d'abord) ; une fiche refusée n'existe pas pour un membre."""
+    code = code.strip()
+    if not code or len(code) > 64:
+        return {"fiche": None}
+    proprio = u["proprietaire"]
+    visibles = "" if proprio else " AND moderation <> 'refusee'"
+    with cx.transaction():
+        r = cx.execute(
+            f"SELECT {_colonnes_fiche(proprio)} FROM wiki "
+            f"WHERE (ean = %s OR ean IN (SELECT k.fiche FROM wiki_codes k WHERE k.ean = %s)){visibles} "
+            "ORDER BY (ean = %s) DESC, ean LIMIT 1",
+            (code, code, code),
+        ).fetchone()
+        if r is None:
+            return {"fiche": None}
+        return {"fiche": _marquer_recherches(cx, [_fiche(r, proprio)], u["id"])[0]}
+
+
 @router.post("/wiki/{ean}/recherche")
 def wiki_chercher(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Note la canette comme recherchée par ce compte (pour les échanges). Sans effet si elle l'est déjà."""
-    proprio = _est_proprietaire(u["email"])
+    proprio = u["proprietaire"]
     with cx.transaction():
         f = cx.execute("SELECT moderation FROM wiki WHERE ean = %s", (ean,)).fetchone()
         if f is None or (f["moderation"] == "refusee" and not proprio):
@@ -1693,17 +1573,17 @@ def wiki_chercher(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connecti
             raise HTTPException(409, "cette canette est déjà dans ta collection")
         cx.execute("INSERT INTO recherches (user_id, fiche, ajout) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
                    (u["id"], ean, maintenant()))
-        r = cx.execute(f"SELECT {COLONNES_FICHE} FROM wiki WHERE ean = %s", (ean,)).fetchone()
+        r = cx.execute(f"SELECT {_colonnes_fiche(proprio)} FROM wiki WHERE ean = %s", (ean,)).fetchone()
         return _marquer_recherches(cx, [_fiche(r, proprio)], u["id"])[0]
 
 
 @router.delete("/wiki/{ean}/recherche")
 def wiki_ne_plus_chercher(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Retire la canette des recherchées de ce compte. Sans effet si elle n'y était pas."""
-    proprio = _est_proprietaire(u["email"])
+    proprio = u["proprietaire"]
     with cx.transaction():
         cx.execute("DELETE FROM recherches WHERE user_id = %s AND fiche = %s", (u["id"], ean))
-        r = cx.execute(f"SELECT {COLONNES_FICHE} FROM wiki WHERE ean = %s", (ean,)).fetchone()
+        r = cx.execute(f"SELECT {_colonnes_fiche(proprio)} FROM wiki WHERE ean = %s", (ean,)).fetchone()
         if r is None or (r["moderation"] == "refusee" and not proprio):
             raise HTTPException(404, "fiche inconnue")
         return _marquer_recherches(cx, [_fiche(r, proprio)], u["id"])[0]
@@ -1718,8 +1598,7 @@ MESSAGES_MAX_HEURE = 60  # messages envoyés par compte et par heure
 # simplement masquée (et redevient visible si les conditions reviennent).
 _EN_RELATION_VALIDE = (
     "EXISTS (SELECT 1 FROM recherches r WHERE r.user_id = e.chercheur AND r.fiche = e.fiche) "
-    "AND EXISTS (SELECT 1 FROM collection c WHERE c.user_id = e.possesseur AND c.nb >= 2 AND (c.ean = e.fiche OR "
-    "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = e.fiche))) "
+    "AND EXISTS (SELECT 1 FROM collection c WHERE c.user_id = e.possesseur AND c.nb >= 2 AND " + _parmi_codes("e.fiche") + ") "
     "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL FROM users u WHERE u.id = e.chercheur) "
     "AND (SELECT u.partage_doubles AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL FROM users u WHERE u.id = e.possesseur) "
     "AND NOT EXISTS (SELECT 1 FROM signalements_membres s WHERE "
@@ -1741,11 +1620,14 @@ def _reperer_paires(cx: psycopg.Connection, user_id: int) -> None:
         "SELECT DISTINCT r.fiche, r.user_id, c.user_id, 'signalee', %s, %s FROM recherches r "
         "JOIN wiki w ON w.ean = r.fiche AND w.moderation <> 'refusee' "  # aucune mise en relation sur une fiche refusée
         "JOIN users ur ON ur.id = r.user_id AND ur.partage_doubles AND ur.suppression_prevue_le IS NULL AND ur.bloque IS NULL "
-        "JOIN collection c ON c.nb >= 2 AND c.user_id <> r.user_id AND (c.ean = r.fiche OR "
-        "c.ean IN (SELECT k.ean FROM wiki_codes k WHERE k.fiche = r.fiche)) "
+        "JOIN collection c ON c.nb >= 2 AND c.user_id <> r.user_id AND " + _parmi_codes("r.fiche") + " "
         "JOIN users uc ON uc.id = c.user_id AND uc.partage_doubles AND uc.suppression_prevue_le IS NULL AND uc.bloque IS NULL "
         "WHERE r.user_id = %s AND NOT EXISTS (SELECT 1 FROM signalements_membres s WHERE "
         "(s.auteur = r.user_id AND s.signale = c.user_id) OR (s.auteur = c.user_id AND s.signale = r.user_id)) "
+        # Paires déjà connues écartées dès la lecture (P-API-03) : relu chaque minute par chaque appli ouverte, l'INSERT
+        # n'écrit plus rien, ni insertion tentée ni conflit, tant qu'aucune nouvelle paire n'apparaît.
+        "AND NOT EXISTS (SELECT 1 FROM echanges x WHERE x.fiche = r.fiche AND x.chercheur = r.user_id "
+        "AND x.possesseur = c.user_id) "
         "ON CONFLICT DO NOTHING",
         (now, now, user_id),
     )
@@ -1785,11 +1667,13 @@ def _vue_echange(e: dict) -> dict:
 @router.get("/echanges")
 def echanges(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Notifications (mises en relation qui attendent une réponse de ce compte, ou ses demandes en attente),
-    conversations ouvertes, avec le nombre d'éléments non lus (pastille de l'appli), et messages du service
-    (« annonces », les 20 derniers depuis la création du compte, déjà montrés en popup : hors pastille)."""
+    conversations ouvertes, avec le nombre d'éléments non lus (pastille de l'appli), messages du service
+    (« annonces », les 20 derniers depuis la création du compte, déjà montrés en popup : hors pastille), et le
+    dernier pas encore vu (« annonce », à montrer en popup ; une seule relecture périodique au lieu de deux, P-F-03)."""
     uid = u["id"]
     with cx.transaction():
         _reperer_paires(cx, uid)
+        a_lire = _annonce_a_lire(cx, uid)
         annonces = cx.execute(
             "SELECT a.id, a.titre, a.texte, a.cree FROM annonces a JOIN users us ON us.id = %s WHERE a.cree >= us.cree "
             "ORDER BY a.id DESC LIMIT 20", (uid,),
@@ -1829,7 +1713,7 @@ def echanges(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(co
             conversations.append({**vue, "non_lus": e["non_lus"], "dernier": e["dernier"]})
     notifications.sort(key=lambda n: n["maj"], reverse=True)
     a_traiter = sum(1 for n in notifications if n["action"]) + sum(1 for c in conversations if c["a_valider"])
-    return {"notifications": notifications, "conversations": conversations, "annonces": annonces,
+    return {"notifications": notifications, "conversations": conversations, "annonces": annonces, "annonce": a_lire,
             "non_lus": a_traiter + sum(c["non_lus"] for c in conversations)}
 
 
@@ -1859,10 +1743,12 @@ def annuler_echange(echange_id: int, u: dict = Depends(utilisateur), cx: psycopg
     return _vue_echange(e)
 
 
-def _conversation(cx: psycopg.Connection, echange_id: int, user_id: int, ecriture: bool = False) -> dict:
+def _conversation(
+    cx: psycopg.Connection, echange_id: int, user_id: int, ecriture: bool = False, verrou: bool = False,
+) -> dict:
     """Conversation de ce compte (404 sinon). Une conversation fermée par un signalement reste lisible, mais plus
-    personne n'y écrit (409)."""
-    e = _echange_du_compte(cx, echange_id, user_id)
+    personne n'y écrit (409). verrou : voir _echange_du_compte."""
+    e = _echange_du_compte(cx, echange_id, user_id, verrou)
     if e["statut"] not in CONVERSATIONS:
         raise HTTPException(404, "conversation inconnue")
     if ecriture and e["statut"] == "fermee":
@@ -1905,6 +1791,9 @@ def envoyer_message(
     _compter(cx, _cle_limite(f"message:{u['id']}"), _seuil("SM_MESSAGES_MAX_HEURE", MESSAGES_MAX_HEURE),
              FENETRE_DEMANDES, now, "trop de messages, réessaie plus tard")
     with cx.transaction():
+        # S-02 : nouvelle vérification, ligne de l'échange verrouillée jusqu'à l'insertion. Un signalement arrivé
+        # depuis la première lecture a fermé la conversation : 409, aucun message n'y entre.
+        e = _conversation(cx, echange_id, u["id"], ecriture=True, verrou=True)
         r = cx.execute("INSERT INTO messages (echange, auteur, texte, cree) VALUES (%s, %s, %s, %s) RETURNING id, cree",
                        (echange_id, u["id"], texte, maintenant())).fetchone()
         colonne = "vu_chercheur" if e["role"] == "chercheur" else "vu_possesseur"
@@ -1997,7 +1886,7 @@ def signaler_membre(
 
 
 def _reserve_au_proprietaire(u: dict) -> None:
-    if not _est_proprietaire(u["email"]):
+    if not u["proprietaire"]:
         raise HTTPException(403, "réservé au propriétaire")
 
 
@@ -2110,13 +1999,17 @@ def admin_bloquer(compte_id: int, b: Blocage, u: dict = Depends(utilisateur), cx
     """Bloque (toutes ses sessions sont fermées, plus aucun code de connexion) ou débloque un compte."""
     _reserve_au_proprietaire(u)
     with cx.transaction():
-        _compte_gere(cx, compte_id)
+        compte = _compte_gere(cx, compte_id)
         if b.bloque:
             cx.execute("UPDATE users SET bloque = COALESCE(bloque, %s) WHERE id = %s", (maintenant(), compte_id))
             cx.execute("DELETE FROM sessions WHERE user_id = %s", (compte_id,))
             cx.execute("DELETE FROM abonnements_push WHERE user_id = %s", (compte_id,))
         else:
             cx.execute("UPDATE users SET bloque = NULL WHERE id = %s", (compte_id,))
+            # Par précaution (BUG-02) : aucune empreinte ne doit survivre au déblocage de cette adresse.
+            empreinte = _empreinte_adresse(compte["email"])
+            if empreinte:
+                cx.execute("DELETE FROM adresses_bloquees WHERE empreinte = %s", (empreinte,))
         r = cx.execute("SELECT bloque FROM users WHERE id = %s", (compte_id,)).fetchone()
     return {"id": compte_id, "bloque": r["bloque"]}
 
@@ -2283,15 +2176,20 @@ def admin_annonces(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depe
     return {"annonces": annonces, "appareils": n, "push": _cles_vapid() is not None, "notif_test": _notif_test_active()}
 
 
+def _annonce_a_lire(cx: psycopg.Connection, user_id: int) -> dict | None:
+    """Dernier message du propriétaire pas encore vu par ce compte (et écrit après sa création) ; None sinon."""
+    return cx.execute(
+        "SELECT a.id, a.titre, a.texte, a.cree FROM annonces a JOIN users us ON us.id = %s "
+        "WHERE a.id > us.annonce_vue AND a.cree >= us.cree ORDER BY a.id DESC LIMIT 1", (user_id,),
+    ).fetchone()
+
+
 @router.get("/annonce")
 def annonce_a_lire(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
-    """Dernier message du propriétaire pas encore vu par ce compte (et écrit après sa création) ; null sinon."""
+    """Dernier message du propriétaire pas encore vu ; null sinon. Aussi porté par /echanges (« annonce », P-F-03),
+    que l'appli relit seule ; gardée pour les clients d'une version précédente."""
     with cx.transaction():
-        r = cx.execute(
-            "SELECT a.id, a.titre, a.texte, a.cree FROM annonces a JOIN users us ON us.id = %s "
-            "WHERE a.id > us.annonce_vue AND a.cree >= us.cree ORDER BY a.id DESC LIMIT 1", (u["id"],),
-        ).fetchone()
-    return {"annonce": r}
+        return {"annonce": _annonce_a_lire(cx, u["id"])}
 
 
 @router.post("/annonce/{annonce_id}/vue", status_code=204)
@@ -2372,26 +2270,15 @@ def wiki_photo(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection 
     tous les comptes, même celui qui l'a ajoutée, sauf le propriétaire."""
     with cx.transaction():
         r = cx.execute("SELECT photo, moderation FROM wiki WHERE ean = %s", (ean,)).fetchone()
-    if r and r["moderation"] == "refusee" and not _est_proprietaire(u["email"]):
+    if r and r["moderation"] == "refusee" and not u["proprietaire"]:
         raise HTTPException(404, "photo inconnue")
-    m = PHOTO_RE.match(r["photo"]) if r and r["photo"] else None
-    if not m:
-        raise HTTPException(404, "photo inconnue")
-    try:
-        octets = base64.b64decode(m.group(2), validate=True)
-    except (binascii.Error, ValueError):
-        raise HTTPException(404, "photo illisible") from None
-    return Response(
-        octets, media_type=m.group(1),
-        headers={"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"},
-    )
+    return _reponse_photo(r["photo"] if r else None)
 
 
 @router.put("/wiki/{ean}/photo")
 def wiki_photo_remplacer(ean: str, p: PhotoFiche, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Ajoute ou remplace la photo d'une fiche : réservé à OWNER_EMAIL."""
-    if not _est_proprietaire(u["email"]):
-        raise HTTPException(403, "réservé au propriétaire")
+    _reserve_au_proprietaire(u)
     if not _photo_valide(p.photo):
         raise HTTPException(422, "format de photo refusé")
     with cx.transaction():
@@ -2407,8 +2294,7 @@ def wiki_photo_remplacer(ean: str, p: PhotoFiche, u: dict = Depends(utilisateur)
 @router.delete("/wiki/{ean}/photo")
 def wiki_photo_retirer(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Retire la photo d'une fiche sans toucher au reste : réservé à OWNER_EMAIL."""
-    if not _est_proprietaire(u["email"]):
-        raise HTTPException(403, "réservé au propriétaire")
+    _reserve_au_proprietaire(u)
     with cx.transaction():
         r = cx.execute(
             f"UPDATE wiki SET photo = NULL, maj = %s WHERE ean = %s RETURNING {COLONNES_FICHE}",
@@ -2422,8 +2308,7 @@ def wiki_photo_retirer(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Con
 @router.put("/wiki/{ean}")
 def wiki_modifier(ean: str, f: FicheWiki, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Complète ou corrige une fiche (description, champs descriptifs…) : réservé à OWNER_EMAIL."""
-    if not _est_proprietaire(u["email"]):
-        raise HTTPException(403, "réservé au propriétaire")
+    _reserve_au_proprietaire(u)
     nouvel_ean = f.ean.strip() if f.ean is not None else ean
     if not nouvel_ean:
         raise HTTPException(422, "code-barres obligatoire")
@@ -2474,6 +2359,9 @@ def _suivre_changement_de_code(cx: psycopg.Connection, ancien: str, nouveau: str
     cx.execute("UPDATE wiki_exclus SET vers = %s WHERE vers = %s", (nouveau, ancien))  # redirections en chaîne
 
 
+CODES_BARRES_MAX_HEURE = 30  # codes-barres associés à des fiches, par compte et par heure (hors propriétaire)
+
+
 @router.post("/wiki/{ean}/code-barres")
 def wiki_associer_code(
     ean: str, corps: CodeBarres, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion),
@@ -2486,11 +2374,16 @@ def wiki_associer_code(
     nouveau = _normaliser_code(corps.ean.strip())
     if nouveau is None or nouveau.startswith("LOCAL-") or CODE_INTERNE_RE.match(nouveau):
         raise HTTPException(422, "code-barres invalide")
+    if not u["proprietaire"]:  # S-01 : modification du catalogue partagé, limitée par compte
+        _compter(cx, _cle_limite(f"code-barres:{u['id']}"), _seuil("SM_CODES_BARRES_MAX_HEURE", CODES_BARRES_MAX_HEURE),
+                 FENETRE_DEMANDES, int(time.time()), "trop de codes-barres associés, réessaie plus tard")
     try:
         with cx.transaction():
             if _code_pris(cx, nouveau):
                 raise HTTPException(409, "ce code-barres est déjà dans le Wiki")
-            if cx.execute("SELECT 1 FROM wiki WHERE ean = %s FOR UPDATE", (ean,)).fetchone() is None:
+            f = cx.execute("SELECT moderation FROM wiki WHERE ean = %s FOR UPDATE", (ean,)).fetchone()
+            # Fiche refusée (#32) : inconnue pour un membre, comme dans toutes les autres routes (S-01).
+            if f is None or (f["moderation"] == "refusee" and not u["proprietaire"]):
                 raise HTTPException(404, "fiche inconnue")
             if CODE_INTERNE_RE.match(ean):
                 cx.execute("UPDATE wiki SET ean = %s, maj = %s WHERE ean = %s", (nouveau, maintenant(), ean))
@@ -2508,10 +2401,12 @@ def wiki_associer_code(
                 )
                 cx.execute("DELETE FROM wiki_exclus WHERE ean = %s", (nouveau,))
                 principal = ean
-            r = cx.execute(f"SELECT {COLONNES_FICHE} FROM wiki WHERE ean = %s", (principal,)).fetchone()
+            r = cx.execute(f"SELECT {_colonnes_fiche(u["proprietaire"])} FROM wiki WHERE ean = %s", (principal,)).fetchone()
+            # Même forme que les autres routes de fiche (je_cherche, je_possede, partage_doubles ; vue du propriétaire).
+            fiche = _marquer_recherches(cx, [_fiche(r, u["proprietaire"])], u["id"])[0]
     except psycopg.errors.UniqueViolation:  # deux associations simultanées du même code
         raise HTTPException(409, "ce code-barres est déjà dans le Wiki") from None
-    return _fiche(r)
+    return fiche
 
 
 @router.delete("/wiki/{ean}/code-barres/{code}")
@@ -2519,8 +2414,7 @@ def wiki_retirer_code(
     ean: str, code: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion),
 ) -> dict:
     """Retire un code-barres supplémentaire associé par erreur : réservé à OWNER_EMAIL."""
-    if not _est_proprietaire(u["email"]):
-        raise HTTPException(403, "réservé au propriétaire")
+    _reserve_au_proprietaire(u)
     with cx.transaction():
         n = cx.execute("DELETE FROM wiki_codes WHERE ean = %s AND fiche = %s", (code, ean)).rowcount
         if n == 0:
@@ -2532,8 +2426,7 @@ def wiki_retirer_code(
 @router.delete("/wiki/{ean}", status_code=204)
 def wiki_supprimer(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> Response:
     """Supprime une fiche du catalogue partagé : réservé à OWNER_EMAIL."""
-    if not _est_proprietaire(u["email"]):
-        raise HTTPException(403, "réservé au propriétaire")
+    _reserve_au_proprietaire(u)
     with cx.transaction():
         # Une canette n'existe que dans le Wiki : une fiche encore dans une collection ne se supprime pas.
         if cx.execute(
@@ -2597,7 +2490,7 @@ def wiki_proposer(
     d'une fiche existante demande une confirmation (confirmer_doublon) pour éviter les doublons.
     """
     _limiter_ip(cx, request, "proposition", 30, int(time.time()))
-    proprio = _est_proprietaire(u["email"])
+    proprio = u["proprietaire"]
     if prop.ean.strip():
         ean = _normaliser_code(prop.ean.strip())
         if ean is None or ean.startswith("LOCAL-"):
@@ -2615,7 +2508,7 @@ def wiki_proposer(
         r = cx.execute(
             """INSERT INTO wiki (ean, nom, volume, categorie, flavor, region, variante, photo, source, moderation, cree, maj)
                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'proposition', %s, %s, %s)
-               RETURNING """ + COLONNES_FICHE,
+               RETURNING """ + _colonnes_fiche(proprio),
             (ean, prop.nom, prop.volume, prop.categorie, prop.flavor, prop.region, prop.variante,
              prop.photo, "acceptee" if proprio else "en_attente", maintenant(), maintenant()),
         ).fetchone()
@@ -2625,8 +2518,7 @@ def wiki_proposer(
 @router.post("/wiki/{ean}/moderation")
 def wiki_moderer(ean: str, d: Decision, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Le propriétaire accepte ou refuse une fiche ; chaque décision est gardée dans l'historique."""
-    if not _est_proprietaire(u["email"]):
-        raise HTTPException(403, "réservé au propriétaire")
+    _reserve_au_proprietaire(u)
     with cx.transaction():
         if cx.execute("UPDATE wiki SET moderation = %s, maj = %s WHERE ean = %s", (d.decision, maintenant(), ean)).rowcount == 0:
             raise HTTPException(404, "fiche inconnue")
@@ -2641,8 +2533,7 @@ def wiki_moderer(ean: str, d: Decision, u: dict = Depends(utilisateur), cx: psyc
 @router.post("/wiki/signalements/{ident}/traite")
 def wiki_signalement_traite(ident: int, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Le propriétaire classe un signalement (corrigé ou rejeté) ; renvoie la fiche à jour."""
-    if not _est_proprietaire(u["email"]):
-        raise HTTPException(403, "réservé au propriétaire")
+    _reserve_au_proprietaire(u)
     with cx.transaction():
         s = cx.execute(
             "UPDATE wiki_signalements SET traite = %s WHERE id = %s AND traite IS NULL RETURNING fiche",
@@ -2654,13 +2545,77 @@ def wiki_signalement_traite(ident: int, u: dict = Depends(utilisateur), cx: psyc
     return _fiche(r, proprietaire=True)
 
 
+# --- Fusion de fiches (SM-037) : propriétaire seulement ; logique et inventaire dans api/_sm/fusion.py ------------
+
+
+class Fusion(BaseModel):
+    gardee: str = Field(min_length=1, max_length=64)
+    absorbee: str = Field(min_length=1, max_length=64)
+
+
+def _vue_fusion(cx: psycopg.Connection, plan: dict) -> dict:
+    """Prévisualisation : les deux fiches (vue du propriétaire) et ce que la fusion fera."""
+    fiches = {r["ean"]: _fiche(r, proprietaire=True) for r in cx.execute(
+        f"SELECT {COLONNES_FICHE} FROM wiki WHERE ean = ANY(%s)", ([plan["a"]["ean"], plan["b"]["ean"]],))}
+    return {"gardee": fiches[plan["a"]["ean"]], "absorbee": fiches[plan["b"]["ean"]], **fusion.resume(plan)}
+
+
+@router.get("/admin/fusions/apercu")
+def fusion_apercu(
+    gardee: str = Query(max_length=64), absorbee: str = Query(max_length=64),
+    u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion),
+) -> dict:
+    """Ce que la fusion de « absorbee » dans « gardee » fera, sans rien écrire (transaction annulée)."""
+    _reserve_au_proprietaire(u)
+    try:
+        with cx.transaction(force_rollback=True):
+            return _vue_fusion(cx, fusion.planifier(cx, gardee, absorbee))
+    except fusion.FusionImpossible as e:
+        raise HTTPException(e.code, e.detail) from None
+
+
+@router.post("/admin/fusions", status_code=201)
+def fusion_faire(f: Fusion, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
+    """Fusionne B (absorbee) dans A (gardee), en une transaction ; renvoie la ligne du journal et la fiche A."""
+    _reserve_au_proprietaire(u)
+    try:
+        with cx.transaction():
+            j = fusion.fusionner(cx, f.gardee, f.absorbee, maintenant())
+            r = cx.execute(f"SELECT {COLONNES_FICHE} FROM wiki WHERE ean = %s", (j["gardee"],)).fetchone()
+    except fusion.FusionImpossible as e:
+        raise HTTPException(e.code, e.detail) from None
+    return {**j, "fiche": _fiche(r, proprietaire=True)}
+
+
+@router.get("/admin/fusions")
+def fusion_journal(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> list[dict]:
+    """Journal des fusions, la plus récente d'abord (sans les instantanés)."""
+    _reserve_au_proprietaire(u)
+    with cx.transaction():
+        return cx.execute(
+            "SELECT id, gardee, absorbee, resume, cree, annulee, instantane -> 'b' ->> 'nom' AS nom_absorbee, "
+            "(SELECT nom FROM wiki WHERE ean = gardee) AS nom_gardee FROM wiki_fusions ORDER BY id DESC LIMIT 100",
+        ).fetchall()
+
+
+@router.post("/admin/fusions/{fusion_id}/annulation")
+def fusion_annuler(fusion_id: int, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
+    """Annule une fusion si l'état d'avant peut être rétabli exactement ; sinon 409 avec les raisons."""
+    _reserve_au_proprietaire(u)
+    try:
+        with cx.transaction():
+            return fusion.annuler(cx, fusion_id, maintenant())
+    except fusion.FusionImpossible as e:
+        raise HTTPException(e.code, e.detail) from None
+
+
 # --- Boîte de contact : e-mails reçus par Resend, transférés vers la boîte du propriétaire -------------------
 # Resend reçoit tout le courrier de stackmonsters.fr et de mail.stackmonsters.fr (MX) et appelle ce webhook à chaque
 # e-mail (événement email.received). Le webhook ne contient que les métadonnées : le contenu et les pièces
 # jointes sont relus par l'API Receiving, puis l'e-mail est renvoyé à MAIL_TRANSFERT, avec l'adresse du client
 # en « Répondre à ». Route publique, protégée par la signature Svix (RESEND_WEBHOOK_SECRET).
 
-courrier = APIRouter(prefix="/mail")
+courrier = Routeur(prefix="/mail")
 TOLERANCE_WEBHOOK = 300  # secondes d'écart admises sur svix-timestamp (rejeu d'une vieille requête)
 PIECES_JOINTES_MAX = 30 * 1024 * 1024  # au-delà, les pièces jointes ne sont pas recopiées (limite d'envoi 40 Mo)
 
@@ -2795,7 +2750,7 @@ async def mail_entrant(request: Request) -> dict:
 
 # --- tâches planifiées (Vercel Cron) ---------------------------------------------------
 
-taches = APIRouter(prefix="/cron")
+taches = Routeur(prefix="/cron")
 
 
 @taches.get("/purge-comptes")
@@ -2831,6 +2786,48 @@ async def _cache_prive(request: Request, call_next):
     if not any(v.lower() == "authorization" for v in vary):
         reponse.headers["Vary"] = ", ".join([*vary, "Authorization"])
     return reponse
+
+
+# --- CORS : administration dans le Dashboard (SM-038) ------------------------------------------------------------
+# Le Dashboard (autre origine) appelle l'API avec le jeton du compte propriétaire (en-tête Authorization, jamais de
+# cookie) : seules les origines listées dans SM_ADMIN_ORIGINS (séparées par des virgules, adresses exactes) sont
+# autorisées. Aucune origine joker : « * » et toute adresse qui en contient un sont ignorés ; en production, https
+# seulement. Sans la variable : aucune réponse CORS, comme avant. L'autorisation reste celle de chaque route (403).
+ORIGINE_RE = re.compile(r"^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$")
+
+
+def origines_admin() -> tuple[str, ...]:
+    production = os.environ.get("VERCEL_ENV") == "production"
+    origines = []
+    for o in os.environ.get("SM_ADMIN_ORIGINS", "").split(","):
+        o = o.strip().rstrip("/")
+        if ORIGINE_RE.match(o) and (o.startswith("https://") or not production):
+            origines.append(o)
+    return tuple(origines)
+
+
+class CorsAdministration:
+    """CORSMiddleware de Starlette, avec la liste d'origines relue dans l'environnement (une instance par liste)."""
+
+    def __init__(self, app) -> None:  # noqa: ANN001
+        self.app, self._cors = app, {}
+
+    async def __call__(self, scope, receive, send) -> None:  # noqa: ANN001
+        origines = origines_admin() if scope["type"] == "http" else ()
+        if not origines:
+            return await self.app(scope, receive, send)
+        if origines not in self._cors:
+            from starlette.middleware.cors import CORSMiddleware
+
+            self._cors = {origines: CORSMiddleware(
+                self.app, allow_origins=list(origines), allow_credentials=False,
+                allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"],
+                expose_headers=["Retry-After"], max_age=600,
+            )}
+        return await self._cors[origines](scope, receive, send)
+
+
+app.add_middleware(CorsAdministration)
 
 
 @app.exception_handler(RequestValidationError)

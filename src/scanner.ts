@@ -1,6 +1,6 @@
 import { normaliserLecture } from './codeBarres'
 import { LECTURES_CONFIRMATION } from './config'
-import urlSon from './assets/ouverture-canette.wav?url'
+import urlSon from './assets/ouverture-canette.m4a?url'
 import { amorcer } from './animationResultat'
 
 /**
@@ -49,7 +49,7 @@ const scannerVide = (): Scanner => ({
 })
 
 /** Le strict nécessaire d'une piste vidéo : permet les tests avec une piste simulée. */
-export type PisteVideo = {
+type PisteVideo = {
   stop: () => void
   getCapabilities?: () => object
   getSettings?: () => object
@@ -89,7 +89,7 @@ export function lireCapacites(piste: PisteVideo | undefined): Capacites {
  * Réglages appliqués à la piste. Chaque appel les renvoie tous, un par jeu « advanced » : un réglage refusé par la
  * caméra n'empêche pas les autres, et régler le zoom ne fait pas oublier la lampe (applyConstraints remplace tout).
  */
-export function regleur(piste: PisteVideo, capacites: Capacites) {
+function regleur(piste: PisteVideo, capacites: Capacites) {
   const reglages: { focusMode?: string; zoom?: number; torch?: boolean } = {}
   if (capacites.miseAuPoint) reglages.focusMode = 'continuous'
   const appliquer = async () => {
@@ -254,7 +254,7 @@ function preparerRepli() {
  * Hors geste, au mieux : à appeler après l'ouverture de la caméra, qui peut laisser le contexte audio « interrupted »
  * ou « suspended » sur iPhone.
  */
-export function relancerSon() {
+function relancerSon() {
   if (contexteSon) relancer(contexteSon)
 }
 
@@ -306,7 +306,7 @@ export function vibrer() {
 }
 
 /** Une vibration et un bip : appelé une seule fois par lecture confirmée (voir confirmateur). */
-export function retourLecture() {
+function retourLecture() {
   vibrer()
   jouerBip().catch(() => {})
 }

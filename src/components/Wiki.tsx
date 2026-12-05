@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { BookOpen, Flag, Loader2, Plus, Search, SearchCheck, ShieldQuestion, SlidersHorizontal, WifiOff, X } from 'lucide-react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { BookOpen, Flag, Loader2, Plus, SearchCheck, ShieldQuestion, WifiOff } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import { estCodeInterne, normaliserCodeBarres } from '../codeBarres'
 import type { FicheWiki as Fiche, ResultatRechercheWiki, TriWiki } from '../types'
 import FicheWiki from './FicheWiki'
+import BarreFiltres, { type Pastille } from './BarreFiltres'
 import FiltresWiki, { libelleGamme, NOUVEAUTES, SANS_CATEGORIE, TRIS } from './FiltresWiki'
 import PhotoWiki from './PhotoWiki'
 import PropositionWiki from './PropositionWiki'
@@ -30,7 +31,7 @@ function typeCode(ean: string): TypeCode {
  * Catalogue global : toutes les canettes répertoriées, tous comptes confondus. La recherche, les filtres,
  * le tri et la pagination se font côté serveur (le catalogue peut compter beaucoup de fiches).
  */
-export default function Wiki({ surNonAutorise }: Props) {
+function Wiki({ surNonAutorise }: Props) {
   const [resultat, setResultat] = useState<ResultatRechercheWiki | null>(null)
   const [fiches, setFiches] = useState<Fiche[]>([])
   const [erreur, setErreur] = useState(false)
@@ -52,6 +53,21 @@ export default function Wiki({ surNonAutorise }: Props) {
   const [filtresOuverts, setFiltresOuverts] = useState(false)
   const [ouverte, setOuverte] = useState<string | null>(null)
   const requeteEnCours = useRef(0)
+  // Fiches modifiées ici (« Je la cherche », modification, suppression) pendant qu'une recherche était en cours : la
+  // réponse de cette recherche a pu être calculée avant la modification. Elle est corrigée avec ces versions locales
+  // (K-04 : sinon « Je ne la cherche plus » revenait à « Je la cherche »). Clé : EAN d'origine ; null : supprimée.
+  // numero : dernière recherche lancée au moment de la modification (les suivantes la voient déjà).
+  const majLocales = useRef(new Map<string, { numero: number; fiche: Fiche | null }>())
+  const corrigerResultat = (numero: number, recues: Fiche[]): Fiche[] => {
+    if (majLocales.current.size === 0) return recues
+    const corrigees: Fiche[] = []
+    for (const f of recues) {
+      const m = majLocales.current.get(f.ean)
+      if (!m || m.numero < numero) corrigees.push(f)
+      else if (m.fiche) corrigees.push({ ...f, ...m.fiche })
+    }
+    return corrigees
+  }
 
   // La saisie part au serveur après une courte pause, pas à chaque touche.
   useEffect(() => {
@@ -76,8 +92,11 @@ export default function Wiki({ surNonAutorise }: Props) {
           je_cherche: jeChercheSeules, doubles: doublesSeules,
         })
         if (numero !== requeteEnCours.current) return // une recherche plus récente a pris le relais
+        const recues = corrigerResultat(numero, r.fiches)
+        // Les recherches suivantes partiront après toutes les modifications notées : plus rien à corriger.
+        majLocales.current.clear()
         setResultat(r)
-        setFiches((avant) => (page === 1 ? r.fiches : [...avant, ...r.fiches]))
+        setFiches((avant) => (page === 1 ? recues : [...avant, ...recues]))
       } catch (e) {
         if (numero !== requeteEnCours.current) return
         if (e instanceof NonAutorise) surNonAutorise()
@@ -105,7 +124,7 @@ export default function Wiki({ surNonAutorise }: Props) {
     tri !== 'pertinence' && {
       cle: 'tri', libelle: TRIS.find((t) => t.valeur === tri)?.libelle ?? tri, retirer: () => setTri('pertinence'),
     },
-  ].filter((p): p is { cle: string; libelle: string; retirer: () => void } => !!p)
+  ].filter((p): p is Pastille => !!p)
   const effacerFiltres = () => {
     setGamme('')
     setRegion('')
@@ -144,45 +163,15 @@ export default function Wiki({ surNonAutorise }: Props) {
           )}
         </div>
 
-        {/* Recherche et bouton Filtres, collés en haut de l'écran quand on fait défiler. */}
-        <div className="wiki-barre">
-          <label className="collec-recherche wiki-recherche">
-            <Search size={18} />
-            <input
-              value={q}
-              name="recherche-wiki"
-              type="search"
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Nom, saveur, pays, gamme, code"
-              aria-label="Chercher dans le Wiki"
-            />
-          </label>
-          <button
-            className={`wiki-filtres${pastilles.length ? ' actif' : ''}`}
-            aria-haspopup="dialog"
-            aria-label={pastilles.length ? `Filtres, ${pastilles.length} actif${pastilles.length > 1 ? 's' : ''}` : 'Filtres'}
-            onClick={() => setFiltresOuverts(true)}
-          >
-            <SlidersHorizontal size={18} />
-            <span>Filtres</span>
-            {!!pastilles.length && <b>{pastilles.length}</b>}
-          </button>
-        </div>
-        {!!pastilles.length && (
-          <div className="wiki-pastilles" aria-label="Filtres actifs">
-            {pastilles.map((p) => (
-              <button key={p.cle} onClick={p.retirer} aria-label={`Retirer le filtre ${p.libelle}`}>
-                {p.libelle}
-                <X size={14} aria-hidden="true" />
-              </button>
-            ))}
-            {pastilles.length > 1 && (
-              <button className="wiki-pastilles-effacer" onClick={effacerFiltres}>
-                Tout effacer
-              </button>
-            )}
-          </div>
-        )}
+        <BarreFiltres
+          q={q}
+          surSaisie={setQ}
+          nom="recherche-wiki"
+          libelle="Chercher dans le Wiki"
+          pastilles={pastilles}
+          surOuvrirFiltres={() => setFiltresOuverts(true)}
+          surEffacer={effacerFiltres}
+        />
 
         {peutEditer && (resultat?.a_verifier ?? 0) > 0 && (
           <button
@@ -362,10 +351,12 @@ export default function Wiki({ surNonAutorise }: Props) {
           surNonAutorise={surNonAutorise}
           surEnregistree={(eanOriginal, maj) => {
             // Une modification par le propriétaire ne renvoie pas les marques du compte : on garde les précédentes.
+            majLocales.current.set(eanOriginal, { numero: requeteEnCours.current, fiche: maj })
             setFiches((liste) => liste.map((f) => (f.ean === eanOriginal ? { ...f, ...maj } : f)))
             setOuverte(maj.ean)
           }}
           surSupprimee={(ean) => {
+            majLocales.current.set(ean, { numero: requeteEnCours.current, fiche: null })
             setFiches((liste) => liste.filter((f) => f.ean !== ean))
             fermer()
           }}
@@ -374,3 +365,7 @@ export default function Wiki({ surNonAutorise }: Props) {
     </section>
   )
 }
+
+// Mémorisée (P-F-11) : les rendus de App (message temporaire, relectures) ne la recalculent plus si ses props
+// n'ont pas changé.
+export default memo(Wiki)

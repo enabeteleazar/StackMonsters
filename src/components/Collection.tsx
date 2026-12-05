@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronRight, PackageSearch, Search, SearchCheck, SlidersHorizontal, X } from 'lucide-react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { ChevronRight, PackageSearch, SearchCheck } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import type { Canette, FicheWiki as Fiche } from '../types'
+import { sansAccents } from '../categories'
 import FicheWiki from './FicheWiki'
+import BarreFiltres, { type Pastille } from './BarreFiltres'
 import FiltresWiki, { libelleGamme } from './FiltresWiki'
 import PhotoWiki from './PhotoWiki'
 
@@ -25,7 +27,6 @@ const TRIS: { valeur: Tri; libelle: string }[] = [
 type Filtrable = { nom: string; ean: string; flavor?: string; categorie: string; region: string; variante?: string }
 
 /** Chaque mot saisi doit apparaître dans le nom, la saveur, le pays, la gamme ou le code-barres (sans accents). */
-const sansAccents = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 function correspond(c: Filtrable, mots: string[], gamme: string, region: string, variante: string) {
   if (gamme && c.categorie !== gamme) return false
   if (region && c.region !== region) return false
@@ -35,7 +36,7 @@ function correspond(c: Filtrable, mots: string[], gamme: string, region: string,
 }
 
 /** Collection du compte, en liste (photo à gauche, nom à droite), dans l'univers de la landing page. */
-export default function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
+function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   const [q, setQ] = useState('')
   const [tri, setTri] = useState<Tri>('recent')
   const [gamme, setGamme] = useState('')
@@ -95,7 +96,7 @@ export default function Collection({ canettes, surOuvrir, surNonAutorise }: Prop
     region && { cle: 'region', libelle: region, retirer: () => setRegion('') },
     variante && { cle: 'variante', libelle: variante, retirer: () => setVariante('') },
     tri !== 'recent' && { cle: 'tri', libelle: TRIS.find((t) => t.valeur === tri)?.libelle ?? tri, retirer: () => setTri('recent') },
-  ].filter((p): p is { cle: string; libelle: string; retirer: () => void } => !!p)
+  ].filter((p): p is Pastille => !!p)
   const effacerFiltres = () => {
     setGamme('')
     setRegion('')
@@ -130,45 +131,15 @@ export default function Collection({ canettes, surOuvrir, surNonAutorise }: Prop
           </button>
         </div>
 
-        {/* Recherche et bouton Filtres, collés en haut de l'écran quand on fait défiler. */}
-        <div className="wiki-barre">
-          <label className="collec-recherche wiki-recherche">
-            <Search size={18} />
-            <input
-              value={q}
-              name="recherche"
-              type="search"
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Nom, saveur, pays, gamme, code"
-              aria-label="Chercher un nom"
-            />
-          </label>
-          <button
-            className={`wiki-filtres${pastilles.length ? ' actif' : ''}`}
-            aria-haspopup="dialog"
-            aria-label={pastilles.length ? `Filtres, ${pastilles.length} actif${pastilles.length > 1 ? 's' : ''}` : 'Filtres'}
-            onClick={() => setFiltresOuverts(true)}
-          >
-            <SlidersHorizontal size={18} />
-            <span>Filtres</span>
-            {!!pastilles.length && <b>{pastilles.length}</b>}
-          </button>
-        </div>
-        {!!pastilles.length && (
-          <div className="wiki-pastilles" aria-label="Filtres actifs">
-            {pastilles.map((p) => (
-              <button key={p.cle} onClick={p.retirer} aria-label={`Retirer le filtre ${p.libelle}`}>
-                {p.libelle}
-                <X size={14} aria-hidden="true" />
-              </button>
-            ))}
-            {pastilles.length > 1 && (
-              <button className="wiki-pastilles-effacer" onClick={effacerFiltres}>
-                Tout effacer
-              </button>
-            )}
-          </div>
-        )}
+        <BarreFiltres
+          q={q}
+          surSaisie={setQ}
+          nom="recherche"
+          libelle="Chercher un nom"
+          pastilles={pastilles}
+          surOuvrirFiltres={() => setFiltresOuverts(true)}
+          surEffacer={effacerFiltres}
+        />
         {filtresActifs && (
           <p className="wiki-resultats" aria-live="polite">
             {affichees.length} résultat{affichees.length > 1 ? 's' : ''}
@@ -267,3 +238,7 @@ export default function Collection({ canettes, surOuvrir, surNonAutorise }: Prop
     </section>
   )
 }
+
+// Mémorisée (P-F-11) : les rendus de App (message temporaire, relectures) ne la recalculent plus si ses props
+// n'ont pas changé.
+export default memo(Collection)

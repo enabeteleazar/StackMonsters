@@ -299,7 +299,6 @@ body:has(nav.nav-bas) #racine{min-height:100vh}
   text-shadow:0 0 18px rgba(158,232,24,.45)}
 .collec .accueil-public-trait{margin:12px 0 20px}
 
-.collec-outils{position:relative;display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
 .collec-recherche{position:relative;flex:1 1 200px;display:flex;align-items:center}
 .collec-recherche svg{position:absolute;left:16px;color:var(--acide);pointer-events:none}
 .collec-recherche input{min-height:48px;padding:0 16px 0 44px;border-radius:999px;background:#0b0d08;
@@ -404,12 +403,6 @@ body:has(nav.nav-bas) #racine{min-height:100vh}
 
 /* ============ statistiques et confidentialité (même univers ; reprennent les cartes des réglages) ============ */
 .page-note{position:relative;margin:14px 4px 0;color:var(--alu);font-size:13px;line-height:1.55;font-style:italic}
-.stats-tuiles{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.stats-tuile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;text-align:center}
-.stats-tuile svg{color:var(--acide);filter:drop-shadow(0 0 8px rgba(158,232,24,.5))}
-.stats-tuile b{font:700 italic clamp(30px,9vw,42px)/1 var(--display);color:var(--acide);text-shadow:0 0 18px rgba(158,232,24,.45)}
-.stats-tuile span{font:600 10.5px var(--display);text-transform:uppercase;letter-spacing:.1em;color:var(--alu)}
-.stats-actions{margin-top:22px}
 .confid{min-height:100vh;min-height:100dvh}
 .confid-texte{padding:14px 16px;color:var(--alu);font-size:14px;line-height:1.6}
 .confid-texte p{margin:0 0 10px}
@@ -611,6 +604,22 @@ body:has(.consentement) .accueil-public-pied{min-height:calc(var(--consentement-
   overflow-wrap:anywhere}
 .carte-scan p{margin:4px 0 0;color:var(--alu);font-size:13px}
 .carte-scan.succes{border-color:var(--acide);animation:lueur-neon 1.8s ease-out both}
+/* Carte de décision du scan (SM-035) : photo au centre, en grand ; décisions côte à côte, mobile d'abord. */
+.carte-scan-verticale{flex-direction:column;align-items:center;gap:12px;padding:18px 16px 16px;text-align:center}
+.carte-scan-verticale .carte-scan-photo{flex:0 0 auto;width:min(58vw,220px);height:min(58vw,220px);border-radius:var(--r-lg)}
+.carte-scan-verticale .carte-scan-photo img{object-fit:contain}
+.carte-scan-verticale .carte-scan-texte{display:flex;flex-direction:column;align-items:center;width:100%}
+.carte-scan-verticale h3{font-size:21px}
+.carte-scan-verticale p{font-size:14px}
+.carte-scan-details{color:var(--alu);font-size:13px}
+.carte-scan-verticale .scan-badge{align-self:center;margin-top:12px}
+.carte-scan-verticale .scan-quantite{font-family:var(--display);font-size:15px;color:var(--acide-vif);letter-spacing:.04em}
+.actions.actions-carte-scan{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:stretch}
+.actions-carte-scan .btn,.actions-carte-scan .btn.actions-principal{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:15px 10px;line-height:1.15;font-size:16px;letter-spacing:.03em}
+.actions-carte-scan .btn[disabled]{opacity:.6}
+.scan-lien{display:block;margin:14px auto 0;padding:10px;background:none;border:0;color:var(--alu);
+  text-decoration:underline;font-size:13.5px;cursor:pointer}
 @keyframes lueur-neon{
   0%{box-shadow:0 0 0 0 rgba(158,232,24,0)}
   35%{box-shadow:0 0 30px 6px rgba(158,232,24,.55),inset 0 0 18px rgba(198,255,77,.22)}
@@ -627,9 +636,7 @@ body:has(.consentement) .accueil-public-pied{min-height:calc(var(--consentement-
   border:1px solid var(--ligne-vive);color:var(--blanc);font-family:var(--display);font-size:15px;
   text-transform:uppercase;letter-spacing:.04em;cursor:pointer}
 .choix-etat button:active{background:var(--graphite-vif);border-color:var(--acide)}
-.choix-etat button[disabled],.scan-annuler[disabled]{opacity:.5}
-.scan-annuler{display:block;margin:16px auto 0;padding:10px;background:none;border:0;color:var(--alu);
-  text-decoration:underline;font-size:13.5px;cursor:pointer}
+.choix-etat button[disabled]{opacity:.5}
 .scan-inconnu{text-align:center;padding:36px 6px 8px}
 .scan-inconnu svg{color:var(--trouvaille)}
 .scan-inconnu h2{margin:12px 0 8px;font-family:var(--impact);font-size:36px;letter-spacing:.02em;color:var(--blanc)}
@@ -708,10 +715,6 @@ body:has(.consentement) .accueil-public-pied{min-height:calc(var(--consentement-
 .badge-possede{background:rgba(158,232,24,.16);color:var(--acide-vif);border:1px solid rgba(158,232,24,.4)}
 .badge-nouveau{background:rgba(255,122,47,.18);color:var(--trouvaille);border:1px solid rgba(255,122,47,.4)}
 
-.meta-grille{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
-.meta-item{background:var(--graphite);border:1px solid var(--ligne);border-radius:var(--r-md);padding:11px 13px}
-.meta-item span{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--alu);margin-bottom:3px}
-.meta-item b{font-family:var(--display);font-size:14.5px;font-weight:600;text-transform:none}
 .champs{display:grid;gap:14px;margin:18px 0}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 /* Petit écran : les deux listes l'une sous l'autre, pour que leur texte ne soit pas coupé. */
@@ -762,13 +765,6 @@ body:has(.consentement) .accueil-public-pied{min-height:calc(var(--consentement-
 /* ============ wiki (catalogue partagé) ============ */
 .photo-wiki{position:relative;flex:1;align-self:stretch;min-width:0;display:flex;align-items:center;justify-content:center}
 .photo-wiki img{position:absolute;inset:0}
-.fiche-description{margin:4px 0 18px}
-.fiche-description .etiquette{
-  display:block;font-family:var(--display);text-transform:uppercase;letter-spacing:.09em;
-  font-size:11px;color:var(--alu);font-weight:600;margin-bottom:8px;
-}
-.fiche-description p{margin:0;font-size:15px;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere}
-.fiche-description .fiche-description-vide{color:var(--alu-sombre);font-style:italic}
 
 .vide{color:var(--alu);font-size:14px;padding:40px 0;text-align:center;display:flex;
   flex-direction:column;align-items:center;gap:10px}
@@ -840,7 +836,6 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
   box-shadow:0 0 16px -4px rgba(158,232,24,.6)}
 .verdict .photo-hero .badge-etat{z-index:3}
 .verdict .ph-vide{color:var(--alu)}
-.verdict .fiche-description .fiche-description-vide{color:var(--alu)}
 
 .verdict .bandeau-info{position:relative}
 .verdict .bandeau-info .ean{font-family:var(--mono);color:var(--acide);opacity:.85}
@@ -864,19 +859,9 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
 .verdict .badge{border-radius:999px}
 .verdict .badge-possede{background:var(--acide);color:#0A0C07;border-color:var(--acide);box-shadow:0 0 14px rgba(158,232,24,.5)}
 
-/* Toutes les cases ont la même taille : deux colonnes égales, toutes les lignes à la hauteur de la plus haute. */
-.verdict .meta-grille{gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr}
-.verdict .meta-item{display:flex;flex-direction:column;justify-content:center;min-width:0}
-.verdict .meta-item b{overflow-wrap:anywhere}
-/* Case Saveur : en premier, sur toute la largeur. */
-.verdict .meta-item-large{grid-column:1/-1}
-.verdict .meta-item,.verdict .fiche-description,.verdict .carte-scan,.verdict .suggestions-wiki{
+.verdict .carte-scan,.verdict .suggestions-wiki{
   border:1px solid rgba(158,232,24,.22);border-radius:16px;
   background:linear-gradient(170deg,rgba(23,26,20,.92),rgba(8,9,6,.92));box-shadow:0 0 22px -12px rgba(158,232,24,.55)}
-.verdict .meta-item span{font:600 10.5px var(--display);text-transform:uppercase;letter-spacing:.12em;color:var(--alu)}
-.verdict .meta-item b{font:700 italic 16px var(--display);color:var(--blanc)}
-.verdict .fiche-description{padding:14px 16px}
-.verdict .fiche-description .etiquette{color:var(--acide)}
 
 /* Champs des formulaires d'ajout et de modification. */
 .verdict .champs label,.verdict label{font:600 11px var(--display);text-transform:uppercase;letter-spacing:.12em;color:var(--alu)}
@@ -1011,7 +996,7 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
   border:1px solid var(--ligne)}
 .fiche-wiki .fiche-saveur{margin:16px 0 10px}
 .fiche-wiki .fiche-infos{margin:0 0 16px;padding-bottom:4px}
-/* Titres « Saveur » et « Informations » : même style que celui de la description (.verdict .fiche-description .etiquette). */
+/* Titres « Saveur » et « Informations » : même style que celui de la description (ancien titre de la description de fiche). */
 .fiche-wiki .fiche-saveur .etiquette,.fiche-wiki .fiche-infos .etiquette{display:block;margin-bottom:8px;
   font-family:var(--display);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.09em;color:var(--acide)}
 .fiche-wiki .fiche-saveur b{font-family:var(--display);font-size:15px;font-weight:600;overflow-wrap:anywhere}
@@ -1162,36 +1147,10 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
   color:var(--blanc);font:inherit;resize:vertical}
 .conversation-signalement-actions{display:flex;flex-wrap:wrap;gap:8px}
 .conversation-signalement-actions .btn{flex:1 1 140px;min-height:42px}
-.signalement-membre{display:flex;flex-direction:column;gap:8px}
-.signalement-membre-tete{margin:0}
-.signalement-membre-detail{margin:0;font-style:italic}
-.signalement-membre-fil{max-height:260px;padding:8px 0;border-radius:12px}
 
-/* ============ administration (propriétaire) ============ */
+/* ============ Réglages : Nouveautés et lien vers l'administration (Dashboard, SM-038) ============ */
 .reglages-admin{margin-top:18px}
-.admin-onglets{margin-bottom:12px}
-.admin-onglets button{padding:0 6px;font-size:11px;letter-spacing:.04em}
-.admin-section{position:relative;display:flex;flex-direction:column;gap:10px}
-/* Dans une colonne, la recherche ne s'étire pas en hauteur (flex prévu pour une rangée). */
-.admin-section .collec-recherche{flex:none;margin:0}
-.admin-section .wiki-resultats{margin:0}
-.admin-section .echanges-liste{gap:8px}
-.admin-compte{display:flex;flex-direction:column;gap:4px;padding:12px 14px}
-.admin-compte.bloque{border-color:rgba(255,77,77,.45)}
-.admin-compte .sous{margin:0;font-size:12.5px;line-height:1.35}
-.admin-compte-tete b{font-size:14.5px}
-.admin-compte .echange-notif-actions{margin-top:4px}
-.admin-compte .echange-notif-actions .btn{min-height:38px;font-size:13px}
-.admin-compte-tete{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.admin-compte-tete b{overflow-wrap:anywhere;margin-right:auto}
-.admin-pastille{padding:2px 8px;border-radius:999px;border:1px solid rgba(158,232,24,.5);color:var(--acide);
-  font:600 10.5px var(--display);text-transform:uppercase;letter-spacing:.06em}
-.admin-pastille.danger{border-color:rgba(255,77,77,.55);color:#ff8a8a}
-.admin-fiches .reglages-titre{display:flex;align-items:center;gap:6px}
-.admin-message{width:100%;padding:12px 14px;border-radius:16px;border:1.5px solid rgba(158,232,24,.35);background:#0b0d08;
-  color:var(--blanc);font:inherit;resize:vertical}
-.admin-compteur{margin:-6px 0 0;text-align:right}
-.admin-annonce-texte{margin:0 0 4px;white-space:pre-wrap;overflow-wrap:anywhere}
+a.accueil-co-secondaire{text-decoration:none}
 
 /* ============ message du propriétaire (popup à l'ouverture) ============ */
 .annonce-fond{display:flex;align-items:center;justify-content:center;padding:18px;z-index:60;
@@ -1216,14 +1175,6 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
 .annonce-icone-petite{flex:0 0 40px;width:40px;height:40px;margin:4px 0 0 4px}
 .annonce-notif-titre{margin:0!important;font:600 11px var(--display)!important;text-transform:uppercase;letter-spacing:.08em;color:var(--acide)}
 .annonce-notif-texte{white-space:pre-wrap;overflow-wrap:anywhere}
-.admin-titre{font:600 15px var(--display);letter-spacing:.03em;resize:none}
-.admin-message:not(.admin-titre){min-height:220px}
-.admin-annonce-titre{margin:0 0 2px;font:600 14px var(--display);text-transform:uppercase;letter-spacing:.05em;color:var(--acide)}
-.admin-accueil{margin-top:18px;padding-top:18px;border-top:1px solid rgba(158,232,24,.18)}
-.admin-message.admin-accueil-texte{min-height:140px}
-.admin-accueil-actif{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
-.admin-accueil-actif input{width:22px;height:22px;accent-color:var(--acide,#9ee818)}
-.admin-test-resultat{margin:0;padding:10px 14px;border-radius:14px;border:1px solid rgba(158,232,24,.35);font-size:14px;line-height:1.45}
 
 /* ============ animation de validation du scan : Badge (#51, voir src/badge.ts et src/animationResultat.ts) ============ */
 /* Calque fixe au-dessus de tout, sans pointeur ; seuls transform et opacity sont animés (sauf le tracé de la coche).

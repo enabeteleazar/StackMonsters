@@ -24,6 +24,9 @@ self.addEventListener('activate', (e) => {
   )
 })
 
+const estCoquille = (u, res) =>
+  (u.pathname === '/' || u.pathname === '/index.html') && (res.headers.get('content-type') || '').startsWith('text/html')
+
 const garder = (nom, req, res) => {
   if (res.ok) {
     const copie = res.clone()
@@ -98,14 +101,17 @@ self.addEventListener('fetch', (e) => {
     return
   }
 
-  // Page : réseau d'abord (mises à jour), cache en secours.
+  // Page : réseau d'abord (mises à jour), cache en secours. Seule la page de l'appli (« / », en HTML) remplace la
+  // coquille hors ligne : ouvrir /robots.txt, /sitemap.xml ou /maintenance.html ne doit pas l'écraser (K-01).
   if (r.mode === 'navigate') {
-    e.respondWith(fetch(r).then((res) => garder(V, '/', res)).catch(() => caches.match('/')))
+    e.respondWith(fetch(r).then((res) => (estCoquille(u, res) ? garder(V, '/', res) : res)).catch(() => caches.match('/')))
     return
   }
 
-  // Fichiers du build et coquille : cache d'abord, renouvelé à chaque déploiement.
-  e.respondWith(caches.match(r).then((m) => m || fetch(r).then((res) => garder(V, r, res))))
+  // Fichiers du build et coquille : cache d'abord, renouvelé à chaque déploiement. ignoreVary : un fichier du build
+  // porte son empreinte dans son nom, sa copie vaut pour toute requête. Sans cela, une réponse « Vary: Origin » (vite
+  // preview) préchargée sans en-tête Origin ne servait pas l'import() d'un écran chargé à la demande (P-F-04).
+  e.respondWith(caches.match(r, { ignoreVary: true }).then((m) => m || fetch(r).then((res) => garder(V, r, res))))
 })
 
 // Notifications : message du propriétaire à tous (voir « Administration » dans le README).

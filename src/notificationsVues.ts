@@ -1,8 +1,16 @@
-import type { EtatEchanges } from './types'
-import { texteNotification } from './components/Echanges'
+import { lire, ecrire } from './stockage'
+import type { EtatEchanges, NotificationEchange } from './types'
+
+/** Texte d'une notification d'échange (popup et écran Échanges, chargé à la demande). */
+export function texteNotification(n: NotificationEchange) {
+  const nom = n.fiche.nom || 'cette canette'
+  if (n.role === 'chercheur' && n.statut === 'signalee') return `Un collectionneur a ${nom} en double.`
+  if (n.role === 'chercheur') return `Demande envoyée pour ${nom}. En attente de sa réponse.`
+  return `Un collectionneur est intéressé par ton double de ${nom}.`
+}
 
 /** Notification d'échange à montrer en popup : une clé unique par étape (une nouvelle étape = nouvelle popup). */
-export type NotificationAMontrer = { cle: string; texte: string }
+type NotificationAMontrer = { cle: string; texte: string }
 
 /** Notifications qui attendent ce compte : réponse à une mise en relation, ou validation de l'échange par l'autre. */
 export function notificationsAMontrer(etat: EtatEchanges): NotificationAMontrer[] {
@@ -24,19 +32,16 @@ const cle = (email: string) => `sm-notifs-vues:${email}`
 
 export function popupsVues(email: string): Set<string> {
   try {
-    return new Set(JSON.parse(localStorage.getItem(cle(email)) ?? '[]') as string[])
+    return new Set(JSON.parse(lire(cle(email)) ?? '[]') as string[])
   } catch {
+    // valeur illisible
     return new Set()
   }
 }
 
 export function marquerPopupVue(email: string, id: string): void {
-  try {
-    const vues = [...popupsVues(email), id].slice(-300)
-    localStorage.setItem(cle(email), JSON.stringify(vues))
-  } catch {
-    // stockage indisponible (navigation privée) : la popup pourra revenir, sans gravité
-  }
+  // Stockage indisponible (navigation privée) : la popup pourra revenir, sans gravité.
+  ecrire(cle(email), JSON.stringify([...popupsVues(email), id].slice(-300)))
 }
 
 /** Compte supprimé : efface de l'appareil toutes les clés locales qui contiennent son adresse

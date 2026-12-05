@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Bell, Cpu, Database, Eraser, Lock, Radio, Repeat2, ShieldCheck, Sparkles, UserCog, Trash2, UserRound } from 'lucide-react'
 import { api, ErreurAPI, jeton, NonAutorise } from '../api'
-import { CONTACT } from '../config'
+import { CONTACT, URL_ADMINISTRATION } from '../config'
 import { consentement, definirConsentement, EVENEMENT_CONSENTEMENT } from '../suivi'
 import { moteurNatif } from '../scanner'
 import { activerNotifications, desactiverNotifications, notificationsActives, notificationsPossibles } from '../notifications'
@@ -13,8 +13,6 @@ type Props = {
   emailUtilisateur: string
   joignable: boolean
   surVerrouiller: () => void
-  /** Propriétaire : page Administration (comptes, fiches, membres signalés, message à tous). */
-  surAdministration: () => void
   /** Page Nouveautés (CHANGELOG.md) ; « admin » : la rubrique Coulisses y est montrée (statut donné par le serveur). */
   surNouveautes: (admin: boolean) => void
   /** Nombre de canettes de la collection (pour la confirmation du vidage). */
@@ -28,12 +26,12 @@ type Props = {
 
 
 export default function Settings({
-  emailUtilisateur, joignable, surVerrouiller, surAdministration, surNouveautes, nbCanettes, surCollectionVidee, surPreferencesChangees,
+  emailUtilisateur, joignable, surVerrouiller, surNouveautes, nbCanettes, surCollectionVidee, surPreferencesChangees,
   surSuppressionDemandee,
 }: Props) {
   const [sante, setSante] = useState<{ status: string; version: string; references: number } | null>(null)
 
-  // Seul le propriétaire (OWNER_EMAIL) obtient une réponse : sinon l'API répond 403 et le bouton reste caché.
+  // Statut de propriétaire (OWNER_EMAIL), donné par le serveur (/auth/moi) : sinon le bouton reste caché.
   // null tant que le serveur n'a pas répondu : le bouton de suppression n'apparaît qu'une fois la réponse connue
   // (sinon il s'affichait puis disparaissait pour le propriétaire, dont le compte ne peut pas être supprimé).
   const [proprietaire, setProprietaire] = useState<boolean | null>(null)
@@ -104,8 +102,24 @@ export default function Settings({
   // Partage des doubles (réglage du compte) : null tant que le serveur n'a pas répondu.
   const [partage, setPartage] = useState<boolean | null>(null)
   const [partageOccupe, setPartageOccupe] = useState(false)
+  // Une seule requête (P-F-02) : /auth/moi donne le partage des doubles, le statut de propriétaire, la version du
+  // service et le nombre de canettes (avant : /auth/moi, /health et /stats). Sans réponse (hors ligne…) : on ne
+  // sait pas, rien n'est affiché.
   useEffect(() => {
-    api.moi().then((m) => setPartage(m.partage_doubles ?? true)).catch(() => setPartage(null))
+    api
+      .moi()
+      .then((m) => {
+        setPartage(m.partage_doubles ?? true)
+        setProprietaire(m.proprietaire ?? null)
+        setSante(m.version !== undefined && m.references !== undefined
+          ? { status: 'ok', version: m.version, references: m.references }
+          : null)
+      })
+      .catch(() => {
+        setPartage(null)
+        setSante(null)
+        setProprietaire(null)
+      })
   }, [joignable])
 
   const basculerPartage = async () => {
@@ -154,15 +168,6 @@ export default function Settings({
       setNotifsOccupe(false)
     }
   }
-
-  useEffect(() => {
-    api.sante().then(setSante).catch(() => setSante(null))
-    api
-      .stats()
-      .then(() => setProprietaire(true))
-      // 403 : compte ordinaire. Autre erreur (hors ligne…) : on ne sait pas, rien n'est affiché.
-      .catch((e) => setProprietaire(e instanceof ErreurAPI && e.status === 403 ? false : null))
-  }, [joignable])
 
   return (
     <section className="collec reglages">
@@ -221,12 +226,13 @@ export default function Settings({
             <Sparkles size={18} />
             Nouveautés
           </button>
-          {/* Administration : réservée au propriétaire (OWNER_EMAIL). */}
+          {/* Administration : réservée au propriétaire (OWNER_EMAIL), dans le Dashboard (SM-038). Le lien seul ne donne
+              aucun droit : le Dashboard demande la connexion du compte propriétaire et l'API refuse tout autre compte. */}
           {proprietaire === true && (
-            <button className="accueil-co-secondaire" onClick={surAdministration}>
+            <a className="accueil-co-secondaire" href={URL_ADMINISTRATION} target="_blank" rel="noopener noreferrer">
               <UserCog size={18} />
               Administration
-            </button>
+            </a>
           )}
         </div>
 

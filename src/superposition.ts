@@ -8,7 +8,7 @@
  * le cadre de visée est donc encore à l'écran et sert de point de départ (cadreDeVisee), gardé pour la suite.
  */
 
-export function mouvementReduit() {
+function mouvementReduit() {
   try {
     return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
   } catch {
@@ -20,12 +20,12 @@ export function mouvementReduit() {
 export type Rect = { x: number; y: number; largeur: number; hauteur: number }
 
 /** Marge avant de retirer l'élément, une fois l'animation finie. */
-export const MARGE = 80
+const MARGE = 80
 
 const largeurEcran = () => (typeof window !== 'undefined' && window.innerWidth) || 390
 const hauteurEcran = () => (typeof window !== 'undefined' && window.innerHeight) || 844
 
-export function rectDe(el: Element | null | undefined): Rect | null {
+function rectDe(el: Element | null | undefined): Rect | null {
   try {
     const r = el?.getBoundingClientRect?.()
     if (!r || r.width <= 0 || r.height <= 0) return null
@@ -50,10 +50,10 @@ export function cadreDeVisee(): Rect {
 export const centreDe = (r: Rect) => ({ x: r.x + r.largeur / 2, y: r.y + r.hauteur / 2 })
 
 /** Durées d'une animation (ms) : jouée normalement, et en mouvement réduit. */
-export type Durees = { normale: number; reduite: number }
+type Durees = { normale: number; reduite: number }
 
 /** Joueur d'animation : le jouer renvoie l'élément posé (ou null) ; `arreter` le retire, en fondu bref si demandé. */
-export type Joueur<O> = ((options?: O) => HTMLElement | null) & { arreter: (fondu?: boolean) => void }
+type Joueur<O> = ((options?: O) => HTMLElement | null) & { arreter: (fondu?: boolean) => void }
 
 /** Durée du fondu de sortie quand une animation est arrêtée avant sa fin (amorce remplacée par le résultat). */
 export const DUREE_SORTIE = 160

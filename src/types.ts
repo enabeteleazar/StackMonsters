@@ -162,42 +162,16 @@ export const MOTIFS_SIGNALEMENT_MEMBRE = [
   'Autre',
 ] as const
 
-/** Signalement d'un membre, vu par le propriétaire (jamais d'adresse : « auteur » ou « signale »). */
-export type SignalementMembre = {
-  id: number
-  motif: string
-  detail: string
-  cree: string
-  canette: string
-  membre_signale: number
-  signalements_du_membre: number
-  messages: { de: 'auteur' | 'signale'; texte: string; cree: string }[]
-}
-
 export type EtatEchanges = {
   notifications: NotificationEchange[]
   conversations: ConversationEchange[]
   /** Messages du service à tous (déjà montrés en popup), du plus récent au plus ancien. */
   annonces: { id: number; titre: string; texte: string; cree: number }[]
+  /** Dernier message du service pas encore vu par ce compte, à montrer en popup (null : aucun). */
+  annonce?: { id: number; titre: string; texte: string; cree: number } | null
   /** Pastille : notifications à traiter + messages non lus. */
   non_lus: number
 }
 
 export type MessageEchange = { id: number; de_moi: boolean; texte: string; cree: string }
 
-/** Compte vu par le propriétaire (Administration). Dates en secondes depuis 1970, sauf bloque (ISO). */
-export type CompteAdmin = {
-  id: number
-  email: string
-  cree: number
-  /** Date du blocage ; null si le compte n'est pas bloqué. */
-  bloque: string | null
-  canettes: number
-  /** Signalements reçus dans la messagerie. */
-  signalements: number
-  proprietaire: boolean
-  /** Dernière activité approximative ; null sans session ouverte. */
-  activite: number | null
-  /** Suppression demandée par le membre (#3) : date de l'effacement définitif (ISO 8601) ; null sinon. */
-  suppression_prevue_le?: string | null
-}

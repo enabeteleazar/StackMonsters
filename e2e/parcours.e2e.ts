@@ -1,53 +1,18 @@
 import { devices, expect, test, type Browser, type Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
+import {
+  administration, avecCle, capture, codes, DASHBOARD, ean13, fermerInvitation, nav, onglet, PROPRIETAIRE, PWA,
+  saisirCodeDeConnexion, unique,
+} from './aides'
 
-const JOURNAL_API = 'e2e-results/api.log' // écrit par le serveur d'API (playwright.config.ts)
-const PROPRIETAIRE = 'proprietaire-e2e@example.com'
-let compteur = 0
-const unique = () => `${Date.now()}${++compteur}`
 const email = () => `e2e-${unique()}@example.com`
-
-function avecCle(corps: string): string {
-  const total = [...corps].reverse().reduce((s, c, i) => s + Number(c) * (i % 2 === 0 ? 3 : 1), 0)
-  return `${corps}${(10 - (total % 10)) % 10}`
-}
-const ean13 = () => avecCle(`20${unique().slice(-10).padStart(10, '0')}`)
 const codeReel = () => avecCle(`3${unique().slice(-11).padStart(11, '0')}`) // hors préfixe interne 20
 const upcA = () => avecCle(`2${unique().slice(-10).padStart(10, '0')}`)
-
-const codes = (adresse: string) =>
-  [...readFileSync(JOURNAL_API, 'utf8').matchAll(new RegExp(`code de connexion pour ${adresse} : (\\d{6})`, 'g'))].map(
-    (m) => m[1],
-  )
-
-/** Connexion par code, jusqu'au clic sur « Se connecter » (sans présumer de l'écran qui suit). */
-async function saisirCodeDeConnexion(page: Page, adresse: string) {
-  const avant = codes(adresse).length
-  await page.goto('/')
-  await page.getByRole('button', { name: 'C’est parti' }).click()
-  await page.fill('#f-email', adresse)
-  await page.getByRole('button', { name: 'Recevoir le code' }).click()
-  await page.waitForSelector('#f-code')
-  await expect.poll(() => codes(adresse).length).toBeGreaterThan(avant)
-  await page.fill('#f-code', codes(adresse).at(-1)!)
-  await page.getByRole('button', { name: 'Se connecter' }).click()
-}
-
-/** Invitation à installer l'appli (première connexion sur cet appareil) : refermée pour la suite du parcours. */
-async function fermerInvitation(page: Page) {
-  // Elle attend la réponse du message d'accueil (#34) : on lui laisse un court instant pour apparaître.
-  const invitation = page.getByRole('dialog', { name: /Installe StackMonsters/ })
-  await invitation.waitFor({ timeout: 1500 }).catch(() => {})
-  if (await invitation.isVisible()) await invitation.getByRole('button', { name: /Compris|Plus tard/ }).click()
-}
 
 async function connecter(page: Page, adresse: string) {
   await saisirCodeDeConnexion(page, adresse)
   await expect(nav(page, 'Réglages')).toBeVisible()
   await fermerInvitation(page)
 }
-
-const nav = (page: Page, nom: string) => page.locator('nav.nav-bas').getByRole('button', { name: nom })
 
 async function saisirCode(page: Page, code: string) {
   await nav(page, 'Accueil').click()
@@ -66,9 +31,95 @@ async function ajouterParCode(page: Page, code: string, nom: string) {
   await expect(page.getByText('Ajoutée à ta collection · Pleine')).toBeVisible()
 }
 
+/** Carte de décision du scan (SM-035) : rien n'est écrit tant qu'aucun « Ajouter… » n'est appuyé. */
+const carteScan = (page: Page) => page.getByRole('dialog', { name: 'Résultat du scan' }).locator('.carte-scan-verticale')
+
+/** Canette déjà possédée : la carte l'indique sans rien ajouter, « Ajouter quand même » compte un exemplaire. */
+async function ajouterUnExemplaire(page: Page, code: string, nom: string | RegExp, total: number) {
+  await saisirCode(page, code)
+  const avant = total - 1
+  await expect(carteScan(page).getByText('Déjà dans ta collection')).toBeVisible()
+  await expect(carteScan(page).getByText(`${avant} exemplaire${avant > 1 ? 's' : ''}`, { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Ajouter quand même' }).click()
+  await expect(
+    page.getByText(typeof nom === 'string' ? `Exemplaire ajouté · ${nom} × ${total}` : new RegExp(`^Exemplaire ajouté · .* × ${total}$`)),
+  ).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Résultat du scan' })).toHaveCount(0)
+}
+
+/** Quantité enregistrée côté serveur pour le compte de cette page (0 : absente de sa collection). */
+async function nbEnBase(page: Page, ean: string) {
+  const jeton = await page.evaluate(() => localStorage.getItem('canstack-jeton') ?? '')
+  const r = await page.request.get(`/api/cans/${ean}`, { headers: { Authorization: `Bearer ${jeton}` } })
+  if (r.status() === 404) return 0
+  expect(r.ok()).toBe(true)
+  return ((await r.json()) as { nb: number }).nb
+}
+
+/** Requêtes d'écriture de la page sur la collection (méthode, chemin et paramètres). */
+function ecritures(page: Page) {
+  const liste: string[] = []
+  page.on('request', (r) => {
+    const u = new URL(r.url())
+    if (u.pathname.startsWith('/api/cans') && r.method() !== 'GET') liste.push(`${r.method()} ${u.pathname}${u.search}`)
+  })
+  return liste
+}
+
 async function nouvellePage(browser: Browser) {
   return (await browser.newContext()).newPage()
 }
+
+/** Saisit une recherche dans le Wiki et attend la réponse du serveur pour cette saisie. */
+async function rechercherDansLeWiki(page: Page, texte: string) {
+  const reponse = page.waitForResponse(
+    (r) => new URL(r.url()).pathname.endsWith('/wiki/recherche') && new URL(r.url()).searchParams.get('q') === texte,
+  )
+  await page.getByLabel('Chercher dans le Wiki').fill(texte)
+  await reponse
+}
+
+test('wiki : une réponse de recherche en retard n’efface pas « Je la cherche » (K-04)', async ({ page, browser }) => {
+  const marque = unique()
+  const nom = `Retard ${marque}`
+  await connecter(page, email()) // la canette existe dans le Wiki, chez un autre membre
+  await ajouterParCode(page, ean13(), nom)
+
+  const autre = await nouvellePage(browser)
+  await connecter(autre, email())
+  await nav(autre, 'Wiki').click()
+  await rechercherDansLeWiki(autre, nom)
+
+  // Recherche suivante (qui trouve toujours la canette) : sa réponse est calculée maintenant par le serveur, donc
+  // avant « Je la cherche », mais rendue au navigateur seulement après. C'est le cas d'un réseau lent.
+  let calculee!: () => void
+  const reponseCalculee = new Promise<void>((r) => (calculee = r))
+  let relacher!: () => void
+  const relache = new Promise<void>((r) => (relacher = r))
+  await autre.route(
+    (u) => u.pathname.endsWith('/wiki/recherche') && u.searchParams.get('q') === marque,
+    async (route) => {
+      const reponse = await route.fetch()
+      calculee()
+      await relache
+      await route.fulfill({ response: reponse })
+    },
+  )
+  const tardive = autre.waitForResponse((r) => new URL(r.url()).searchParams.get('q') === marque)
+  await autre.getByLabel('Chercher dans le Wiki').fill(marque)
+  await reponseCalculee
+
+  await autre.locator('.wiki-grille').getByText(nom).click()
+  await autre.getByRole('button', { name: 'Je la cherche' }).click()
+  await expect(autre.getByRole('button', { name: 'Je ne la cherche plus' })).toBeVisible()
+
+  relacher()
+  await tardive
+  // Le navigateur a reçu la réponse ; on laisse à l'appli le temps de la lire et de l'afficher.
+  await autre.waitForTimeout(500)
+  await expect(autre.getByRole('button', { name: 'Je ne la cherche plus' })).toBeVisible()
+  await expect(autre.getByRole('button', { name: 'Je la cherche', exact: true })).toHaveCount(0)
+})
 
 test('un code UPC-A est enregistré sur 13 chiffres et survit au rechargement', async ({ page }) => {
   const code = upcA()
@@ -354,8 +405,7 @@ test('échanges : les doubles d’un membre sont partagés d’office, un autre 
   const code = ean13()
   await connecter(page, email())
   await ajouterParCode(page, code, nom)
-  await saisirCode(page, code) // déjà possédée : double ajouté d'office, 2 exemplaires
-  await expect(page.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
+  await ajouterUnExemplaire(page, code, nom, 2) // déjà possédée : 2e exemplaire ajouté volontairement
   await nav(page, 'Collection').click()
   await page.getByRole('button', { name: nom }).click()
   // Aucun bouton par canette : le double est partagé d'office (Réglages, activé par défaut).
@@ -419,46 +469,217 @@ test('la politique de confidentialité est accessible sans compte', async ({ pag
   await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
 })
 
-test('scan : canette inconnue, puis présente dans le Wiki, puis déjà possédée', async ({ page, browser }) => {
+test('scan (SM-035) : carte sans écriture, Ignorer, ajout, déjà possédée, 2e exemplaire volontaire', async ({ page, browser }) => {
   const code = ean13()
+  const variante = ean13()
   const nom = `Scannée ${unique()}`
   await connecter(page, email())
   await saisirCode(page, code)
   await expect(page.getByText('Canette inconnue')).toBeVisible()
   await page.getByRole('button', { name: 'Fermer' }).click()
-  await ajouterParCode(page, code, nom)
+  // Fiche avec photo, pour les captures (la photo est publiée dans le Wiki).
+  await saisirCode(page, code)
+  await page.getByRole('button', { name: 'Ajouter au Wiki' }).click()
+  await page.fill('#s-nom', `${nom} Ultra`)
+  await page.getByLabel('Prendre une photo de la canette').setInputFiles('public/images/monster-mega-detouree.webp')
+  await expect(page.locator('.photo-zone img')).toBeVisible()
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).click()
+  await expect(page.getByText('Facultatif : ta canette est déjà enregistrée.')).toBeVisible()
+  await page.getByRole('button', { name: 'Terminé' }).click()
+  await expect(page.getByText(`Ajoutée à ta collection · ${nom} Ultra`)).toBeVisible()
+  await ajouterParCode(page, variante, `${nom} Zero`) // cas 10 : autre variante, autre code
+  expect(await nbEnBase(page, code)).toBe(1)
 
-  // Un autre compte scanne le même code : ajout immédiat, lueur de succès, choix de l'état.
+  // Un autre compte scanne le même code (cas 9 : même produit, deux collections).
   const autre = await nouvellePage(browser)
+  const ecrites = ecritures(autre)
   await connecter(autre, email())
-  await saisirCode(autre, code)
-  await expect(autre.locator('.carte-scan.succes')).toBeVisible()
-  await expect(autre.getByText(nom)).toBeVisible()
-  await autre.getByRole('button', { name: 'Vide', exact: true }).click()
-  await expect(autre.getByText('Ajoutée à ta collection · Vide')).toBeVisible()
 
-  // Nouveau scan : le double s'ajoute tout seul, une notification le dit.
+  // Cas A : carte de la fiche, rien n'est enregistré à la lecture.
   await saisirCode(autre, code)
-  await expect(autre.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
+  const carte = carteScan(autre)
+  await expect(carte.getByText(`${nom} Ultra`)).toBeVisible()
+  await expect(carte.getByText('Monster · Ultra')).toBeVisible()
+  await expect(carte.locator('img')).toBeVisible()
+  await expect(carte.getByText('Déjà dans ta collection')).toHaveCount(0)
+  await expect(autre.getByRole('button', { name: 'Ajouter', exact: true })).toBeVisible()
+  await expect(autre.locator('.anim-badge, .anim-amorce')).toHaveCount(0)
+  await expect(autre.locator('.toast')).toHaveCount(0, { timeout: 10_000 }) // capture sans notification
+  await capture(autre, 'sm035-cas-A-nouvelle')
+  expect(ecrites).toEqual([])
+  expect(await nbEnBase(autre, code)).toBe(0)
+
+  // Cas 4 : « Ignorer » ferme sans aucune écriture.
+  await autre.getByRole('button', { name: 'Ignorer' }).click()
   await expect(autre.getByRole('dialog', { name: 'Résultat du scan' })).toHaveCount(0)
+  expect(ecrites).toEqual([])
+  expect(await nbEnBase(autre, code)).toBe(0)
+
+  // Cas 1 : « Ajouter », puis l'état est facultatif (« Terminé »).
+  await saisirCode(autre, code)
+  await autre.getByRole('button', { name: 'Ajouter', exact: true }).click()
+  await expect(autre.locator('.carte-scan.succes')).toBeVisible()
+  await autre.getByRole('button', { name: 'Terminé' }).click()
+  await expect(autre.getByText(`Ajoutée à ta collection · ${nom} Ultra`)).toBeVisible()
+  await expect(nav(autre, 'Accueil')).toBeVisible() // retour à l'accueil, le scanner reste à portée
+  await expect(autre.getByRole('button', { name: 'Scan canette' })).toBeVisible()
+  expect(ecrites).toEqual(['PUT /api/cans?nouvelle=1'])
+  expect(await nbEnBase(autre, code)).toBe(1)
+
+  // Cas 2 : déjà possédée : badge, nombre d'exemplaires, aucune écriture au scan.
+  await saisirCode(autre, code)
+  await expect(carte.getByText('Déjà dans ta collection')).toBeVisible()
+  await expect(carte.getByText('1 exemplaire', { exact: true })).toBeVisible()
+  await expect(autre.getByRole('button', { name: 'Ajouter quand même' })).toBeVisible()
+  await expect(autre.locator('.toast')).toHaveCount(0, { timeout: 10_000 }) // capture sans notification
+  await capture(autre, 'sm035-cas-B-possedee')
+  await autre.getByRole('button', { name: 'Ignorer' }).click()
+  expect(ecrites).toEqual(['PUT /api/cans?nouvelle=1'])
+  expect(await nbEnBase(autre, code)).toBe(1)
+
+  // Cas 3 : deuxième exemplaire volontaire.
+  await ajouterUnExemplaire(autre, code, `${nom} Ultra`, 2)
+  expect(ecrites).toEqual(['PUT /api/cans?nouvelle=1', `PATCH /api/cans/${code}/nb`])
+  expect(await nbEnBase(autre, code)).toBe(2)
   await nav(autre, 'Collection').click()
-  await autre.getByRole('button', { name: nom }).click()
+  await autre.getByRole('button', { name: `${nom} Ultra` }).click()
   await expect(autre.locator('.fiche-infos div').filter({ hasText: 'Quantité' })).toContainText('2')
+  await autre.getByRole('button', { name: 'Fermer' }).first().click()
+
+  // Cas 10 : l'autre variante (autre code) n'est pas prise pour la canette possédée.
+  await saisirCode(autre, variante)
+  await expect(carte.getByText(`${nom} Zero`)).toBeVisible()
+  await expect(carte.getByText('Déjà dans ta collection')).toHaveCount(0)
+  await autre.getByRole('button', { name: 'Ignorer' }).click()
+
+  // Cas 8 : code inexploitable (refusé à la saisie) ou absent du Wiki : rien n'est ajouté.
+  await nav(autre, 'Accueil').click()
+  await autre.getByRole('button', { name: 'Scan canette' }).click()
+  await autre.getByLabel('Code saisi à la main').fill('12345')
+  await expect(autre.getByRole('button', { name: 'OK', exact: true })).toBeDisabled()
+  await autre.getByLabel('Code saisi à la main').fill(ean13())
+  await autre.getByRole('button', { name: 'OK', exact: true }).click()
+  await expect(autre.getByText('Canette inconnue')).toBeVisible()
+  await autre.getByRole('button', { name: 'Fermer' }).click()
+
+  // Cas 9 : la collection du premier compte n'a pas bougé.
+  expect(ecrites).toEqual(['PUT /api/cans?nouvelle=1', `PATCH /api/cans/${code}/nb`])
+  expect(await nbEnBase(page, code)).toBe(1)
+  expect(await nbEnBase(autre, variante)).toBe(0)
 })
 
-test('scan : l’ajout automatique depuis le Wiki peut être annulé', async ({ page, browser }) => {
+test('scan (SM-035) : appuis multiples sur « Ajouter » ou « Ajouter quand même » : un seul ajout', async ({ page, browser }) => {
   const code = ean13()
-  const nom = `Annulée ${unique()}`
+  const nom = `Rafale ${unique()}`
+  await connecter(page, email())
+  await ajouterParCode(page, code, nom)
+
+  const autre = await nouvellePage(browser)
+  const ecrites = ecritures(autre)
+  await connecter(autre, email())
+  // Réponse lente : les appuis suivants arrivent pendant la requête.
+  await autre.route(/\/api\/cans/, async (route) => {
+    if (route.request().method() !== 'GET') await new Promise((r) => setTimeout(r, 600))
+    await route.continue()
+  })
+
+  // Trois appuis dans la même tâche, avant tout rendu : seul le verrou synchrone peut les écarter.
+  await saisirCode(autre, code)
+  await autre.getByRole('button', { name: 'Ajouter', exact: true }).evaluate((b: HTMLButtonElement) => {
+    b.click()
+    b.click()
+    b.click()
+  })
+  await autre.getByRole('button', { name: 'Terminé' }).click()
+  await expect(autre.getByText(`Ajoutée à ta collection · ${nom}`)).toBeVisible()
+  expect(ecrites).toEqual(['PUT /api/cans?nouvelle=1'])
+  expect(await nbEnBase(autre, code)).toBe(1)
+
+  await saisirCode(autre, code)
+  const bouton = autre.getByRole('button', { name: 'Ajouter quand même' })
+  await bouton.evaluate((b: HTMLButtonElement) => {
+    b.click()
+    b.click()
+  })
+  await bouton.dblclick({ force: true }).catch(() => undefined) // l'écran peut déjà être fermé
+  await expect(autre.getByText(`Exemplaire ajouté · ${nom} × 2`)).toBeVisible()
+  expect(ecrites).toEqual(['PUT /api/cans?nouvelle=1', `PATCH /api/cans/${code}/nb`])
+  expect(await nbEnBase(autre, code)).toBe(2)
+})
+
+test('scan (SM-035) : quantité changée ailleurs, la carte est relue sans rien ajouter', async ({ page, browser }) => {
+  const code = ean13()
+  const nom = `Ailleurs ${unique()}`
   await connecter(page, email())
   await ajouterParCode(page, code, nom)
 
   const autre = await nouvellePage(browser)
   await connecter(autre, email())
   await saisirCode(autre, code)
-  await autre.getByRole('button', { name: 'Annuler l’ajout' }).click()
-  await expect(autre.getByText('Ajout annulé')).toBeVisible()
-  await nav(autre, 'Collection').click()
-  await expect(autre.getByText(nom)).toHaveCount(0)
+  await autre.getByRole('button', { name: 'Ajouter', exact: true }).click()
+  await autre.getByRole('button', { name: 'Terminé' }).click()
+  // La carte affiche 1 exemplaire ; pendant ce temps, un autre appareil du même compte en ajoute un.
+  await saisirCode(autre, code)
+  await expect(carteScan(autre).getByText('1 exemplaire', { exact: true })).toBeVisible()
+  const jeton = await autre.evaluate(() => localStorage.getItem('canstack-jeton') ?? '')
+  const r = await autre.request.patch(`/api/cans/${code}/nb`, {
+    headers: { Authorization: `Bearer ${jeton}` }, data: { delta: 1 },
+  })
+  expect(r.ok()).toBe(true)
+
+  // « Ajouter quand même » sur une quantité périmée : 409, rien n'est ajouté, la carte montre 2 exemplaires.
+  await autre.getByRole('button', { name: 'Ajouter quand même' }).click()
+  await expect(autre.getByText('Le nombre d’exemplaires a changé entre-temps : rien n’a été ajouté.', { exact: false })).toBeVisible()
+  await expect(carteScan(autre).getByText('2 exemplaires', { exact: true })).toBeVisible()
+  expect(await nbEnBase(autre, code)).toBe(2)
+  // Nouvelle décision, sur la quantité à jour : un exemplaire de plus, exactement.
+  await autre.getByRole('button', { name: 'Ajouter quand même' }).click()
+  await expect(autre.getByText(`Exemplaire ajouté · ${nom} × 3`)).toBeVisible()
+  expect(await nbEnBase(autre, code)).toBe(3)
+  expect(await nbEnBase(page, code)).toBe(1)
+})
+
+test('formulaire complet (SM-036) : canette arrivée entre-temps, rien n’est écrasé, la fiche existante s’ouvre', async ({ page }) => {
+  const code = ean13()
+  const nom = `Formulaire ${unique()}`
+  await connecter(page, email())
+  const ecrites = ecritures(page)
+  // Code inconnu : formulaire complet ouvert, la liste locale ne contient pas encore la canette.
+  await saisirCode(page, code)
+  await page.getByRole('button', { name: 'Formulaire complet' }).click()
+  await page.fill('#f-nom', nom)
+  await page.fill('#f-notes', 'saisie dans le formulaire')
+
+  // Pendant ce temps, un autre appareil du même compte l'ajoute avec sa quantité, son état et ses notes.
+  const jeton = await page.evaluate(() => localStorage.getItem('canstack-jeton') ?? '')
+  const r = await page.request.put('/api/cans', {
+    headers: { Authorization: `Bearer ${jeton}` },
+    data: { ean: code, nom, nb: 3, etat: 'Pleine', notes: 'ajoutée ailleurs', ajout: new Date().toISOString() },
+  })
+  expect(r.ok()).toBe(true)
+
+  // Création refusée (409) : une phrase, rien d'écrasé, proposition d'ouvrir la canette existante.
+  await page.getByRole('button', { name: 'Ajouter à la collection' }).click()
+  const alerte = page.getByRole('alert').filter({ hasText: 'Tu as déjà cette canette dans ta collection' })
+  await expect(alerte).toBeVisible()
+  await expect(page.getByText('Fiche enregistrée')).toHaveCount(0)
+  expect(ecrites).toEqual(['PUT /api/cans?nouvelle=1'])
+  expect(await nbEnBase(page, code)).toBe(3)
+  await capture(page, 'sm036-formulaire-deja-possedee')
+
+  await alerte.getByRole('button', { name: 'Ouvrir ma canette' }).click()
+  await expect(page.locator('.fiche-infos div', { hasText: 'Quantité' })).toContainText('3')
+  await expect(page.locator('.fiche-infos div', { hasText: 'État' })).toContainText('Pleine')
+  await expect(page.getByText('ajoutée ailleurs')).toBeVisible()
+  await capture(page, 'sm036-fiche-existante')
+
+  // Modification volontaire depuis la fiche : inchangée (PUT sans « nouvelle », mise à jour complète).
+  await page.getByRole('button', { name: 'Modifier la fiche' }).click()
+  await page.fill('#f-nb', '2')
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect(page.getByText('Fiche enregistrée')).toBeVisible()
+  expect(ecrites).toEqual(['PUT /api/cans?nouvelle=1', 'PUT /api/cans'])
+  expect(await nbEnBase(page, code)).toBe(2)
 })
 
 /**
@@ -544,16 +765,26 @@ test('animation de scan (#51) : badge du bon cas après l’amorce, rien pour un
   const autre = await nouvellePage(browser)
   await cameraSimulee(autre)
   await connecter(autre, email())
+  const ecrites = ecritures(autre)
   await scannerCode(autre, code)
-  await expect(autre.getByText(nom)).toBeVisible()
+  await expect(carteScan(autre).getByText(nom)).toBeVisible()
+  // SM-035 : le badge est joué à l'affichage de la carte ; il annonce la lecture, rien n'est encore ajouté.
   await verifierBadge(autre, 'nouvelle')
+  expect(ecrites).toEqual([])
+  await autre.getByRole('button', { name: 'Ajouter', exact: true }).click()
   await autre.getByRole('button', { name: 'Vide', exact: true }).click()
   await expect(autre.getByText('Ajoutée à ta collection · Vide')).toBeVisible()
 
+  // Cas 5 : lecture répétée (le lecteur simulé renvoie le code en boucle) : un seul écran, aucune écriture.
+  ecrites.length = 0
   await scannerCode(autre, code)
-  await expect(autre.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
-  // Le doublon ferme aussitôt l'écran de résultat (simple notification) : seul le badge est vérifié.
-  await verifierBadge(autre, 'doublon', false)
+  await expect(carteScan(autre).getByText('Déjà dans ta collection')).toBeVisible()
+  await verifierBadge(autre, 'doublon')
+  await expect(autre.getByRole('dialog', { name: 'Résultat du scan' })).toHaveCount(1)
+  expect((await poses(autre)).filter((x) => x.classe.startsWith('verdict'))).toHaveLength(1)
+  expect(ecrites).toEqual([])
+  expect(await nbEnBase(autre, code)).toBe(1)
+  await autre.getByRole('button', { name: 'Ignorer' }).click()
 
   // Saisie manuelle : ni amorce ni badge.
   await autre.evaluate(() => ((window as unknown as Record<string, unknown>).__poses = []))
@@ -596,14 +827,17 @@ test('un scan donne son vrai code-barres à une fiche du Wiki qui n’en avait p
   await autre.fill('#s-nom', nom.slice(0, 12))
   await autre.getByRole('button', { name: 'Associer ce code-barres' }).click()
   await expect(autre.getByText('Code-barres associé')).toBeVisible()
+  // L'association n'ajoute rien : la carte est proposée, l'ajout reste une décision.
+  await expect(carteScan(autre).getByText(nom)).toBeVisible()
+  expect(await nbEnBase(autre, reel)).toBe(0)
+  await autre.getByRole('button', { name: 'Ajouter', exact: true }).click()
   await autre.getByRole('button', { name: 'Pleine', exact: true }).click()
 
   await nav(autre, 'Wiki').click()
   await autre.getByText(nom).click()
   await expect(autre.locator('.bandeau-info .ean')).toHaveCount(0) // codes réservés au propriétaire
   await autre.getByRole('button', { name: 'Fermer' }).click()
-  await saisirCode(autre, reel)
-  await expect(autre.getByText(/^Double ajouté · .* × 2$/)).toBeVisible()
+  await ajouterUnExemplaire(autre, reel, /./, 2)
   // Le premier collectionneur a suivi : sa canette porte maintenant le vrai code.
   await nav(page, 'Collection').click()
   await page.reload()
@@ -626,16 +860,16 @@ test('un second code-barres rejoint une fiche qui a déjà un vrai code', async 
   await autre.getByRole('button', { name: 'Ajouter au Wiki' }).click()
   await autre.fill('#s-nom', `Monster ${nom} 500ml`) // la marque et le volume ne gênent pas la correspondance
   await autre.getByRole('button', { name: 'Associer ce code-barres' }).click()
+  await autre.getByRole('button', { name: 'Ajouter', exact: true }).click()
   await autre.getByRole('button', { name: 'Vide', exact: true }).click()
 
   await nav(autre, 'Wiki').click()
   await autre.getByText(nom).click()
   await expect(autre.locator('.bandeau-info .ean')).toHaveCount(0) // codes réservés au propriétaire
   await expect(autre.locator('.autre-code')).toHaveCount(0)
-  // Un nouveau scan du second code retrouve la canette déjà possédée.
+  // Un nouveau scan du second code retrouve la canette déjà possédée (sous son code principal).
   await autre.getByRole('button', { name: 'Fermer' }).click()
-  await saisirCode(autre, second)
-  await expect(autre.getByText(/^Double ajouté · .* × 2$/)).toBeVisible()
+  await ajouterUnExemplaire(autre, second, /./, 2)
 })
 
 test('collection : recherche, panneau Filtres et pastilles, comme le Wiki', async ({ page }) => {
@@ -668,13 +902,12 @@ test('échanges : mise en relation, double accord, puis messagerie', async ({ pa
   const code = ean13()
   await connecter(page, email()) // possesseur
   await ajouterParCode(page, code, nom)
-  await saisirCode(page, code) // 2 exemplaires
-  await expect(page.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
+  await ajouterUnExemplaire(page, code, nom, 2) // 2 exemplaires
 
   const autre = await nouvellePage(browser) // chercheur
   await connecter(autre, email())
   await nav(autre, 'Wiki').click()
-  await autre.getByLabel('Chercher dans le Wiki').fill(nom)
+  await rechercherDansLeWiki(autre, nom) // liste filtrée reçue avant le clic (K-04)
   await autre.locator('.wiki-grille').getByText(nom).click()
   await autre.getByRole('button', { name: 'Je la cherche' }).click()
   await expect(autre.getByRole('button', { name: 'Je ne la cherche plus' })).toBeVisible()
@@ -744,8 +977,7 @@ test('fiche en cours de vérification : mention pour les membres, refus qui masq
   const possesseur = await nouvellePage(browser) // un membre : sa fiche reste en attente
   await connecter(possesseur, email())
   await ajouterParCode(possesseur, code, nom)
-  await saisirCode(possesseur, code) // 2 exemplaires
-  await expect(possesseur.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
+  await ajouterUnExemplaire(possesseur, code, nom, 2) // 2 exemplaires
 
   // Un autre membre voit la mention sur la carte et sur la fiche, et peut quand même la chercher.
   const chercheur = await nouvellePage(browser)
@@ -791,13 +1023,12 @@ test('échanges : signaler un membre ferme la conversation, le propriétaire l�
   const code = ean13()
   await connecter(page, email())
   await ajouterParCode(page, code, nom)
-  await saisirCode(page, code)
-  await expect(page.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
+  await ajouterUnExemplaire(page, code, nom, 2)
 
   const autre = await nouvellePage(browser)
   await connecter(autre, email())
   await nav(autre, 'Wiki').click()
-  await autre.getByLabel('Chercher dans le Wiki').fill(nom)
+  await rechercherDansLeWiki(autre, nom) // liste filtrée reçue avant le clic (K-04)
   await autre.locator('.wiki-grille').getByText(nom).click()
   await autre.getByRole('button', { name: 'Je la cherche' }).click()
   await expect(autre.getByRole('button', { name: 'Je ne la cherche plus' })).toBeVisible()
@@ -822,16 +1053,15 @@ test('échanges : signaler un membre ferme la conversation, le propriétaire l�
   await expect(autre.getByLabel('Ton message')).toHaveCount(0)
   await expect(page.getByText('Conversation fermée après un signalement.')).toBeVisible({ timeout: 10_000 })
 
-  // Le propriétaire voit le signalement et la conversation, puis le marque traité.
+  // Le propriétaire voit le signalement et la conversation dans l'administration du Dashboard, puis le marque traité.
+  if (!DASHBOARD) return
   const proprio = await nouvellePage(browser)
-  await connecter(proprio, PROPRIETAIRE)
-  await nav(proprio, 'Réglages').click()
-  await proprio.getByRole('button', { name: 'Administration' }).click()
-  await proprio.getByRole('tab', { name: 'Membres' }).click()
-  const carte = proprio.locator('.signalement-membre').filter({ hasText: nom })
+  await administration(proprio)
+  await onglet(proprio, 'Membres')
+  const carte = proprio.locator('.adm-signalement-membre').filter({ hasText: nom })
   await expect(carte).toContainText('Arnaque ou tentative de vente')
   await expect(carte).toContainText('« veut vendre »')
-  await expect(carte.locator('.bulle')).toContainText('Je te la vends 20 €')
+  await expect(carte.locator('.adm-bulle')).toContainText('Je te la vends 20 €')
   await carte.getByRole('button', { name: 'Marquer comme traité' }).click()
   await expect(carte).toHaveCount(0)
 })
@@ -842,13 +1072,12 @@ test('un membre visé par un signalement en cours ne peut pas supprimer son comp
   const adresse = email()
   await connecter(page, adresse) // le membre qui sera signalé
   await ajouterParCode(page, code, nom)
-  await saisirCode(page, code)
-  await expect(page.getByText(`Double ajouté · ${nom} × 2`)).toBeVisible()
+  await ajouterUnExemplaire(page, code, nom, 2)
 
   const autre = await nouvellePage(browser)
   await connecter(autre, email())
   await nav(autre, 'Wiki').click()
-  await autre.getByLabel('Chercher dans le Wiki').fill(nom)
+  await rechercherDansLeWiki(autre, nom) // liste filtrée reçue avant le clic (K-04)
   await autre.locator('.wiki-grille').getByText(nom).click()
   await autre.getByRole('button', { name: 'Je la cherche' }).click()
   await expect(autre.getByRole('button', { name: 'Je ne la cherche plus' })).toBeVisible()
@@ -880,20 +1109,39 @@ test('un membre visé par un signalement en cours ne peut pas supprimer son comp
   await expect(nav(page, 'Réglages')).toBeVisible() // toujours connecté : rien n'a été supprimé
 })
 
-test('administration : bloquer un compte, puis message à tous en popup', async ({ page, browser }) => {
-  const membre = email()
+test('le bouton Administration du propriétaire ouvre l’administration du Dashboard', async ({ page, browser }) => {
+  // Un compte ordinaire n'a pas le bouton (ni lien) Administration.
   const autre = await nouvellePage(browser)
-  await connecter(autre, membre)
-
-  // Un compte ordinaire n'a pas le bouton Administration.
+  await connecter(autre, email())
   await nav(autre, 'Réglages').click()
+  await expect(autre.getByRole('button', { name: 'Nouveautés', exact: true })).toBeVisible()
+  await expect(autre.getByRole('link', { name: 'Administration' })).toHaveCount(0)
   await expect(autre.getByRole('button', { name: 'Administration' })).toHaveCount(0)
 
   await connecter(page, PROPRIETAIRE)
   await nav(page, 'Réglages').click()
-  await page.getByRole('button', { name: 'Administration' }).click()
+  const lien = page.getByRole('link', { name: 'Administration' })
+  await expect(lien).toHaveAttribute('href', 'http://127.0.0.1:5291/administration')
+  await expect(lien).toHaveAttribute('target', '_blank')
+  await expect(lien).toHaveAttribute('rel', /noopener/)
+  await capture(page, 'sm038-reglages-lien-administration')
+  // Plus aucune administration dans l'appli : ni page, ni onglets.
+  await expect(page.getByRole('tab', { name: 'Comptes' })).toHaveCount(0)
+  if (!DASHBOARD) return
+  const [dashboard] = await Promise.all([page.context().waitForEvent('page'), lien.click()])
+  await expect(dashboard).toHaveURL('http://127.0.0.1:5291/administration')
+  await expect(dashboard.getByRole('heading', { name: 'Connexion du propriétaire' })).toBeVisible()
+})
+
+test('administration : bloquer un compte, puis message à tous en popup', async ({ page, browser }) => {
+  test.skip(!DASHBOARD, 'Dashboard absent (SM_DASHBOARD_DIR)')
+  const membre = email()
+  const autre = await nouvellePage(browser)
+  await connecter(autre, membre)
+
+  await administration(page)
   await page.getByLabel('Chercher une adresse').fill(membre)
-  const carte = page.locator('.admin-compte').filter({ hasText: membre })
+  const carte = page.locator('.adm-carte').filter({ hasText: membre })
   page.once('dialog', (d) => d.accept())
   await carte.getByRole('button', { name: 'Bloquer' }).click()
   await expect(carte.getByText('Bloqué', { exact: true })).toBeVisible()
@@ -904,18 +1152,20 @@ test('administration : bloquer un compte, puis message à tous en popup', async 
   await expect(carte.getByText('Bloqué', { exact: true })).toHaveCount(0)
 
   // Fiches signalées et proposées : listées dans l'onglet Fiches.
-  await page.getByRole('tab', { name: 'Fiches' }).click()
+  await onglet(page, 'Fiches')
   await expect(page.getByRole('heading', { name: /Fiches signalées/ })).toBeVisible()
   await expect(page.getByRole('heading', { name: /Fiches proposées, à vérifier/ })).toBeVisible()
 
   // Message à tous : popup une seule fois à l'ouverture de l'appli (pas pour l'auteur).
   const texte = `Nouvelle saison ${unique()} !`
-  await page.getByRole('tab', { name: 'Message' }).click()
+  await onglet(page, 'Message')
   await page.getByLabel('Message à tous les membres').fill(texte)
   page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Envoyer à tous' }).click()
-  await expect(page.locator('.admin-annonce-texte').first()).toHaveText(texte)
-  await page.reload()
+  await expect(page.locator('.adm-annonce .adm-texte').first()).toHaveText(texte)
+  // L'auteur (le propriétaire) ne voit pas la popup dans l'appli.
+  await connecter(page, PROPRIETAIRE)
+  await page.waitForTimeout(800)
   await expect(page.getByRole('dialog', { name: 'Message de StackMonsters' })).toHaveCount(0)
 
   await connecter(autre, membre)
@@ -932,21 +1182,20 @@ test('administration : bloquer un compte, puis message à tous en popup', async 
 })
 
 test('message à tous : la popup s’affiche aussi à la réception, appli déjà ouverte', async ({ page, browser }) => {
+  test.skip(!DASHBOARD, 'Dashboard absent (SM_DASHBOARD_DIR)')
   const autre = await nouvellePage(browser)
   await connecter(autre, email()) // appli ouverte, aucun message
   await expect(autre.getByRole('dialog', { name: 'Message de StackMonsters' })).toHaveCount(0)
 
   const texte = `En direct ${unique()}`
-  await connecter(page, PROPRIETAIRE)
-  await nav(page, 'Réglages').click()
-  await page.getByRole('button', { name: 'Administration' }).click()
-  await page.getByRole('tab', { name: 'Message' }).click()
-  await page.getByLabel('Titre du message').fill('Info du jour')
+  await administration(page)
+  await onglet(page, 'Message')
+  await page.getByLabel('Titre du message', { exact: true }).fill('Info du jour')
   await page.getByLabel('Message à tous les membres').fill(texte)
   page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Envoyer à tous' }).click()
-  await expect(page.locator('.admin-annonce-texte').first()).toHaveText(texte)
-  await expect(page.locator('.admin-annonce-titre').first()).toHaveText('Info du jour')
+  await expect(page.locator('.adm-annonce .adm-texte').first()).toHaveText(texte)
+  await expect(page.locator('.adm-annonce b').first()).toHaveText('Info du jour')
 
   // Sans recharger : l'appli relit les messages (retour au premier plan ici ; chaque minute, ou dès la
   // réception d'une notification système, sur un vrai appareil).
@@ -958,16 +1207,15 @@ test('message à tous : la popup s’affiche aussi à la réception, appli déj�
 })
 
 test('administration : notification de test vers ses propres appareils, rien chez les membres', async ({ page, browser }) => {
+  test.skip(!DASHBOARD, 'Dashboard absent (SM_DASHBOARD_DIR)')
   // Le membre existe et a l'appli ouverte AVANT le clic : un message créé à ce moment-là lui serait montré
   // (même mécanisme que le parcours « la popup s'affiche aussi à la réception »).
   const membre = await nouvellePage(browser)
   await connecter(membre, email())
   await expect(nav(membre, 'Accueil')).toBeVisible()
 
-  await connecter(page, PROPRIETAIRE)
-  await nav(page, 'Réglages').click()
-  await page.getByRole('button', { name: 'Administration' }).click()
-  await page.getByRole('tab', { name: 'Message' }).click()
+  await administration(page)
+  await onglet(page, 'Message')
   await page.getByRole('button', { name: 'M’envoyer une notification de test' }).click()
   // Le serveur de test n'a pas de clés VAPID : le résultat le dit, sans rien envoyer. (Le cas « aucun appareil
   // abonné sur ce compte » et les envois réels sont couverts par les tests de l'API.)
@@ -988,7 +1236,7 @@ test('administration : notification de test vers ses propres appareils, rien che
 /** Page Nouveautés, ouverte depuis les réglages (contenu de CHANGELOG.md). */
 async function ouvrirNouveautes(page: Page) {
   await nav(page, 'Réglages').click()
-  // Statut d'administrateur connu des réglages (réponse de /api/stats) avant d'ouvrir la page.
+  // Statut d'administrateur connu des réglages (réponse de /api/auth/moi) avant d'ouvrir la page.
   await expect(page.getByRole('button', { name: 'Se déconnecter', exact: true })).toBeVisible()
   await page.waitForLoadState('networkidle')
   await page.getByRole('button', { name: 'Nouveautés', exact: true }).click()
@@ -999,8 +1247,14 @@ test('nouveautés : visibles par un membre sans la rubrique Coulisses, que l’a
   const membre = await nouvellePage(browser)
   await connecter(membre, email())
   await ouvrirNouveautes(membre)
-  await expect(membre.getByRole('heading', { level: 2, name: 'Version 0.7.2' })).toBeVisible()
-  await expect(membre.getByRole('heading', { level: 4, name: 'Lampe' })).toBeVisible()
+  // Dernière version publiée (0.7.3, 07/12/2026) dépliée en tête ; la 0.7.2 passe dans les versions précédentes.
+  await expect(membre.getByRole('heading', { level: 2, name: 'Version 0.7.3' })).toBeVisible()
+  await expect(membre.getByRole('heading', { level: 4, name: "Plus d'ajout automatique au scan" })).toBeVisible()
+  await expect(membre.getByText(/Administration déplacée|Fusion de fiches/)).toHaveCount(0)
+  const v072 = membre.locator('details').filter({ hasText: 'Version 0.7.2' })
+  await expect(v072.getByRole('heading', { level: 4, name: 'Lampe' })).toBeHidden()
+  await v072.locator('summary').click()
+  await expect(v072.getByRole('heading', { level: 4, name: 'Lampe' })).toBeVisible()
   // Compatibilité iOS : « à savoir », visible par tous.
   const ios = membre.locator('.nv-carte').filter({ hasText: 'iOS 16.4' })
   await expect(ios).toBeVisible()
@@ -1019,20 +1273,25 @@ test('nouveautés : visibles par un membre sans la rubrique Coulisses, que l’a
 
   await connecter(page, PROPRIETAIRE)
   await ouvrirNouveautes(page)
-  const coulisses = page.getByRole('region', { name: '0.7.2 — Coulisses (sans effet visible)' })
+  const coulisses = page.getByRole('region', { name: '0.7.3 — Coulisses (sans effet visible)' })
   await expect(coulisses).toBeVisible()
   await expect(coulisses.getByText('Admin seulement')).toBeVisible()
   await expect(coulisses.locator('.nv-carte')).toHaveCount(3)
-  await expect(coulisses.getByText(/Notification de test réservée/)).toBeVisible()
+  await expect(coulisses.getByRole('heading', { level: 4, name: 'Administration déplacée' })).toBeVisible()
+  await expect(coulisses.getByRole('heading', { level: 4, name: 'Fusion de fiches du Wiki' })).toBeVisible()
+  // Coulisses de la 0.7.2 : présentes dans sa version repliée.
+  await page.locator('details').filter({ hasText: 'Version 0.7.2' }).locator('summary').click()
+  const coulisses072 = page.getByRole('region', { name: '0.7.2 — Coulisses (sans effet visible)' })
+  await expect(coulisses072.locator('.nv-carte')).toHaveCount(3)
+  await expect(coulisses072.getByText(/Notification de test réservée/)).toBeVisible()
 })
 
 // Dernier du fichier : tant qu'il est actif, le message d'accueil s'affiche à chaque nouveau compte.
 test('message d’accueil : désactivé par défaut, puis une seule fois pour un nouveau compte', async ({ page, browser }) => {
   test.setTimeout(60_000)
-  await connecter(page, PROPRIETAIRE)
-  await nav(page, 'Réglages').click()
-  await page.getByRole('button', { name: 'Administration' }).click()
-  await page.getByRole('tab', { name: 'Message' }).click()
+  test.skip(!DASHBOARD, 'Dashboard absent (SM_DASHBOARD_DIR)')
+  await administration(page)
+  await onglet(page, 'Message')
   const interrupteur = page.getByRole('switch')
   await expect(interrupteur).not.toBeChecked() // désactivé par défaut, texte provisoire
   await expect(page.getByText('Texte provisoire, jamais enregistré.', { exact: false })).toBeVisible()
@@ -1077,7 +1336,6 @@ test('message d’accueil : désactivé par défaut, puis une seule fois pour un
 })
 
 // PWA hors ligne (#38) : appli construite comme en production, service worker actif (playwright.config.ts, port 5274).
-const PWA = 'http://127.0.0.1:5274'
 
 /** Attend que le service worker contrôle la page : sans lui, rien n'est gardé hors ligne. */
 async function activerServiceWorker(page: Page) {
@@ -1123,6 +1381,28 @@ const empreinteDuJeton = (page: Page) =>
 test.describe('PWA hors ligne : cache privé isolé par compte (#38)', () => {
   test.use({ baseURL: PWA })
 
+  test('ouvrir /robots.txt ou /sitemap.xml ne remplace pas l’appli hors ligne (K-01)', async ({ page }) => {
+    await activerServiceWorker(page)
+    // Rechargement en ligne sous le service worker (comme rechargerEnLigne) : les fichiers du build sont gardés tels
+    // que la page les demande ; ceux du préchargement ne suffisent pas sous vite preview (en-tête Vary: Origin).
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
+    // Dernières pages ouvertes en ligne : deux fichiers qui ne sont pas l'appli (navigation, comme un lien).
+    await page.goto('/robots.txt')
+    await page.goto('/sitemap.xml')
+    // La coquille gardée hors ligne est toujours la page de l'appli.
+    const coquille = await page.evaluate(async () => {
+      const r = await caches.match('/')
+      return r ? { type: r.headers.get('content-type') ?? '', debut: (await r.text()).slice(0, 200) } : null
+    })
+    expect(coquille?.type).toMatch(/^text\/html/)
+    expect(coquille?.debut).toMatch(/<!doctype html>/i)
+    await page.context().setOffline(true)
+    await page.goto('/')
+    await expect(page.getByRole('button', { name: 'C’est parti' })).toBeVisible()
+    await page.context().setOffline(false)
+  })
+
   test('compte A puis déconnexion puis compte B : hors ligne, aucune donnée de A', async ({ page }) => {
     const nomA = `Privée A ${unique()}`
     const nomB = `Privée B ${unique()}`
@@ -1159,8 +1439,8 @@ test.describe('PWA hors ligne : cache privé isolé par compte (#38)', () => {
     await rechargerHorsLigne(page)
     await nav(page, 'Réglages').click()
     await page.getByRole('button', { name: 'Nouveautés', exact: true }).click()
-    await expect(page.getByRole('heading', { level: 2, name: 'Version 0.7.2' })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 4, name: 'Lampe' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Version 0.7.3' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 4, name: "Plus d'ajout automatique au scan" })).toBeVisible()
     await expect(page.getByText(/Coulisses/)).toHaveCount(0)
     await page.context().setOffline(false)
   })

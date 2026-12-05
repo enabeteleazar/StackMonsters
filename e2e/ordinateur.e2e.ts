@@ -1,12 +1,9 @@
-// Recette 0.7.1 (SM-020) : ordinateur 1366×768 (Chromium desktop). L'appli y affiche volontairement l'écran
-// « Site développé pour mobile » ; on vérifie cet écran, la confidentialité, et qu'une session ouverte n'y expose rien.
+// Ordinateur 1366×768 (Chromium desktop), non-régressions de la recette 0.7.1 (SM-020 ; ex-recette-071-ordinateur.e2e.ts,
+// I-35). Profil desktop-1366, avec SM_E2E_ORDINATEUR=1 (le nom du fichier doit finir par ordinateur.e2e.ts).
+// L'appli y affiche volontairement l'écran « Site développé pour mobile » ; on vérifie cet écran, la confidentialité, et qu'une session ouverte n'y expose rien.
 import { expect, request as requete, test, type Page } from '@playwright/test'
-import { mkdirSync, readFileSync } from 'node:fs'
-
-const PREUVES = process.env.RECETTE_PREUVES ?? 'e2e-results/recette-preuves'
-mkdirSync(PREUVES, { recursive: true })
-const capture = (page: Page, nom: string) =>
-  page.screenshot({ path: `${PREUVES}/${test.info().project.name}-${nom}.png`, fullPage: true })
+import { readFileSync } from 'node:fs'
+import { capture } from './aides'
 
 function erreursConsole(page: Page) {
   const erreurs: string[] = []

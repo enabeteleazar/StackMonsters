@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, Home, LayoutGrid, MessagesSquare, ScanLine, Settings2 } from 'lucide-react'
-import { avecDelai } from './delai'
-import { api, jeton, NonAutorise, renouvelerJeton } from './api'
+import { avecDelai, reessayer } from './delai'
+import { api, ErreurAPI, jeton, NonAutorise, renouvelerJeton } from './api'
 import AccueilPublic from './components/AccueilPublic'
 import Acces from './components/Acces'
 import HorsLigne from './components/HorsLigne'
@@ -9,26 +9,27 @@ import InvitationInstallation from './components/InvitationInstallation'
 import Camera from './components/Camera'
 import { preparerSon } from './scanner'
 import Collection from './components/Collection'
-import Confidentialite from './components/Confidentialite'
 import Dashboard from './components/Dashboard'
-import Echanges from './components/Echanges'
 import ResultatScan from './components/ResultatScan'
 import { viderPhotos } from './components/PhotoWiki'
 import Settings from './components/Settings'
 import SuppressionProgrammee from './components/SuppressionProgrammee'
-import Administration from './components/Administration'
 import Annonce from './components/Annonce'
 import PopupEchange from './components/PopupEchange'
 import { marquerPopupVue, notificationsAMontrer, popupsVues } from './notificationsVues'
-import Stats from './components/Stats'
 import Verdict from './components/Verdict'
-import Nouveautes from './components/Nouveautes'
 import Wiki from './components/Wiki'
 import { inviterAInstaller } from './installation'
 import { suivre } from './suivi'
 import type { Canette, EtatEchanges } from './types'
+import { aLaDemande, Ecran } from './aLaDemande'
 
-type Vue = 'accueil' | 'collec' | 'wiki' | 'reglages' | 'stats' | 'echanges' | 'admin' | 'nouveautes'
+// Écrans peu ouverts, chargés à la demande (P-F-04) : hors du bundle initial.
+const Confidentialite = aLaDemande(() => import('./components/Confidentialite'))
+const Echanges = aLaDemande(() => import('./components/Echanges'))
+const Nouveautes = aLaDemande(() => import('./components/Nouveautes'))
+
+type Vue = 'accueil' | 'collec' | 'wiki' | 'reglages' | 'echanges' | 'nouveautes'
 
 /** Relecture des échanges (notifications, messages non lus) tant que l'appli est affichée. */
 const RELECTURE_ECHANGES_MS = 60_000
@@ -46,10 +47,12 @@ export default function App() {
   const [nouveautesAdmin, setNouveautesAdmin] = useState(false)
   const [camera, setCamera] = useState(false)
   // Ouvrir le scanner se fait toujours d'un toucher : c'est le moment où Safari permet de préparer le bip (#47).
-  const ouvrirCamera = () => {
+  // Gestionnaires stables (useCallback, P-F-11) : Dashboard et Collection, mémorisées, ne se recalculent pas à
+  // chaque rendu de App.
+  const ouvrirCamera = useCallback(() => {
     preparerSon()
     setCamera(true)
-  }
+  }, [])
   const [ean, setEan] = useState<string | null>(null)
   // Un code venu du scanner (ou saisi à la main) ouvre le résultat de scan ; une carte de la collection, la fiche.
   const [depuisScan, setDepuisScan] = useState(false)
@@ -102,14 +105,18 @@ export default function App() {
 
   // Échanges : notifications et conversations, relues régulièrement pour la pastille de l'en-tête.
   const [echanges, setEchanges] = useState<EtatEchanges | null>(null)
+  // Message du propriétaire pas encore vu : porté par la relecture des échanges (à la connexion, au retour au premier
+  // plan, chaque minute), et relu dès qu'une notification arrive pendant que l'appli est ouverte (le service worker la
+  // prévient) : la popup s'affiche donc aussi à la réception, pas seulement à l'ouverture.
+  const [annonce, setAnnonce] = useState<{ id: number; titre: string; texte: string; cree: number } | null>(null)
   // Popups des nouvelles notifications d'échange : la première pas encore vue sur cet appareil.
   const [popupsMontrees, setPopupsMontrees] = useState(0)
   const popupEchange = useMemo(() => {
     if (!echanges || !emailUtilisateur || vue === 'echanges') return null
     const vues = popupsVues(emailUtilisateur)
     return notificationsAMontrer(echanges).find((n) => !vues.has(n.cle)) ?? null
-    // popupsMontrees : relire les popups vues après chaque fermeture
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Dépendances voulues (aucun linter des hooks n'est installé : à relire à la main) : popupsMontrees n'est pas lu
+    // ici, il sert à relire les popups vues (stockage local) après chaque fermeture.
   }, [echanges, emailUtilisateur, vue, popupsMontrees])
   // Sur la page Échanges, les notifications sont sous les yeux : pas de popup pour elles ensuite.
   useEffect(() => {
@@ -122,9 +129,19 @@ export default function App() {
     setPopupsMontrees((n) => n + 1)
   }
   const [erreurEchanges, setErreurEchanges] = useState(false)
+  // Dernière réponse reçue : une relecture identique ne rerend pas toute l'appli (P-F-03).
+  const derniersEchanges = useRef('')
   const chargerEchanges = useCallback(async () => {
     try {
-      setEchanges(await api.echanges())
+      const r = await api.echanges()
+      // Message du propriétaire pas encore vu : porté par la même relecture (une requête par minute au lieu de deux).
+      const aLire = r.annonce
+      if (aLire) setAnnonce((a) => (a?.id === aLire.id ? a : aLire))
+      const json = JSON.stringify(r)
+      if (json !== derniersEchanges.current) {
+        derniersEchanges.current = json
+        setEchanges(r)
+      }
       setErreurEchanges(false)
     } catch (e) {
       if (e instanceof NonAutorise) verrouiller()
@@ -134,7 +151,10 @@ export default function App() {
 
   const recharger = useCallback(async () => {
     try {
-      setCanettes(await api.liste())
+      const liste = await api.liste()
+      // Liste identique à celle affichée : même objet gardé, ni l'accueil ni la collection ne se recalculent (P-F-11).
+      const json = JSON.stringify(liste)
+      setCanettes((actuelle) => (JSON.stringify(actuelle) === json ? actuelle : liste))
       setJoignable(true)
     } catch (e) {
       if (e instanceof NonAutorise) verrouiller()
@@ -231,10 +251,6 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', auRetour)
   }, [etatAcces])
 
-  // Message du propriétaire pas encore vu : lu à la connexion, au retour au premier plan, chaque minute, et dès
-  // qu'une notification arrive pendant que l'appli est ouverte (le service worker la prévient) : la popup
-  // s'affiche donc aussi à la réception, pas seulement à l'ouverture.
-  const [annonce, setAnnonce] = useState<{ id: number; titre: string; texte: string; cree: number } | null>(null)
   // Message d'accueil (#34) : lu une fois à la connexion ; un compte qui l'a déjà vu (ailleurs aussi) ne l'a plus.
   // undefined tant que la réponse n'est pas arrivée : les autres popups (invitation à installer, messages, échanges)
   // attendent, pour ne pas s'afficher puis disparaître sous l'accueil.
@@ -247,31 +263,17 @@ export default function App() {
   }, [etatAcces])
   useEffect(() => {
     if (etatAcces !== 'prive') return
-    const lire = () => {
-      if (document.visibilityState === 'visible') {
-        api.annonce().then((r) => r.annonce && setAnnonce(r.annonce)).catch(() => {})
-      }
-    }
     const surMessageSW = (e: MessageEvent) => {
-      if (e.data?.type === 'notification') {
-        lire()
-        void chargerEchanges()
-      }
+      if (e.data?.type === 'notification') void chargerEchanges()
     }
-    lire()
-    const minuterie = window.setInterval(lire, RELECTURE_ECHANGES_MS)
-    document.addEventListener('visibilitychange', lire)
     navigator.serviceWorker?.addEventListener('message', surMessageSW)
-    return () => {
-      window.clearInterval(minuterie)
-      document.removeEventListener('visibilitychange', lire)
-      navigator.serviceWorker?.removeEventListener('message', surMessageSW)
-    }
+    return () => navigator.serviceWorker?.removeEventListener('message', surMessageSW)
   }, [etatAcces, chargerEchanges])
 
   // Échanges : lus à la connexion, au retour au premier plan, puis chaque minute tant que l'appli est affichée.
   useEffect(() => {
     if (etatAcces !== 'prive') {
+      derniersEchanges.current = ''
       setEchanges(null)
       return
     }
@@ -295,18 +297,26 @@ export default function App() {
 
   const existante = ean ? (canettes.find((c) => c.ean === ean) ?? null) : null
 
-  const enregistrer = async (c: Canette) => {
-    const nouvelle = !canettes.some((x) => x.ean === c.ean)
+  /** nouvelle : création depuis le formulaire complet (SM-036), jamais une mise à jour d'une ligne existante.
+   *  Renvoie le code de la canette déjà possédée quand le serveur refuse la création (409), sinon null. */
+  const enregistrer = async (c: Canette, o: { nouvelle?: boolean } = {}): Promise<string | null> => {
     try {
-      await api.enregistrer(c)
-      if (nouvelle) suivre('can_added')
+      await api.enregistrer(c, { nouvelle: o.nouvelle })
+      if (o.nouvelle) suivre('can_added')
       await recharger()
       toast('Fiche enregistrée')
       setEan(null)
     } catch (e) {
       if (e instanceof NonAutorise) verrouiller()
-      else toast(`Enregistrement refusé — ${(e as Error).message}`)
+      else if (o.nouvelle && e instanceof ErreurAPI && e.status === 409) {
+        // Liste locale périmée : la canette est arrivée entre-temps (autre appareil…). Rien n'a été écrit.
+        const liste = await api.liste().catch(() => null)
+        if (liste) setCanettes(liste)
+        if (liste?.some((x) => x.ean === c.ean)) return c.ean
+        toast(`Enregistrement refusé — ${e.message}`)
+      } else toast(`Enregistrement refusé — ${(e as Error).message}`)
     }
+    return null
   }
 
   const supprimer = async (e: string) => {
@@ -321,20 +331,25 @@ export default function App() {
     }
   }
 
-  const ajouterSansCode = () => {
+  const ajouterSansCode = useCallback(() => {
     setDepuisScan(false)
     setEan('LOCAL-' + Date.now().toString(36).toUpperCase())
-  }
+  }, [])
   const ouvrirScan = (code: string) => {
     setDepuisScan(true)
     setEan(code)
   }
-  const ouvrirFiche = (code: string) => {
+  const ouvrirFiche = useCallback((code: string) => {
     setDepuisScan(false)
     setEan(code)
-  }
+  }, [])
 
-  if (confidentialite) return <Confidentialite />
+  if (confidentialite)
+    return (
+      <Ecran>
+        <Confidentialite />
+      </Ecran>
+    )
 
   if (etatAcces === 'verification') {
     return (
@@ -440,7 +455,6 @@ export default function App() {
             surSuppressionDemandee={(date) =>
               setInfoAccueil(`Demande enregistrée : ton compte sera supprimé le ${date}. Reconnecte-toi d’ici là pour annuler.`)
             }
-            surAdministration={() => setVue('admin')}
             surNouveautes={(admin) => {
               setNouveautesAdmin(admin)
               setVue('nouveautes')
@@ -454,25 +468,22 @@ export default function App() {
             }}
           />
         )}
-        {vue === 'stats' && <Stats surRetour={() => setVue('admin')} />}
-        {vue === 'nouveautes' && <Nouveautes admin={nouveautesAdmin} surRetour={() => setVue('reglages')} />}
-        {vue === 'admin' && (
-          <Administration
-            surRetour={() => setVue('reglages')}
-            surStats={() => setVue('stats')}
-            surMessage={toast}
-            surNonAutorise={verrouiller}
-          />
+        {vue === 'nouveautes' && (
+          <Ecran>
+            <Nouveautes admin={nouveautesAdmin} surRetour={() => setVue('reglages')} />
+          </Ecran>
         )}
         {vue === 'echanges' && (
-          <Echanges
-            etat={echanges}
-            erreur={erreurEchanges}
-            surRecharger={chargerEchanges}
-            surMessage={toast}
-            surCollectionChangee={recharger}
-            surNonAutorise={verrouiller}
-          />
+          <Ecran>
+            <Echanges
+              etat={echanges}
+              erreur={erreurEchanges}
+              surRecharger={chargerEchanges}
+              surMessage={toast}
+              surCollectionChangee={recharger}
+              surNonAutorise={verrouiller}
+            />
+          </Ecran>
         )}
 
         {!joignable && vue === 'accueil' && (
@@ -506,7 +517,7 @@ export default function App() {
           <BookOpen size={19} />
           Wiki
         </button>
-        <button aria-current={vue === 'reglages' || vue === 'stats' || vue === 'admin' || vue === 'nouveautes'} onClick={() => setVue('reglages')}>
+        <button aria-current={vue === 'reglages' || vue === 'nouveautes'} onClick={() => setVue('reglages')}>
           <Settings2 size={19} />
           Réglages
         </button>
@@ -531,7 +542,9 @@ export default function App() {
           annonce={accueil}
           accueil
           surFermeture={() => {
-            void api.accueilVu().catch(() => {})
+            // Réseau capricieux : quelques nouveaux essais (D-10). Après le dernier échec, le message reste « non vu »
+            // et reviendra à la prochaine ouverture, sans gravité.
+            void reessayer(() => api.accueilVu(), { abandonner: (e) => e instanceof NonAutorise }).catch(() => {})
             setAccueil(null)
           }}
         />
@@ -541,7 +554,8 @@ export default function App() {
         <Annonce
           annonce={annonce}
           surFermeture={() => {
-            void api.annonceVue(annonce.id).catch(() => {})
+            // Même règle que le message d'accueil (D-10).
+            void reessayer(() => api.annonceVue(annonce.id), { abandonner: (e) => e instanceof NonAutorise }).catch(() => {})
             setAnnonce(null)
           }}
         />
@@ -580,11 +594,13 @@ export default function App() {
 
       {ean && !depuisScan && (
         <Verdict
+          key={ean}
           ean={ean}
           existante={existante}
           canettes={canettes}
           surNonAutorise={verrouiller}
           surEnregistrer={enregistrer}
+          surOuvrir={ouvrirFiche}
           surSupprimer={supprimer}
           surFermeture={() => setEan(null)}
           surCollectionChangee={recharger}

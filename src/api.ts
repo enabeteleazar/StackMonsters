@@ -1,8 +1,9 @@
 import { rattacherCachePrive, viderCachePrive } from './cachePrive'
+import * as stockage from './stockage'
 import { API_URL, CLE_JETON } from './config'
 import type {
   Canette, EtatEchanges, FicheWiki, MessageEchange, MiseEnRelation, ModifFicheWiki, PropositionWiki, ReponseWiki,
-  CompteAdmin, ResultatRechercheWiki, SignalementMembre, TriWiki,
+  ResultatRechercheWiki, TriWiki,
 } from './types'
 
 /** Levée quand le service répond 401 : jeton absent ou refusé. */
@@ -11,9 +12,6 @@ export class NonAutorise extends Error {
     super('Accès refusé')
   }
 }
-
-/** Message d'accueil vu par le propriétaire dans l'Administration. */
-export type AccueilAdmin = { titre: string; texte: string; actif: boolean; maj: string | null; comptes_en_attente: number }
 
 export class ErreurAPI extends Error {
   constructor(
@@ -38,7 +36,6 @@ function blobEnDataUrl(blob: Blob): Promise<string> {
   })
 }
 
-// localStorage peut lever une exception (navigation privée de Safari, par exemple).
 /** Remplace le jeton s'il a plus d'un jour ; sans effet hors ligne ou si le serveur le garde. */
 export async function renouvelerJeton(): Promise<void> {
   try {
@@ -55,31 +52,16 @@ export async function renouvelerJeton(): Promise<void> {
 }
 
 export const jeton = {
-  lire: (): string => {
-    try {
-      return localStorage.getItem(CLE_JETON) ?? ''
-    } catch {
-      return ''
-    }
-  },
-  ecrire: (valeur: string) => {
-    try {
-      localStorage.setItem(CLE_JETON, valeur)
-    } catch {
-      /* le jeton sera redemandé au prochain chargement */
-    }
-  },
+  lire: (): string => stockage.lire(CLE_JETON) ?? '',
+  // Stockage indisponible : le jeton sera redemandé au prochain chargement.
+  ecrire: (valeur: string) => void stockage.ecrire(CLE_JETON, valeur),
   /** Nouvelle session (connexion par code) : les données hors ligne d'une session précédente sont d'abord vidées. */
   ouvrir: async (valeur: string) => {
     await viderCachePrive()
     jeton.ecrire(valeur)
   },
   effacer: () => {
-    try {
-      localStorage.removeItem(CLE_JETON)
-    } catch {
-      /* rien à effacer */
-    }
+    stockage.effacer(CLE_JETON)
     // Verrouiller vide aussi les données privées hors ligne : la collection ne reste pas lisible (#38).
     // La coquille de l'appli (sans donnée personnelle) reste en cache pour l'ouverture hors ligne.
     void viderCachePrive()
@@ -127,41 +109,9 @@ export const api = {
   /** Signale l'autre membre : la conversation se ferme et la paire n'est plus proposée. */
   signalerMembre: (id: number, motif: string, detail: string) =>
     requete<MiseEnRelation>(`/echanges/${id}/signaler`, { method: 'POST', body: JSON.stringify({ motif, detail }) }),
-  /** Propriétaire : tous les comptes, blocage et suppression. */
-  adminComptes: () => requete<CompteAdmin[]>('/admin/comptes'),
-  adminBloquer: (id: number, bloque: boolean) =>
-    requete<{ id: number; bloque: string | null }>(`/admin/comptes/${id}/blocage`, { method: 'POST', body: JSON.stringify({ bloque }) }),
-  adminSupprimer: (id: number, confirmation: string) =>
-    requete<void>(`/admin/comptes/${id}`, { method: 'DELETE', body: JSON.stringify({ confirmation }) }),
-  /** Propriétaire : message à tous (popup à l'ouverture + notification système). */
-  adminAnnoncer: (titre: string, texte: string) =>
-    requete<{ id: number; notifies: number; appareils: number; push: boolean }>('/admin/annonces', {
-      method: 'POST',
-      body: JSON.stringify({ titre, texte }),
-    }),
-  /** Propriétaire : notification de test vers ses propres appareils abonnés (rien chez les membres). */
-  adminPushTest: () =>
-    requete<{ push: boolean; appareils: number; notifies: number; erreurs: { service: string; code: number }[]; expires?: number }>(
-      '/admin/push/test',
-      { method: 'POST' },
-    ),
-  adminAnnonces: () =>
-    requete<{
-      annonces: { id: number; titre: string; texte: string; cree: number; notifies: number }[]
-      appareils: number
-      push: boolean
-      /** Notification de test disponible sur ce déploiement (NOTIF_TEST_ACTIVE=1, Preview seulement). */
-      notif_test: boolean
-    }>(
-      '/admin/annonces',
-    ),
   /** Message d'accueil (#34) : pour un compte qui ne l'a pas encore vu, s'il est actif. */
   accueil: () => requete<{ accueil: { titre: string; texte: string } | null }>('/accueil'),
   accueilVu: () => requete<void>('/accueil/vu', { method: 'POST' }),
-  /** Propriétaire : message d'accueil des nouveaux comptes (texte provisoire, désactivé, tant qu'aucun n'est enregistré). */
-  adminAccueil: () => requete<AccueilAdmin>('/admin/accueil'),
-  adminAccueilEnregistrer: (a: { titre: string; texte: string; actif: boolean }) =>
-    requete<AccueilAdmin>('/admin/accueil', { method: 'PUT', body: JSON.stringify(a) }),
   /** Dernier message du propriétaire pas encore vu par ce compte. */
   annonce: () => requete<{ annonce: { id: number; titre: string; texte: string; cree: number } | null }>('/annonce'),
   annonceVue: (id: number) => requete<void>(`/annonce/${id}/vue`, { method: 'POST' }),
@@ -171,14 +121,15 @@ export const api = {
     requete<void>('/push/abonnement', { method: 'POST', body: JSON.stringify(a) }),
   pushDesabonner: (a: { endpoint: string; p256dh: string; auth: string }) =>
     requete<void>('/push/desabonnement', { method: 'POST', body: JSON.stringify(a) }),
-  /** Propriétaire : signalements de membres à examiner. */
-  signalementsMembres: () => requete<SignalementMembre[]>('/admin/signalements-membres'),
-  signalementMembreTraite: (id: number) =>
-    requete<{ id: number }>(`/admin/signalements-membres/${id}/traite`, { method: 'POST' }),
-  enregistrer: (c: Canette) =>
-    requete<Canette>('/cans', { method: 'PUT', body: JSON.stringify(c) }),
-  ajuster: (ean: string, delta: number) =>
-    requete<Canette>(`/cans/${encodeURIComponent(ean)}/nb`, { method: 'PATCH', body: JSON.stringify({ delta }) }),
+  /** nouvelle : création seule (scan, SM-035) ; 409 si la canette est déjà dans la collection, rien n'est modifié. */
+  enregistrer: (c: Canette, o: { nouvelle?: boolean } = {}) =>
+    requete<Canette>(o.nouvelle ? '/cans?nouvelle=1' : '/cans', { method: 'PUT', body: JSON.stringify(c) }),
+  /** attendu : quantité affichée quand l'utilisateur a décidé (SM-035) ; 409 si elle a changé, rien n'est compté. */
+  ajuster: (ean: string, delta: number, attendu?: number) =>
+    requete<Canette>(`/cans/${encodeURIComponent(ean)}/nb`, {
+      method: 'PATCH',
+      body: JSON.stringify(attendu === undefined ? { delta } : { delta, attendu }),
+    }),
   lire: (ean: string) => requete<Canette>(`/cans/${encodeURIComponent(ean)}`),
   /** Retire toutes les canettes de la collection ; renvoie leur nombre. */
   viderCollection: () =>
@@ -193,7 +144,16 @@ export const api = {
       body: JSON.stringify({ email, code }),
     }),
   /** suppression_prevue_le : compte en attente de suppression (#3), seul l'écran d'annulation est disponible. */
-  moi: () => requete<{ email: string; partage_doubles?: boolean; suppression_prevue_le?: string | null }>('/auth/moi'),
+  moi: () =>
+    requete<{
+      email: string
+      partage_doubles?: boolean
+      suppression_prevue_le?: string | null
+      /** P-F-02 : ce que les Réglages affichent, sans /health ni /stats. */
+      proprietaire?: boolean
+      version?: string
+      references?: number
+    }>('/auth/moi'),
   /** Réglage du compte : partager ou non ses doubles (interrupteur général). */
   reglerPartageDoubles: (actif: boolean) =>
     requete<{ partage_doubles: boolean }>('/auth/partage-doubles', { method: 'PATCH', body: JSON.stringify({ echange: actif }) }),
@@ -211,10 +171,10 @@ export const api = {
     }),
   /** Pendant le délai de grâce : annule la suppression programmée, le compte redevient actif. */
   annulerSuppression: () => requete<{ suppression_prevue_le: null }>('/auth/annuler-suppression', { method: 'POST' }),
-  stats: () =>
-    requete<{ utilisateurs: number; references: number; connexions_uniques: number }>('/stats'),
   sante: () => requete<{ status: string; version: string; references: number }>('/health'),
   wiki: () => requete<ReponseWiki>('/wiki'),
+  /** Fiche dont c'est le code principal ou secondaire (null si aucune) : le scan ne lit plus tout le catalogue. */
+  wikiParCode: (code: string) => requete<{ fiche: FicheWiki | null }>(`/wiki/code/${encodeURIComponent(code)}`),
   /** Saveurs déjà connues dans le Wiki, les plus fréquentes d'abord (suggestions des formulaires). */
   wikiSaveurs: () => requete<string[]>('/wiki/saveurs'),
   /** Échanges : noter (ou ne plus noter) une canette du Wiki comme recherchée. */

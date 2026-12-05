@@ -13,6 +13,7 @@ if not URL_TEST:
 
 os.environ["DATABASE_URL"] = URL_TEST
 os.environ["SESSION_SECRET"] = "secret-de-test"
+os.environ["SM_SECRET_ADRESSES"] = "secret-adresses-de-test"  # BUG-02 : empreintes des adresses bloquées
 os.environ.pop("RESEND_API_KEY", None)
 os.environ.pop("OWNER_EMAIL", None)
 
@@ -23,3 +24,13 @@ def schema():
 
     with ix.connecter() as cx:
         ix.appliquer_migrations(cx)
+
+
+@pytest.fixture()
+def accueil_reinitialise():
+    """Message d'accueil remis à zéro après le test."""
+    import api.index as ix
+
+    yield
+    with ix.base() as cx:
+        cx.execute("DELETE FROM accueil")

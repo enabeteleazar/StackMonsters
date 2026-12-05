@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { ImageOff } from 'lucide-react'
 import { api } from '../api'
+import { PhotosEnMemoire } from '../photosEnMemoire'
 
-// URL locales déjà chargées (clé : source + EAN + version). Évite de retélécharger à chaque affichage.
-const dejaChargees = new Map<string, string>()
+// URL locales déjà chargées (clé : source + EAN + version), en nombre borné (P-F-09). Évite de retélécharger à
+// chaque affichage.
+const photos = new PhotosEnMemoire()
 
 /** À la déconnexion : les photos d'une collection ne restent pas en mémoire pour le compte suivant. */
 export function viderPhotos() {
-  dejaChargees.forEach((url) => URL.revokeObjectURL(url))
-  dejaChargees.clear()
+  photos.vider()
 }
 
 type Props = {
@@ -27,7 +28,7 @@ type Props = {
  */
 export default function PhotoWiki({ source = 'wiki', ean, version, taille = 26, legende }: Props) {
   const cle = `${source}:${ean}:${version}`
-  const [url, setUrl] = useState<string | null>(() => (version ? (dejaChargees.get(cle) ?? null) : null))
+  const [url, setUrl] = useState<string | null>(() => (version ? (photos.lire(cle) ?? null) : null))
   const racine = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -35,30 +36,38 @@ export default function PhotoWiki({ source = 'wiki', ean, version, taille = 26, 
       setUrl(null)
       return
     }
-    const connue = dejaChargees.get(cle)
+    // Tant que la vignette affiche la photo, elle la retient : la photo n'est jamais libérée sous ses yeux.
+    const connue = photos.lire(cle)
     if (connue) {
+      photos.retenir(cle)
       setUrl(connue)
-      return
+      return () => photos.relacher(cle)
     }
     setUrl(null)
 
     let actif = true
+    let retenue = false
     const charger = () =>
       (source === 'collection' ? api.photo(ean, version) : api.wikiPhoto(ean, version))
         .then((u) => {
-          dejaChargees.set(cle, u)
-          if (actif) setUrl(u)
+          const affichee = photos.ranger(cle, u, actif)
+          if (actif) {
+            retenue = true
+            setUrl(affichee)
+          }
         })
         .catch(() => {
           /* la vignette reste sur l'icône : une photo manquante ne doit rien bloquer */
         })
 
+    const fin = () => {
+      actif = false
+      if (retenue) photos.relacher(cle)
+    }
     const el = racine.current
     if (!el || !('IntersectionObserver' in window)) {
       void charger()
-      return () => {
-        actif = false
-      }
+      return fin
     }
     const obs = new IntersectionObserver(
       (entrees) => {
@@ -71,7 +80,7 @@ export default function PhotoWiki({ source = 'wiki', ean, version, taille = 26, 
     )
     obs.observe(el)
     return () => {
-      actif = false
+      fin()
       obs.disconnect()
     }
   }, [source, ean, version, cle])

@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 // Une base dédiée est obligatoire : ces tests créent et suppriment des comptes.
 const base = process.env.E2E_DATABASE_URL
@@ -12,15 +13,41 @@ const JOURNAL_API = 'e2e-results/api.log'
 mkdirSync('e2e-results', { recursive: true })
 
 const python = process.env.E2E_PYTHON ?? 'python'
+// Administration dans le Dashboard (SM-038) : dépôt DashboardStackMonster à côté de celui-ci (ou SM_DASHBOARD_DIR),
+// servi par son serveur local (node server.js, SQLite jetable, sans mot de passe) et branché sur l'API de test. Sans
+// ce dépôt, les parcours d'administration sont sautés (SM_E2E_DASHBOARD reste vide) et le reste de la suite tourne.
+const DASHBOARD_DIR = resolve(process.env.SM_DASHBOARD_DIR ?? '../DashboardStackMonster')
+const DASHBOARD_PORT = 5291
+const AVEC_DASHBOARD = existsSync(resolve(DASHBOARD_DIR, 'server.js'))
+process.env.SM_E2E_DASHBOARD = AVEC_DASHBOARD ? `http://127.0.0.1:${DASHBOARD_PORT}` : ''
+
 // Build de l'appli pour les parcours PWA : dans e2e-results/ (ignoré par git et par la surveillance de Vite).
 const SORTIE_PWA = 'e2e-results/pwa'
+
+// Profils (une seule config depuis la 0.7.3, I-13 ; l'ancienne playwright.recette.config.ts est retirée) :
+// - par défaut : mobile-pixel7 seul (Pixel 7, Chromium), tous les parcours sauf « ordinateur » ;
+// - SM_E2E_ORDINATEUR=1 : en plus, desktop-1366 (parcours « ordinateur » seulement : au-delà de 1024 px avec
+//   souris, l'appli affiche volontairement l'écran « Site développé pour mobile ») et desktop-1024 (tous les autres
+//   parcours en fenêtre 1024×768, souris, pas de tactile : seule façon d'utiliser l'appli sur ordinateur).
+// Un seul profil : --project=desktop-1024 (avec SM_E2E_ORDINATEUR=1).
+const ORDINATEUR = process.env.SM_E2E_ORDINATEUR === '1'
+const PROFILS = [
+  { name: 'mobile-pixel7', use: { ...devices['Pixel 7'] }, testIgnore: /ordinateur/ },
+  ...(ORDINATEUR
+    ? [
+        { name: 'desktop-1366', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } }, testMatch: /ordinateur\.e2e\.ts/ },
+        { name: 'desktop-1024', use: { ...devices['Desktop Chrome'], viewport: { width: 1024, height: 768 } }, testIgnore: /ordinateur/ },
+      ]
+    : []),
+]
 
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '*.e2e.ts', // nom distinct : Vitest ne doit pas exécuter ces fichiers
-  // Les parcours « ordinateur » (recette 0.7.1) exigent un profil bureau : ils ne tournent qu'avec
-  // playwright.recette.config.ts (projets desktop-1366), jamais sous le profil Pixel 7 de cette config.
-  testIgnore: /ordinateur/,
+  // Les parcours « ordinateur » exigent un profil bureau : voir PROFILS (jamais sous le profil Pixel 7).
+  projects: PROFILS,
+  // Dossier des résultats (traces, captures d'échec) ; RECETTE_SORTIE : ancien nom, encore accepté.
+  outputDir: process.env.SM_E2E_SORTIE ?? process.env.RECETTE_SORTIE ?? 'test-results',
   workers: 1,
   retries: process.env.CI ? 1 : 0,
   // Animations réduites (l'appli respecte prefers-reduced-motion) : les fumées floutées et animées en boucle de
@@ -29,7 +56,7 @@ export default defineConfig({
   // les 30 s par test (échecs intermittents, par exemple « signaler un membre » au clic sur l'onglet Membres).
   // Trace gardée seulement en cas d'échec : de quoi analyser une instabilité sans ralentir les passages verts
   // (« --trace off » en ligne de commande la désactive).
-  use: { baseURL: 'http://127.0.0.1:5273', ...devices['Pixel 7'], reducedMotion: 'reduce', trace: 'retain-on-failure' },
+  use: { baseURL: 'http://127.0.0.1:5273', reducedMotion: 'reduce', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   webServer: [
     {
       // Base e2e remise à zéro AVANT le démarrage de l'API (scripts/reinit_e2e.py, garde-fou : locale, « sm_e2e » ou
@@ -50,6 +77,8 @@ export default defineConfig({
         SM_COMPTES_MAX_HEURE: '1000',
         // Notification de test (#31) : active ici comme en Preview (absente en production : route 404, bouton caché).
         NOTIF_TEST_ACTIVE: '1',
+        // Le Dashboard local (autre origine) appelle l'API : seule son origine est autorisée (CORS).
+        SM_ADMIN_ORIGINS: `http://127.0.0.1:${DASHBOARD_PORT}`,
         SM_DEMANDES_MAX_HEURE: '1000',
         SM_DEMANDES_MAX_IP: '1000',
         SM_DEMANDES_MAX_IP_JOUR: '1000',
@@ -60,6 +89,8 @@ export default defineConfig({
       command: 'pnpm exec vite --host 127.0.0.1 --port 5273 --strictPort',
       url: 'http://127.0.0.1:5273',
       reuseExistingServer: false,
+      // Bouton « Administration » des Réglages : vers le Dashboard local.
+      env: { VITE_ADMIN_URL: `http://127.0.0.1:${DASHBOARD_PORT}/administration` },
     },
     {
       // Appli construite comme en production (service worker actif, version sm-<hash>) pour les parcours PWA hors
@@ -68,6 +99,24 @@ export default defineConfig({
       url: 'http://127.0.0.1:5274',
       reuseExistingServer: false,
       timeout: 180_000,
+      env: { VITE_ADMIN_URL: `http://127.0.0.1:${DASHBOARD_PORT}/administration` },
     },
+    ...(AVEC_DASHBOARD
+      ? [
+          {
+            // Base SQLite jetable du Dashboard (statistiques de visite), vidée à chaque suite. Toutes les variables lues
+            // dans un éventuel .env du Dashboard sont neutralisées ici (jamais sa base ni ses jetons réels).
+            command: `rm -f ${resolve('e2e-results/dashboard.db')}* && node server.js`,
+            cwd: DASHBOARD_DIR,
+            url: `http://127.0.0.1:${DASHBOARD_PORT}/healthz`,
+            reuseExistingServer: false,
+            env: {
+              PORT: String(DASHBOARD_PORT), HOST: '127.0.0.1', DB_PATH: resolve('e2e-results/dashboard.db'),
+              DATABASE_URL: '', POSTGRES_URL: '', DASHBOARD_PASSWORD: '', VERCEL: '', VERCEL_TOKEN: '', SITE_VERCEL_TOKEN: '',
+              SITE_VERCEL_PROJECT_ID: '', SM_API_URL: 'http://127.0.0.1:8055',
+            },
+          },
+        ]
+      : []),
   ],
 })

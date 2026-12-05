@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import { ArrowRight, PlusCircle, ScanLine } from 'lucide-react'
 import type { Canette } from '../types'
 import PhotoWiki from './PhotoWiki'
@@ -18,7 +18,7 @@ function estCeMois(iso: string) {
 }
 
 /** Accueil de l'appli connectée, dans l'univers de la page d'accueil publique. */
-export default function Dashboard({ canettes, nomUtilisateur, surScanner, surAjouter, surOuvrir }: Props) {
+function Dashboard({ canettes, nomUtilisateur, surScanner, surAjouter, surOuvrir }: Props) {
   const stats = useMemo(() => {
     const references = canettes.length
     const ceMois = canettes.filter((c) => estCeMois(c.ajout)).length
@@ -110,3 +110,7 @@ export default function Dashboard({ canettes, nomUtilisateur, surScanner, surAjo
     </section>
   )
 }
+
+// Mémorisée (P-F-11) : les rendus de App (message temporaire, relectures) ne la recalculent plus si ses props
+// n'ont pas changé.
+export default memo(Dashboard)

@@ -1,20 +1,43 @@
 node_modules/
 dist/
-server/.venv/
 .venv/
 __pycache__/
 *.db
 .DS_Store
 tsconfig.tsbuildinfo
 .vercel
+
+# Secrets locaux : jamais commités (seul .env.example, sans valeur, est suivi).
 .env*
-.env.local
 !.env.example
 vercel.env
+
+# Résultats de tests
 e2e-results/
 test-results/
 playwright-report/
 .ROADMAP.md
+
+# Capacitor (feature/capacitor) : fichiers générés par « cap sync » et par les builds natifs, régénérables.
+# android/ et ios/ ne sont PAS ignorés en bloc : leurs sources seront suivies si feature/capacitor est fusionnée
+# (mêmes règles que les .gitignore générés par Capacitor dans cette branche).
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml
+android/local.properties
+ios/App/build/
+ios/App/Pods/
+ios/App/output/
+ios/App/App/public/
+ios/App/App/capacitor.config.json
+ios/App/App/config.xml
+ios/capacitor-cordova-ios-plugins/
+ios/DerivedData/
 
 # Local agents and backups
 StackMonsters-Backup/

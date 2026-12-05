@@ -281,8 +281,10 @@ Son d'ouverture de canette : Joseph SARDIN – [LaSonotheque.org](https://lasono
 ouverture », ID 0116), « Gratuit et Libre de droits » (équivalent CC0, usage commercial permis, crédit facultatif,
 donné par courtoisie, aussi dans le pied de l'accueil public).
 
-`src/assets/ouverture-canette.wav` (#50) est joué à chaque lecture confirmée (`src/scanner.ts`). Seule la version
-préparée est versionnée ; l'original (WAV mono 16 bits 44,1 kHz, 0,73 s, 65 496 o, SHA-256 `5c578abc…bf987f43`)
+`src/assets/ouverture-canette.m4a` (#50, compressé en 0.7.3) est joué à chaque lecture confirmée (`src/scanner.ts`) :
+AAC-LC 96 kb/s, mono 44,1 kHz, 7 444 o (SHA-256 `77e76f61…9d822a26d416`), encodé depuis le WAV préparé ci-dessous
+(52 964 o, SHA-256 `969ed134…dcd65cce2131`, versionné jusqu'en 0.7.2 et retrouvable dans l'historique git). Seule la
+version compressée est versionnée ; l'original (WAV mono 16 bits 44,1 kHz, 0,73 s, 65 496 o, SHA-256 `5c578abc…bf987f43`)
 n'est pas dans le dépôt. Préparation (ffmpeg statique, build N-129349) :
 ```bash
 ffmpeg -i canette-ouverture-0116-lasonotheque.wav -af "atrim=start_sample=3925:end_sample=30385,\
@@ -339,8 +341,15 @@ les Réglages) ; c'est un masquage d'interface : ce contenu n'est pas confidenti
 `### Compatibilité` est classée « À savoir », visible par tous.
 
 ## Administration (propriétaire)
-Réglages → **Administration** (visible seulement pour `OWNER_EMAIL`, routes `/api/admin/*` en 403 pour les autres),
-migration 20 :
+Depuis SM-038, l'administration n'est plus dans l'appli : elle est dans le **Dashboard** (dépôt
+`stackmonsters-dashboard`, page **Administration**). Dans l'appli, Réglages → **Administration** (visible seulement pour
+`OWNER_EMAIL`) est un lien qui ouvre cette page (`VITE_ADMIN_URL`, défaut
+`https://stackmonster-dashboard.vercel.app/administration`). Le Dashboard se connecte à cette API avec le compte
+propriétaire (code par e-mail, comme l'appli ; jeton dans le navigateur, en-tête `Authorization`, jamais de cookie) ;
+l'API reste seule juge (`/api/admin/*`, `/api/stats` : 403 pour tout autre compte). **CORS** : seules les origines
+listées dans `SM_ADMIN_ORIGINS` (séparées par des virgules, adresses exactes ; jamais de joker, https seulement en
+production) peuvent appeler l'API depuis un navigateur ; sans la variable, aucune réponse CORS (comme avant).
+Les routes ci-dessous sont inchangées (migration 20) :
 - **Comptes** (`GET /api/admin/comptes`) : adresse, création, dernière activité (échéance de session moins
   30 jours), canettes, signalements reçus. **Bloquer** (`POST …/{id}/blocage`, colonne `users.bloque`) : sessions
   et abonnements aux notifications effacés, plus aucun code de connexion envoyé (même réponse qu'avant, rien n'est
@@ -373,8 +382,18 @@ migration 20 :
   ensuite dans les variables d'environnement Vercel. Sans clés, seule la popup est envoyée. Sur iPhone, les
   notifications ne marchent que dans l'appli installée (iOS 16.4 et plus).
 
+- **Fusion de fiches** (SM-037, migration 26, `api/_sm/fusion.py`) : la fiche B (absorbée) rejoint la fiche A
+  (gardée), en une transaction. Code de B et ses codes secondaires → codes secondaires de A (un scan trouve A) ;
+  champs vides de A complétés par B (photo comprise), rien d'écrasé ; collections : la ligne de B passe sous A avec
+  ses valeurs, et un membre qui avait A et B garde **une** ligne (quantités additionnées, notes des deux, photo et
+  état de A sinon de B, date d'ajout la plus ancienne) ; échanges (en cours et terminés), recherches, signalements et
+  modérations rattachés à A. `GET /api/admin/fusions/apercu?gardee=&absorbee=` (prévisualisation, n'écrit rien),
+  `POST /api/admin/fusions`, `GET /api/admin/fusions` (journal), `POST /api/admin/fusions/{id}/annulation` :
+  annulation exacte grâce à l'instantané du journal (`wiki_fusions`), refusée (409, raisons données) si la fiche A,
+  un code ou une canette concernée a changé depuis.
+
 ## Statistiques
-Réglages → Administration → **Statistiques** (visible seulement pour `OWNER_EMAIL`) : nombre d'utilisateurs, nombre de
+Dashboard → Administration → **Statistiques** (propriétaire seulement) : nombre d'utilisateurs, nombre de
 Références et nombre d'adresses IP uniques ayant validé une connexion sur les 13 derniers mois. Les
 adresses sont conservées sous forme d'empreintes HMAC avec `SESSION_SECRET`, jamais en clair. Le compteur
 est glissant (empreintes effacées après 13 mois) : plusieurs personnes partageant une IP comptent une fois et les IP dynamiques peuvent
@@ -398,6 +417,10 @@ l'ordre, et appliquées une seule fois par `DATABASE_URL=… python scripts/migr
 chaque base avant de déployer une version qui ajoute une migration** : sinon l'API répond 503. Ne jamais
 modifier une migration déjà déployée, en ajouter une nouvelle, et ne jamais réattribuer un numéro, même
 retiré avant livraison (une base de développement a pu l'enregistrer).
+Avant d'appliquer quoi que ce soit, le script affiche la base visée (identifiant d'endpoint masqué, jamais l'URL)
+et la version du schéma, actuelle → cible. **Base distante : il attend la saisie de `OUI`** (`--confirmer` la
+donne d'avance, sans terminal ; sans terminal ni `--confirmer`, il refuse). Base locale, ou déjà à jour : aucune
+question, sortie inchangée (« Base déjà à jour. »). `./dev.sh --migrer` sur une base distante pose donc la question.
 
 Mise à jour automatique **seulement avec `SM_MIGRATION_AUTO=1`** : une Preview Vercel (`VERCEL_ENV=preview`)
 se migre alors elle-même, et `./dev.sh` lance le script au démarrage. Sans cette variable (cas par défaut,
@@ -411,11 +434,17 @@ v0.4.1, qui ne savait plus créer de session ; la migration 13 rend ces colonnes
 2. Dans Vercel → Settings → Environment Variables, configure `STATUS_APP` avec `MAINTENANCE`
    pour afficher la page de maintenance ou `PRODUCTION` pour afficher l'application (valeur par
    défaut si la variable est absente). La valeur est lue au build : après chaque changement, il faut
-   redéployer. `scripts/maintenance.sh` fait les deux d'un coup : il propose MAINTENANCE ou PRODUCTION,
-   enregistre `STATUS_APP` en Production puis reconstruit le dernier déploiement de production
-   (`vercel redeploy` : même code, nouveau mode ; le dossier local n'est pas envoyé). `SIMULATION=1`
-   affiche les commandes sans rien modifier ; `SANS_REDEPLOIEMENT=1` change seulement la variable
-   (jour de release, avant `vercel --prod`). En local, le même réglage se fait dans `.env.local`.
+   redéployer. `scripts/status.py maintenance` (ou `production`), lancé depuis le dossier lié à Vercel
+   (`vercel link`), fait les deux d'un coup : il enregistre `STATUS_APP` en Production puis reconstruit le
+   déploiement de production (`vercel redeploy` : même code, nouveau mode ; le dossier local n'est pas envoyé).
+   L'ancienne forme `scripts/status.py -- maintenance` reste acceptée. Le script reconstruit le déploiement
+   que `stackmonsters.fr` sert **réellement** (`vercel inspect`), jamais le « dernier READY » (après un retour
+   arrière instantané, ce serait la version retirée), puis vérifie que le domaine sert bien le nouveau. Avant
+   toute modification, il affiche le projet, le déploiement servi, le mode en ligne et le mode demandé, et
+   attend la saisie de `OUI` (`--oui` : confirmation donnée d'avance, sans terminal). `--simulation` ou
+   `SIMULATION=1` affiche les commandes sans rien modifier ; `SANS_REDEPLOIEMENT=1` change seulement la
+   variable (jour de release, avant `vercel --prod`). Tests (faux `vercel`, sans réseau) :
+   `python -m pytest scripts/tests`. En local, le même réglage se fait dans `.env.local`.
 3. Variables d'environnement (voir `.env.example`) : `SESSION_SECRET`, `RESEND_API_KEY`,
    `MAIL_FROM`, `OWNER_EMAIL`, `CRON_SECRET` (purge quotidienne des comptes supprimés, voir « Suppression du
    compte »). Supprime `API_TOKEN`, devenu inutile.
@@ -427,10 +456,10 @@ v0.4.1, qui ne savait plus créer de session ; la migration 13 rend ces colonnes
 5. `vercel --prod`, puis connecte-toi avec `OWNER_EMAIL` : l'ancienne collection (table
    `canettes`) est copiée dans ton compte, une seule fois, à la création de ton utilisateur.
 
-Import d'anciennes données : `scripts/migrer.py` écrit dans `canettes` ; fais-le **avant** la
+Import d'anciennes données : `scripts/importer_collection.py` écrit dans `canettes` ; fais-le **avant** la
 première connexion du propriétaire.
 Restauration d'une ancienne « Sauvegarde JSON » (export retiré de l'appli) dans un compte existant :
-`python scripts/migrer.py sauvegarde.json --email moi@exemple.fr`.
+`python scripts/importer_collection.py sauvegarde.json --email moi@exemple.fr`.
 
 ## Développer
 ```bash
@@ -473,7 +502,15 @@ Dans `.env.local`, mets chaque valeur entre **guillemets simples** (`DATABASE_UR
 `./dev.sh` lit le fichier comme un script shell, et un `&` non protégé coupe la ligne (la variable reste vide).
 Les migrations de production passent par `scripts/migrer_schema.py`, avec le feu vert d'Eleazar, pas par `./dev.sh`.
 En local, saisis un e-mail : le code s'affiche dans le terminal (ligne `[dev]`).
-Tests : `pnpm test` ; `TEST_DATABASE_URL=… python -m pytest tests` (jamais sur la production).
+Tests : `pnpm test` ; `TEST_DATABASE_URL=… python -m pytest tests` (jamais sur la production) ;
+`python -m pytest scripts/tests` (scripts d'exploitation, faux `vercel`, sans base ni réseau).
+
+**Contrôle avant push (facultatif, gratuit)** : `.githooks/pre-push` ne se déclenche que pour un push vers
+`develop`, `main` ou `release/*` et enchaîne `pnpm typecheck`, `pnpm test`, les tests des scripts et, si
+`TEST_DATABASE_URL` est définie (base **locale** exigée, la sienne), pytest sous `flock /tmp/sm-pytest.lock` ;
+sans elle, simple avertissement. Environ 15 s sans pytest, 2 à 3 min avec. Pas d'e2e dans le hook.
+Activation, une seule fois, **commune à tous les worktrees du dépôt** : `git config core.hooksPath .githooks`
+(retrait : `git config --unset core.hooksPath`). En urgence seulement : `git push --no-verify`, à signaler.
 
 **Bases de test : une par agent** (décision d'Eleazar, 24/11/2026). Dans le conteneur local `stackmonsters-test-pg`
 (port 55432), chacun lance pytest sur **sa** base, `test_<prénom>`, par exemple
@@ -487,7 +524,10 @@ Tests : `pnpm test` ; `TEST_DATABASE_URL=… python -m pytest tests` (jamais sur
   commun : du code non commité ne doit jamais être chargé par le `./dev.sh` d'un autre (incident du 23/11).
 
 Bout en bout : `pnpm exec playwright install chromium`, migrer une base **jetable**, puis
-`E2E_DATABASE_URL=… E2E_PYTHON=.venv/bin/python pnpm exec playwright test`.
+`flock /tmp/sm-e2e.lock env E2E_DATABASE_URL=… E2E_PYTHON=.venv/bin/python pnpm exec playwright test`.
+Une seule config (`playwright.config.ts`) : profil `mobile-pixel7` par défaut ; `SM_E2E_ORDINATEUR=1` ajoute
+`desktop-1366` (parcours « ordinateur ») et `desktop-1024` (les autres parcours en fenêtre 1024×768) ;
+`--project=<nom>` en choisit un. `SM_E2E_SORTIE` change le dossier des résultats (défaut `test-results`).
 **Une seule suite e2e à la fois sur la machine** : les ports 5273 et 8055 sont fixes, et il n'y a qu'une base e2e
 partagée, `sm_e2e`. Prévenir les autres avant d'en lancer une. Pas de base e2e par agent sans l'accord d'Eleazar.
 Elle est **remise à zéro automatiquement avant chaque suite**, juste avant le démarrage de l'API de test (`scripts/reinit_e2e.py` :
