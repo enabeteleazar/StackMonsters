@@ -17,12 +17,17 @@ describe('Nouveautés : lecture de CHANGELOG.md', () => {
     expect(NOUVEAUTES.intro).toMatch(/de la plus récente à la plus ancienne/)
     expect(NOUVEAUTES.versions.map((v) => v.numero)).toEqual(['0.7.3', '0.7.2', '0.7.1', '0.7.0'])
     const [v073, v072, v071, v070] = NOUVEAUTES.versions
-    // Version en préparation : ni publiée, sans date ; la 0.7.2 reste la dernière version publiée.
-    expect(v073).toMatchObject({ date: 'En cours', enCours: true, publiee: false })
-    // Les rubriques s'écrivent au fil de l'eau ; l'écran n'affiche que le résumé tant que la version est en cours.
-    expect(v073.rubriques.map((r) => r.titre)).toEqual(['Fiabilité et sécurité', 'Lecteur de code-barres'])
-    expect(v073.dateIso).toBeUndefined()
-    expect(NOUVEAUTES.versions.filter((v) => !v.enCours)[0]).toBe(v072)
+    // 0.7.3 publiée (07/12/2026) : plus aucune version « en cours », la 0.7.3 devient la dernière version publiée.
+    expect(NOUVEAUTES.versions.some((v) => v.enCours)).toBe(false)
+    expect(v073).toMatchObject({ date: '7 décembre 2026', dateIso: '2026-12-07', enCours: false, publiee: true })
+    expect(v073.resume).toMatch(/^Le lecteur de code-barres n'ajoute plus rien/)
+    expect(v073.rubriques.map((r) => [r.titre, r.type])).toEqual([
+      ['Lecteur de code-barres', 'nouveaute'],
+      ['Rapidité', 'nouveaute'],
+      ['Fiabilité et sécurité', 'correction'],
+      ['Coulisses (sans effet visible)', 'coulisses'],
+    ])
+    expect(NOUVEAUTES.versions.filter((v) => !v.enCours)[0]).toBe(v073)
     expect(v072.date).toBe('30 novembre 2026')
     expect(v072.dateIso).toBe('2026-11-30')
     expect(v072.publiee).toBe(true)
@@ -60,7 +65,10 @@ describe('Nouveautés : lecture de CHANGELOG.md', () => {
     expect(ios.type).toBe('a-savoir')
     // Correctif rangé dans une rubrique de nouveautés.
     expect(tous(NOUVEAUTES).find((e) => e.tickets.includes('#32'))!.type).toBe('correction')
-    expect(tous(NOUVEAUTES).filter((e) => e.type === 'coulisses').map((e) => e.tickets)).toEqual([[], ['#25'], ['#31']])
+    const coulisses = (numero: string) => tous({ versions: [version(NOUVEAUTES, numero)] }).filter((e) => e.type === 'coulisses')
+    expect(coulisses('0.7.2').map((e) => e.tickets)).toEqual([[], ['#25'], ['#31']])
+    expect(coulisses('0.7.3').map((e) => e.titre)).toEqual(['Administration déplacée', 'Fusion de fiches du Wiki', undefined])
+    expect(tous(NOUVEAUTES).filter((e) => e.type === 'coulisses')).toHaveLength(6)
   })
 })
 
@@ -69,7 +77,8 @@ describe('Nouveautés : rubrique Coulisses réservée à l’administration', ()
     const membre = pourLecteur(NOUVEAUTES, false)
     expect(tous(membre).some((e) => e.type === 'coulisses')).toBe(false)
     expect(membre.versions.flatMap((v) => v.rubriques).some((r) => r.type === 'coulisses')).toBe(false)
-    expect(texteDe(membre)).not.toMatch(/Coulisses|Vite 8|Notification de test|#25|#31/)
+    expect(texteDe(membre)).not.toMatch(/Coulisses|Vite 8|Notification de test|#25|#31|Administration déplacée|Fusion de fiches|tableau de bord/)
+    expect(nombreElements(version(membre, '0.7.3'))).toBe(nombreElements(version(NOUVEAUTES, '0.7.3')) - 3)
     // Le reste est intact : nouveautés, corrections et « à savoir » sont visibles par tous.
     expect(nombreElements(version(membre, '0.7.2'))).toBe(nombreElements(version(NOUVEAUTES, '0.7.2')) - 3)
     expect(tous(membre).some((e) => e.type === 'a-savoir')).toBe(true)
@@ -78,6 +87,8 @@ describe('Nouveautés : rubrique Coulisses réservée à l’administration', ()
 
   it('visible pour un admin', () => {
     const admin = pourLecteur(NOUVEAUTES, true)
+    expect(version(admin, '0.7.3').rubriques.find((r) => r.type === 'coulisses')!.elements.map((e) => e.titre))
+      .toEqual(['Administration déplacée', 'Fusion de fiches du Wiki', undefined])
     const coulisses = version(admin, '0.7.2').rubriques.find((r) => r.type === 'coulisses')!
     expect(coulisses.titre).toBe('Coulisses (sans effet visible)')
     expect(coulisses.elements.map((e) => e.texte)).toEqual([
