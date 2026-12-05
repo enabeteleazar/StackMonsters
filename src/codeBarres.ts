@@ -37,3 +37,34 @@ export function normaliserLecture(brut: string, format?: string): string {
   const code = format === 'upc_e' ? (upcEVersUpcA(brut) ?? brut) : brut
   return normaliserCodeBarres(code) ?? brut
 }
+
+/**
+ * Chiffres comparés pour reconnaître un fabricant (SM-040) : les 7 premiers d'un code à 13 chiffres, soit le plus
+ * court préfixe d'entreprise GS1 (6 chiffres d'un UPC-A précédés de 0, 7 chiffres en Europe). Un EAN-8 n'a pas de
+ * préfixe d'entreprise (numéro attribué un par un) : rien à comparer, null. Null aussi pour un code invalide.
+ */
+const LONGUEUR_PREFIXE = 7
+export function prefixeEntreprise(code: string): string | null {
+  const c = normaliserCodeBarres(code)
+  return c && c.length === 13 ? c.slice(0, LONGUEUR_PREFIXE) : null
+}
+
+/**
+ * Avertissement non bloquant (SM-040) : vrai si le préfixe d'entreprise du code ne correspond à celui d'aucun code
+ * du Wiki (codes principaux et secondaires ; la liste est déduite des fiches, aucune liste tenue à la main). Les
+ * codes internes (20…, inventés par l'appli) et LOCAL- ne comptent pas. Faux s'il n'y a rien à comparer (EAN-8,
+ * code invalide, Wiki sans aucun code réel) : dans le doute, aucun avertissement.
+ */
+export function codeInhabituel(code: string, fiches: readonly { ean: string; codes?: readonly string[] }[]): boolean {
+  const cible = prefixeEntreprise(code)
+  if (!cible) return false
+  const connus = new Set<string>()
+  for (const fiche of fiches) {
+    for (const k of [fiche.ean, ...(fiche.codes ?? [])]) {
+      if (estCodeInterne(k)) continue
+      const p = prefixeEntreprise(k)
+      if (p) connus.add(p)
+    }
+  }
+  return connus.size > 0 && !connus.has(cible)
+}

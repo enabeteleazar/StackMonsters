@@ -15,11 +15,15 @@ describe('Nouveautés : lecture de CHANGELOG.md', () => {
 
   it('versions dans l’ordre du fichier, avec dates et résumé', () => {
     expect(NOUVEAUTES.intro).toMatch(/de la plus récente à la plus ancienne/)
-    expect(NOUVEAUTES.versions.map((v) => v.numero)).toEqual(['0.7.3', '0.7.2', '0.7.1', '0.7.0'])
-    const [v073, v072, v071, v070] = NOUVEAUTES.versions
-    // 0.7.3 publiée (07/12/2026) : plus aucune version « en cours », la 0.7.3 devient la dernière version publiée.
-    expect(NOUVEAUTES.versions.some((v) => v.enCours)).toBe(false)
-    expect(v073).toMatchObject({ date: '7 décembre 2026', dateIso: '2026-12-07', enCours: false, publiee: true })
+    expect(NOUVEAUTES.versions.map((v) => v.numero)).toEqual(['0.7.4', '0.7.3', '0.7.2', '0.7.1', '0.7.0'])
+    const [v074, v073, v072, v071, v070] = NOUVEAUTES.versions
+    // 0.7.4 publiée le 05/12/2026 (correctif SM-039, SM-040, SM-041) : dernière version, plus aucune version en cours.
+    expect(v074).toMatchObject({ date: '5 décembre 2026', dateIso: '2026-12-05', enCours: false, publiee: true })
+    expect(v074.resume).toMatch(/^Correctif du lecteur de code-barres/)
+    // Correctif SM-039/040/041 : trois éléments dans la rubrique du lecteur de code-barres.
+    expect(v074.rubriques.map((r) => [r.titre, r.type, r.elements.length])).toEqual([['Lecteur de code-barres', 'nouveaute', 3]])
+    expect(NOUVEAUTES.versions.filter((v) => v.enCours)).toEqual([])
+    expect(v073).toMatchObject({ date: '5 décembre 2026', dateIso: '2026-12-05', enCours: false, publiee: true })
     expect(v073.resume).toMatch(/^Le lecteur de code-barres n'ajoute plus rien/)
     expect(v073.rubriques.map((r) => [r.titre, r.type])).toEqual([
       ['Lecteur de code-barres', 'nouveaute'],
@@ -27,7 +31,7 @@ describe('Nouveautés : lecture de CHANGELOG.md', () => {
       ['Fiabilité et sécurité', 'correction'],
       ['Coulisses (sans effet visible)', 'coulisses'],
     ])
-    expect(NOUVEAUTES.versions.filter((v) => !v.enCours)[0]).toBe(v073)
+    expect(NOUVEAUTES.versions.filter((v) => !v.enCours)[0]).toBe(v074)
     expect(v072.date).toBe('30 novembre 2026')
     expect(v072.dateIso).toBe('2026-11-30')
     expect(v072.publiee).toBe(true)
