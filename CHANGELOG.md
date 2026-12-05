@@ -14,6 +14,7 @@ Optimisation et nettoyage du code (en préparation).
 ### Lecteur de code-barres
 - Son d'ouverture de canette plus léger (7 Ko au lieu de 53 Ko), même enregistrement.
 - **Plus d'ajout automatique au scan** : une carte présente la canette, avec « Ajouter » ou « Ignorer ». Si elle est déjà dans ta collection, un badge l'indique avec le nombre d'exemplaires, et « Ajouter quand même » en compte un de plus. Un double appui ou une connexion lente n'ajoute plus rien en trop (SM-035).
+- **Formulaire complet sans écrasement** : ajouter une canette déjà arrivée dans ta collection depuis un autre appareil ne remplace plus sa quantité, son état, ses notes ni sa photo ; l'appli te le dit et te propose d'ouvrir ta canette (SM-036).
 
 ## 0.7.2 — 30 novembre 2026
 
