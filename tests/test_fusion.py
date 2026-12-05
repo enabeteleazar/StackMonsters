@@ -546,3 +546,17 @@ def test_inventaire_des_tables_a_jour():
                 # Sans lien avec le Wiki : table historique (une seule collection) et copie figée de la migration 14.
                 ("canettes", "ean"), ("sauvegarde_migration_14", "ean")}
     assert colonnes == traitees
+
+
+def test_migration_26_retour_arriere_puis_reapplication():
+    """Retour arrière documenté (migrations.py) : DROP TABLE + version retirée ; la migration se réapplique ensuite."""
+    with ix.connecter() as cx:
+        with cx.transaction():
+            cx.execute("DROP TABLE IF EXISTS wiki_fusions")
+            cx.execute("DELETE FROM schema_migrations WHERE version = 26")
+        assert cx.execute("SELECT to_regclass('wiki_fusions') AS t").fetchone()["t"] is None
+        with cx.transaction():
+            assert ix.appliquer_migrations(cx) == [26]
+        assert cx.execute("SELECT to_regclass('wiki_fusions') AS t").fetchone()["t"] == "wiki_fusions"
+        with cx.transaction():
+            assert ix.appliquer_migrations(cx) == []  # idempotente
