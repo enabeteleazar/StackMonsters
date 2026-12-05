@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera as CameraIcon, CheckCircle2, ImageOff, Loader2, Plus, Sparkles, X } from 'lucide-react'
+import { AlertTriangle, Camera as CameraIcon, CheckCircle2, ImageOff, Loader2, Plus, Sparkles, X } from 'lucide-react'
 import { categorieDuNom, varianteDuNom } from '../categories'
 import { abandonner, conclure } from '../animationResultat'
 import { api, ErreurAPI, NonAutorise } from '../api'
@@ -7,7 +7,7 @@ import {
   canetteDepuisFiche, type CasCarte, commeNouvelle, creerVerrou, decider, estConflit, identification, libelles,
   messageAjout,
 } from '../carteScan'
-import { estCodeInterne, normaliserCodeBarres } from '../codeBarres'
+import { codeInhabituel, estCodeInterne, normaliserCodeBarres } from '../codeBarres'
 import { reduirePhoto } from '../photo'
 import { suivre } from '../suivi'
 import { CANETTE_VIDE, ETATS, type Canette, type FicheWiki } from '../types'
@@ -83,6 +83,9 @@ export default function ResultatScan(p: Props) {
   const codeValide = p.ean.startsWith('LOCAL-') || normaliserCodeBarres(p.ean) !== null
   // Seul un vrai code-barres peut remplacer le code interne d'une fiche.
   const peutAssocier = codeValide && !p.ean.startsWith('LOCAL-') && !estCodeInterne(code)
+  // SM-040 : code inconnu dont le fabricant (préfixe GS1) n'apparaît dans aucun code du Wiki déjà chargé pour les
+  // propositions. Simple avertissement : l'ajout reste possible, la modération ne change pas.
+  const inhabituel = codeInhabituel(code, fiches)
 
   const echec = (e: unknown, message: string) => {
     if (e instanceof NonAutorise) p.surNonAutorise()
@@ -337,6 +340,15 @@ export default function ResultatScan(p: Props) {
               </button>
             </div>
           </>
+        )}
+
+        {(etape.nom === 'inconnue' || etape.nom === 'creation') && inhabituel && (
+          <p className="scan-avertissement">
+            <AlertTriangle size={16} aria-hidden="true" />
+            <span>
+              <b>Ce code ne ressemble pas à une Monster.</b> Vérifie-le ; tu peux quand même continuer.
+            </span>
+          </p>
         )}
 
         {etape.nom === 'inconnue' && (

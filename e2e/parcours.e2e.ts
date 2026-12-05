@@ -936,6 +936,43 @@ for (const [forme, code] of [
   })
 }
 
+test('SM-040 : un code inconnu au préfixe absent du Wiki est signalé, sans rien bloquer', async ({ page, browser }) => {
+  // Préfixe d'entreprise d'une Monster (5060337) : connu du Wiki dès qu'une fiche le porte. Les préfixes 7612345 et
+  // 8123456 ne sont portés par aucun autre code des parcours.
+  const monster = () => avecCle(`5060337${unique().slice(-5)}`)
+  const etranger = () => avecCle(`7612345${unique().slice(-5)}`)
+  const avertissement = (p: Page) => p.getByText('Ce code ne ressemble pas à une Monster.')
+  await connecter(page, email())
+  await ajouterParCode(page, monster(), `Préfixe ${unique()}`)
+
+  const autre = await nouvellePage(browser)
+  await connecter(autre, email())
+  // Même fabricant qu'une fiche du Wiki : aucun avertissement.
+  await saisirCode(autre, monster())
+  await expect(autre.getByRole('button', { name: 'Ajouter au Wiki' })).toBeVisible()
+  await expect(avertissement(autre)).toHaveCount(0)
+  await autre.getByRole('button', { name: 'Fermer', exact: true }).click()
+
+  // Fabricant inconnu du Wiki : avertissement à l'écran « Canette inconnue », puis dans le formulaire court ; l'ajout
+  // reste possible et la fiche est créée normalement.
+  const code = etranger()
+  const nom = `Etranger ${unique()}`
+  await saisirCode(autre, code)
+  await expect(avertissement(autre)).toBeVisible()
+  await autre.getByRole('button', { name: 'Ajouter au Wiki' }).click()
+  await expect(avertissement(autre)).toBeVisible()
+  await autre.fill('#s-nom', nom)
+  await autre.getByRole('button', { name: 'Ajouter', exact: true }).click()
+  await autre.getByRole('button', { name: 'Pleine', exact: true }).click()
+  await expect(autre.getByText('Ajoutée à ta collection · Pleine')).toBeVisible()
+  expect(await nbEnBase(autre, code)).toBe(1)
+
+  // Formulaire complet : même avertissement sous le code-barres (autre fabricant : 7612345 est maintenant connu).
+  await saisirCode(autre, avecCle(`8123456${unique().slice(-5)}`))
+  await autre.getByRole('button', { name: 'Formulaire complet' }).click()
+  await expect(avertissement(autre)).toBeVisible()
+})
+
 test('SM-039 : formulaire complet ouvert sur un code en 20…, les fiches de même nom sont proposées', async ({ page, browser }) => {
   const nom = `Complet ${unique()}`
   await connecter(page, email())

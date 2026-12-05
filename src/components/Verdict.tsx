@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BookOpen, Camera as CameraIcon, CheckCircle2, ImageOff, ImagePlus, Repeat2, SearchCheck, Sparkles, X } from 'lucide-react'
+import { AlertTriangle, BookOpen, Camera as CameraIcon, CheckCircle2, ImageOff, ImagePlus, Repeat2, SearchCheck, Sparkles, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import { CATEGORIES, categorieDuNom, libelleStatut, REGIONS, STATUTS_COLLECTION, varianteDuNom } from '../categories'
 import { ChampSaveur, ChampVariante, ChampVolume } from './ChampsFiche'
-import { normaliserCodeBarres } from '../codeBarres'
+import { codeInhabituel, normaliserCodeBarres } from '../codeBarres'
 import { reduirePhoto } from '../photo'
 import { CANETTE_VIDE, ETATS, type Canette, type FicheWiki } from '../types'
 import { suggererFiches, trouverFicheParCodeBarres } from '../wiki'
@@ -408,6 +408,14 @@ function Formulaire({
                 surSelectionFiche(ean)
               }}
             />
+            {nouvelle && fiches && !ficheCodeBarres && codeInhabituel(c.ean, fiches) && (
+              <p className="scan-avertissement">
+                <AlertTriangle size={16} aria-hidden="true" />
+                <span>
+                  <b>Ce code ne ressemble pas à une Monster.</b> Vérifie-le ; tu peux quand même continuer.
+                </span>
+              </p>
+            )}
           </div>
         )}
         <div>

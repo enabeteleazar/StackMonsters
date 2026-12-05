@@ -637,6 +637,11 @@ body:has(.consentement) .accueil-public-pied{min-height:calc(var(--consentement-
   text-transform:uppercase;letter-spacing:.04em;cursor:pointer}
 .choix-etat button:active{background:var(--graphite-vif);border-color:var(--acide)}
 .choix-etat button[disabled]{opacity:.5}
+/* SM-040 : code au préfixe d'entreprise absent du Wiki (avertissement, rien de bloqué). */
+.scan-avertissement{display:flex;gap:8px;align-items:flex-start;margin:16px 0 0;padding:10px 12px;border-radius:var(--r-md);
+  border:1px solid rgba(255,122,47,.5);background:rgba(255,122,47,.1);color:var(--blanc);font-size:13px;line-height:1.45}
+.scan-avertissement svg{flex:0 0 auto;margin-top:2px;color:var(--trouvaille)}
+.champs .scan-avertissement{margin-top:8px}
 .scan-inconnu{text-align:center;padding:36px 6px 8px}
 .scan-inconnu svg{color:var(--trouvaille)}
 .scan-inconnu h2{margin:12px 0 8px;font-family:var(--impact);font-size:36px;letter-spacing:.02em;color:var(--blanc)}
