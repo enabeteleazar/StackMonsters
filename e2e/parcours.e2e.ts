@@ -34,6 +34,10 @@ async function ajouterParCode(page: Page, code: string, nom: string) {
 /** Carte de décision du scan (SM-035) : rien n'est écrit tant qu'aucun « Ajouter… » n'est appuyé. */
 const carteScan = (page: Page) => page.getByRole('dialog', { name: 'Résultat du scan' }).locator('.carte-scan-verticale')
 
+/** Fiche du Wiki proposée sous le champ du nom (SM-041 : liste d'autocomplétion, sans titre). */
+const suggestion = (page: Page, nom: string) =>
+  page.getByRole('listbox', { name: 'Fiches du Wiki correspondantes' }).getByRole('option', { name: nom })
+
 /** Canette déjà possédée : la carte l'indique sans rien ajouter, « Ajouter quand même » compte un exemplaire. */
 async function ajouterUnExemplaire(page: Page, code: string, nom: string | RegExp, total: number) {
   await saisirCode(page, code)
@@ -825,7 +829,7 @@ test('un scan donne son vrai code-barres à une fiche du Wiki qui n’en avait p
   await saisirCode(autre, reel)
   await autre.getByRole('button', { name: 'Ajouter au Wiki' }).click()
   await autre.fill('#s-nom', nom.slice(0, 12))
-  await autre.getByRole('button', { name: 'Associer ce code-barres' }).click()
+  await suggestion(autre, nom).click()
   await expect(autre.getByText('Code-barres associé')).toBeVisible()
   // L'association n'ajoute rien : la carte est proposée, l'ajout reste une décision.
   await expect(carteScan(autre).getByText(nom)).toBeVisible()
@@ -859,7 +863,7 @@ test('un second code-barres rejoint une fiche qui a déjà un vrai code', async 
   await saisirCode(autre, second)
   await autre.getByRole('button', { name: 'Ajouter au Wiki' }).click()
   await autre.fill('#s-nom', `Monster ${nom} 500ml`) // la marque et le volume ne gênent pas la correspondance
-  await autre.getByRole('button', { name: 'Associer ce code-barres' }).click()
+  await suggestion(autre, nom).click()
   await autre.getByRole('button', { name: 'Ajouter', exact: true }).click()
   await autre.getByRole('button', { name: 'Vide', exact: true }).click()
 
@@ -870,6 +874,196 @@ test('un second code-barres rejoint une fiche qui a déjà un vrai code', async 
   // Un nouveau scan du second code retrouve la canette déjà possédée (sous son code principal).
   await autre.getByRole('button', { name: 'Fermer' }).click()
   await ajouterUnExemplaire(autre, second, /./, 2)
+})
+
+test('SM-039 : un code en 20… inconnu propose quand même les fiches du Wiki de même nom', async ({ page, browser }) => {
+  // Étiquette de magasin (préfixe 20, comme un code interne) : elle ne s'associe pas à une fiche, mais la fiche
+  // existante doit être proposée pour éviter un doublon (0.7.3 : aucune proposition, une fiche en double créée).
+  const nom = `Magasin ${unique()}`
+  const reel = codeReel()
+  const etiquette = ean13()
+  await connecter(page, email())
+  await ajouterParCode(page, reel, nom)
+
+  const autre = await nouvellePage(browser)
+  await connecter(autre, email())
+  const ecrites = ecritures(autre)
+  let associations = 0
+  autre.on('request', (r) => r.url().includes('/code-barres') && associations++)
+  await saisirCode(autre, etiquette)
+  await autre.getByRole('button', { name: 'Ajouter au Wiki' }).click()
+  await autre.fill('#s-nom', nom)
+  await suggestion(autre, nom).click()
+  // La carte de la fiche existante est proposée : rien n'est écrit, aucun code n'est associé.
+  await expect(carteScan(autre).getByText(nom)).toBeVisible()
+  await expect(autre.getByText(`le code ${etiquette} ne lui est pas associé`)).toBeVisible()
+  expect(ecrites).toEqual([])
+  expect(associations).toBe(0)
+  await autre.getByRole('button', { name: 'Ajouter', exact: true }).click()
+  await autre.getByRole('button', { name: 'Pleine', exact: true }).click()
+  await expect(autre.getByText('Ajoutée à ta collection · Pleine')).toBeVisible()
+  // La canette rejoint la collection sous le code de la fiche existante : pas de doublon dans le Wiki.
+  expect(await nbEnBase(autre, reel)).toBe(1)
+  expect(await nbEnBase(autre, etiquette)).toBe(0)
+  await nav(autre, 'Wiki').click()
+  await rechercherDansLeWiki(autre, nom)
+  await expect(autre.locator('.carte-wiki').filter({ hasText: nom })).toHaveCount(1)
+})
+
+// SM-039 (P0) : régression vue par Eleazar en passant par « Code illisible ? Saisis-le » (saisie à la main), pas par
+// la caméra. Chaque forme de code qu'on peut taper est rejouée par ce chemin : les fiches du Wiki de même nom doivent
+// être proposées pendant la saisie du nom de la nouvelle fiche, quel que soit le code tapé.
+const ean8 = () => avecCle(`9${unique().slice(-6).padStart(6, '0')}`)
+for (const [forme, code] of [
+  ['EAN-13', codeReel],
+  ['UPC-A à 12 chiffres', upcA],
+  ['EAN-8', ean8],
+  ['étiquette en 20…', ean13],
+] as const) {
+  test(`SM-039 : saisie à la main d'un code inconnu (${forme}), les fiches du Wiki de même nom sont proposées`, async ({ page, browser }) => {
+    const nom = `Saisie ${unique()}`
+    await connecter(page, email())
+    await ajouterParCode(page, codeReel(), nom)
+    const autre = await nouvellePage(browser)
+    await connecter(autre, email())
+    await nav(autre, 'Accueil').click()
+    await autre.getByRole('button', { name: 'Scan canette' }).click()
+    // Encart « Code illisible ? Saisis-le » (« Caméra indisponible : saisis le code » sans caméra, comme ici).
+    await expect(autre.locator('.camera-manuel-titre')).toHaveText(/saisis/i)
+    await autre.getByLabel('Code saisi à la main').fill(code())
+    await autre.getByRole('button', { name: 'OK', exact: true }).click()
+    await autre.getByRole('button', { name: 'Ajouter au Wiki' }).click()
+    await autre.fill('#s-nom', nom.slice(0, 12))
+    await expect(suggestion(autre, nom)).toBeVisible()
+  })
+}
+
+test('SM-040 : un code inconnu au préfixe absent du Wiki est signalé, sans rien bloquer', async ({ page, browser }) => {
+  // Préfixe d'entreprise d'une Monster (5060337) : connu du Wiki dès qu'une fiche le porte. Les préfixes 7612345 et
+  // 8123456 ne sont portés par aucun autre code des parcours.
+  const monster = () => avecCle(`5060337${unique().slice(-5)}`)
+  const etranger = () => avecCle(`7612345${unique().slice(-5)}`)
+  const avertissement = (p: Page) => p.getByText('Ce code ne ressemble pas à une Monster.')
+  await connecter(page, email())
+  await ajouterParCode(page, monster(), `Préfixe ${unique()}`)
+
+  const autre = await nouvellePage(browser)
+  await connecter(autre, email())
+  // Même fabricant qu'une fiche du Wiki : aucun avertissement.
+  await saisirCode(autre, monster())
+  await expect(autre.getByRole('button', { name: 'Ajouter au Wiki' })).toBeVisible()
+  await expect(avertissement(autre)).toHaveCount(0)
+  await autre.getByRole('button', { name: 'Fermer', exact: true }).click()
+
+  // Fabricant inconnu du Wiki : avertissement à l'écran « Canette inconnue », puis dans le formulaire court ; l'ajout
+  // reste possible et la fiche est créée normalement.
+  const code = etranger()
+  const nom = `Etranger ${unique()}`
+  await saisirCode(autre, code)
+  await expect(avertissement(autre)).toBeVisible()
+  await autre.getByRole('button', { name: 'Ajouter au Wiki' }).click()
+  await expect(avertissement(autre)).toBeVisible()
+  await autre.fill('#s-nom', nom)
+  await autre.getByRole('button', { name: 'Ajouter', exact: true }).click()
+  await autre.getByRole('button', { name: 'Pleine', exact: true }).click()
+  await expect(autre.getByText('Ajoutée à ta collection · Pleine')).toBeVisible()
+  expect(await nbEnBase(autre, code)).toBe(1)
+
+  // Formulaire complet : même avertissement sous le code-barres (autre fabricant : 7612345 est maintenant connu).
+  await saisirCode(autre, avecCle(`8123456${unique().slice(-5)}`))
+  await autre.getByRole('button', { name: 'Formulaire complet' }).click()
+  await expect(avertissement(autre)).toBeVisible()
+})
+
+test('SM-041 : fiches du Wiki proposées sous le champ du nom, sans titre, formulaire court et complet', async ({ page, browser }) => {
+  const nom = `Collee ${unique()}`
+  await connecter(page, email())
+  await ajouterParCode(page, codeReel(), nom)
+  const autre = await nouvellePage(browser)
+  autre.on('dialog', (d) => d.dismiss())
+  await connecter(autre, email())
+
+  /** La liste suit immédiatement le champ, bord à bord, et le champ l'annonce (combobox). */
+  async function collee(champ: string, liste: string) {
+    await expect(autre.locator(`#${champ}`)).toHaveAttribute('aria-expanded', 'true')
+    await expect(autre.locator(`#${champ}`)).toHaveAttribute('aria-controls', liste)
+    expect(await autre.locator(`#${champ}`).evaluate((e) => e.nextElementSibling?.id)).toBe(liste)
+    const bas = await autre.locator(`#${champ}`).boundingBox()
+    const haut = await autre.locator(`#${liste}`).boundingBox()
+    expect(Math.abs(haut!.y - (bas!.y + bas!.height))).toBeLessThanOrEqual(2)
+  }
+
+  // Formulaire court : aucune rubrique « Déjà dans le Wiki ? » ni phrase d'explication.
+  await saisirCode(autre, codeReel())
+  await autre.getByRole('button', { name: 'Ajouter au Wiki' }).click()
+  await autre.fill('#s-nom', nom)
+  await expect(suggestion(autre, nom)).toBeVisible()
+  await collee('s-nom', 's-nom-suggestions')
+  await expect(autre.getByText(/Déjà dans le Wiki|Associe-lui le code|Choisis sa fiche/)).toHaveCount(0)
+  // Clavier : flèche bas active la proposition, Échap referme la liste jusqu'à la prochaine frappe.
+  await autre.locator('#s-nom').press('ArrowDown')
+  await expect(autre.locator('#s-nom')).toHaveAttribute('aria-activedescendant', 's-nom-suggestions-0')
+  await autre.locator('#s-nom').press('Escape')
+  await expect(suggestion(autre, nom)).toHaveCount(0)
+  await autre.locator('#s-nom').press('End')
+  await autre.locator('#s-nom').pressSequentially(' ')
+  await expect(suggestion(autre, nom)).toBeVisible()
+  // Toucher la proposition : même action qu'avant (association du code, confirmation refusée ici : rien n'est fait).
+  await suggestion(autre, nom).click()
+  await expect(autre.locator('#s-nom')).toBeVisible()
+  await autre.getByRole('button', { name: 'Fermer', exact: true }).click()
+
+  // Formulaire complet : la liste remplace le bloc « Fiches existantes dans le Wiki ».
+  await saisirCode(autre, codeReel())
+  await autre.getByRole('button', { name: 'Formulaire complet' }).click()
+  await autre.fill('#f-nom', nom.slice(0, 10))
+  await expect(suggestion(autre, nom)).toBeVisible()
+  await collee('f-nom', 'f-nom-suggestions')
+  await expect(autre.getByText(/Fiches existantes dans le Wiki|Aucune fiche correspondante/)).toHaveCount(0)
+  // Toucher la proposition reprend la fiche (comme « Utiliser cette fiche ») et referme la liste.
+  await suggestion(autre, nom).click()
+  await expect(autre.locator('#f-nom')).toHaveValue(nom)
+  await expect(suggestion(autre, nom)).toHaveCount(0)
+})
+
+test('SM-041 : « Proposer une canette » propose les fiches du Wiki sous le champ du nom, sans titre', async ({ page, browser }) => {
+  const nom = `Proposee ${unique()}`
+  await connecter(page, email())
+  await ajouterParCode(page, codeReel(), nom)
+  const autre = await nouvellePage(browser)
+  await connecter(autre, email())
+  await nav(autre, 'Wiki').click()
+  await autre.getByRole('button', { name: 'Proposer une canette' }).click()
+  await autre.fill('#p-nom', nom)
+  await expect(suggestion(autre, nom)).toBeVisible()
+  // Liste collée au champ (combobox), sans rubrique « Déjà dans le Wiki ? » ni phrase d'explication.
+  await expect(autre.locator('#p-nom')).toHaveAttribute('aria-expanded', 'true')
+  expect(await autre.locator('#p-nom').evaluate((e) => e.nextElementSibling?.id)).toBe('p-nom-suggestions')
+  const bas = await autre.locator('#p-nom').boundingBox()
+  const haut = await autre.locator('#p-nom-suggestions').boundingBox()
+  expect(Math.abs(haut!.y - (bas!.y + bas!.height))).toBeLessThanOrEqual(2)
+  await expect(autre.getByText(/Déjà dans le Wiki|Vérifie qu’il ne s’agit pas/)).toHaveCount(0)
+  // Toucher une proposition ne fait rien, comme avant : le formulaire reste ouvert et le nom inchangé.
+  await suggestion(autre, nom).click()
+  await expect(autre.locator('#p-nom')).toHaveValue(nom)
+  // Échap referme la liste, pas le formulaire ; un second Échap ferme le formulaire.
+  await autre.locator('#p-nom').press('Escape')
+  await expect(suggestion(autre, nom)).toHaveCount(0)
+  await expect(autre.locator('#p-nom')).toBeVisible()
+  await autre.locator('#p-nom').press('Escape')
+  await expect(autre.locator('#p-nom')).toHaveCount(0)
+})
+
+test('SM-039 : formulaire complet ouvert sur un code en 20…, les fiches de même nom sont proposées', async ({ page, browser }) => {
+  const nom = `Complet ${unique()}`
+  await connecter(page, email())
+  await ajouterParCode(page, codeReel(), nom)
+  const autre = await nouvellePage(browser)
+  await connecter(autre, email())
+  await saisirCode(autre, ean13())
+  await autre.getByRole('button', { name: 'Formulaire complet' }).click()
+  await autre.fill('#f-nom', nom)
+  await expect(suggestion(autre, nom)).toBeVisible()
 })
 
 test('collection : recherche, panneau Filtres et pastilles, comme le Wiki', async ({ page }) => {
@@ -1247,9 +1441,13 @@ test('nouveautés : visibles par un membre sans la rubrique Coulisses, que l’a
   const membre = await nouvellePage(browser)
   await connecter(membre, email())
   await ouvrirNouveautes(membre)
-  // Dernière version publiée (0.7.3, 07/12/2026) dépliée en tête ; la 0.7.2 passe dans les versions précédentes.
-  await expect(membre.getByRole('heading', { level: 2, name: 'Version 0.7.3' })).toBeVisible()
-  await expect(membre.getByRole('heading', { level: 4, name: "Plus d'ajout automatique au scan" })).toBeVisible()
+  // Dernière version publiée (0.7.4, 05/12/2026) dépliée en tête ; la 0.7.3 et la 0.7.2 sont dans les versions précédentes.
+  await expect(membre.getByRole('heading', { level: 2, name: 'Version 0.7.4' })).toBeVisible()
+  await expect(membre.getByRole('heading', { level: 4, name: 'Fiches existantes proposées pour tous les codes' })).toBeVisible()
+  const v073 = membre.locator('details').filter({ hasText: 'Version 0.7.3' })
+  await expect(v073.getByRole('heading', { level: 4, name: "Plus d'ajout automatique au scan" })).toBeHidden()
+  await v073.locator('summary').click()
+  await expect(v073.getByRole('heading', { level: 4, name: "Plus d'ajout automatique au scan" })).toBeVisible()
   await expect(membre.getByText(/Administration déplacée|Fusion de fiches/)).toHaveCount(0)
   const v072 = membre.locator('details').filter({ hasText: 'Version 0.7.2' })
   await expect(v072.getByRole('heading', { level: 4, name: 'Lampe' })).toBeHidden()
@@ -1273,6 +1471,8 @@ test('nouveautés : visibles par un membre sans la rubrique Coulisses, que l’a
 
   await connecter(page, PROPRIETAIRE)
   await ouvrirNouveautes(page)
+  // 0.7.4 sans Coulisses ; celles de la 0.7.3 sont dans sa version repliée.
+  await page.locator('details').filter({ hasText: 'Version 0.7.3' }).locator('summary').click()
   const coulisses = page.getByRole('region', { name: '0.7.3 — Coulisses (sans effet visible)' })
   await expect(coulisses).toBeVisible()
   await expect(coulisses.getByText('Admin seulement')).toBeVisible()
@@ -1439,8 +1639,8 @@ test.describe('PWA hors ligne : cache privé isolé par compte (#38)', () => {
     await rechargerHorsLigne(page)
     await nav(page, 'Réglages').click()
     await page.getByRole('button', { name: 'Nouveautés', exact: true }).click()
-    await expect(page.getByRole('heading', { level: 2, name: 'Version 0.7.3' })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 4, name: "Plus d'ajout automatique au scan" })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Version 0.7.4' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 4, name: 'Fiches existantes proposées pour tous les codes' })).toBeVisible()
     await expect(page.getByText(/Coulisses/)).toHaveCount(0)
     await page.context().setOffline(false)
   })

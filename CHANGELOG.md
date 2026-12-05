@@ -4,7 +4,16 @@ Toutes les évolutions notables de l'application, de la plus récente à la plus
 
 ---
 
-## 0.7.3 — 7 décembre 2026
+## 0.7.4 — 5 décembre 2026
+
+Correctif du lecteur de code-barres : les fiches existantes du Wiki sont de nouveau proposées pour tous les codes, directement sous le nom que tu saisis.
+
+### Lecteur de code-barres
+- **Fiches existantes proposées pour tous les codes** : quand tu tapes à la main (« Code illisible ? Saisis-le ») un code inconnu qui commence par 20 (étiquette de magasin), les fiches du Wiki au nom proche sont de nouveau proposées. Toucher l'une d'elles affiche sa carte, sans rien ajouter ni créer de doublon ; ce code ne lui est pas rattaché (SM-039).
+- **Propositions collées sous le nom** : pendant la saisie du nom d'une nouvelle fiche, dans le formulaire court, le formulaire complet et « Proposer une canette » du Wiki, les fiches du Wiki correspondantes s'affichent dans une liste juste sous le champ, comme une saisie semi-automatique. Les toucher fait la même chose qu'avant ; dans « Proposer une canette », elles restent une simple information (SM-041).
+- **Code inhabituel signalé** : si le code scanné ou saisi ne ressemble à aucun code de Monster déjà connu du Wiki, l'appli t'avertit « Ce code ne ressemble pas à une Monster ». Tu peux quand même continuer (SM-040).
+
+## 0.7.3 — 5 décembre 2026
 
 Le lecteur de code-barres n'ajoute plus rien sans ton accord, et l'application est plus rapide, plus légère et plus sûre.
 

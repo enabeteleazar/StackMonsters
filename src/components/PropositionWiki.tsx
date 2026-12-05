@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, Camera as CameraIcon, CheckCircle2, X } from 'lucide-react'
+import { Camera as CameraIcon, CheckCircle2, X } from 'lucide-react'
 import { api, ErreurAPI, NonAutorise } from '../api'
 import { CATEGORIES, categorieDuNom, REGIONS, varianteDuNom } from '../categories'
 import { ChampSaveur, ChampVariante, ChampVolume } from './ChampsFiche'
 import { normaliserCodeBarres } from '../codeBarres'
 import { reduirePhoto } from '../photo'
+import { SuggestionsNom, useSuggestionsNom } from './SuggestionsNom'
 import type { FicheWiki, PropositionWiki as Proposition } from '../types'
 
 type Props = {
@@ -17,6 +18,12 @@ type Props = {
 
 const VIDE: Proposition = { ean: '', nom: '', volume: '', categorie: '', flavor: '', region: '', variante: '', photo: null }
 
+/** Nom proche renvoyé seul par la recherche (« Mango Loko » → « Mango Loco ») : présenté comme une fiche sans détail. */
+const ficheDuNom = (nom: string): FicheWiki => ({
+  ean: `nom:${nom}`, nom, volume: '', categorie: '', flavor: '', status: '', region: '', variante: '', description: '',
+  photo: null, codes: [],
+})
+
 /**
  * Proposer une canette au catalogue partagé, sans l'ajouter à sa collection. La fiche reste « à vérifier »
  * jusqu'à la décision du propriétaire. Les fiches au nom proche sont montrées avant l'envoi (doublons).
@@ -25,7 +32,7 @@ export default function PropositionWiki({ proprietaire, surFermeture, surPropose
   const [p, setP] = useState<Proposition>(VIDE)
   const [categorieChoisie, setCategorieChoisie] = useState(false)
   const [varianteChoisie, setVarianteChoisie] = useState(false)
-  const [proches, setProches] = useState<string[]>([])
+  const [proches, setProches] = useState<FicheWiki[]>([])
   const [doublon, setDoublon] = useState<string | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [occupe, setOccupe] = useState(false)
@@ -43,14 +50,25 @@ export default function PropositionWiki({ proprietaire, surFermeture, surPropose
       // Résultats de la recherche, ou à défaut les noms proches (« Mango Loko » → « Mango Loco »).
       api
         .wikiRecherche({ q: nom })
-        .then((r) => setProches(r.fiches.length ? r.fiches.slice(0, 3).map((f) => f.nom || 'Sans nom') : r.suggestions))
+        .then((r) =>
+          setProches(
+            r.fiches.length
+              ? r.fiches.slice(0, 3).map((f) => ({ ...f, nom: f.nom || 'Sans nom' }))
+              : r.suggestions.map(ficheDuNom),
+          ),
+        )
         .catch(() => setProches([]))
     }, 300)
     return () => window.clearTimeout(t)
   }, [p.nom])
 
+  // SM-041 : fiches proches dans une liste collée sous le champ du nom, sans titre, comme dans les formulaires
+  // d'ajout. Elles restent une simple information : en choisir une ne fait rien (comportement d'avant).
+  const listeNom = useSuggestionsNom('p-nom-suggestions', p.nom, proches, () => {})
+
   useEffect(() => {
-    const touche = (e: KeyboardEvent) => e.key === 'Escape' && surFermeture()
+    // Échap dans le champ du nom referme d'abord la liste des propositions (événement déjà traité), pas le formulaire.
+    const touche = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && surFermeture()
     window.addEventListener('keydown', touche)
     return () => window.removeEventListener('keydown', touche)
   }, [surFermeture])
@@ -117,23 +135,10 @@ export default function PropositionWiki({ proprietaire, surFermeture, surPropose
                     if (!categorieChoisie) champ('categorie', categorieDuNom(nom))
                     if (!varianteChoisie) champ('variante', varianteDuNom(nom))
                   }}
+                  {...listeNom.champ}
                 />
+                <SuggestionsNom liste={listeNom.liste} detail={(fiche) => fiche.volume} informative />
               </div>
-              {proches.length > 0 && (
-                <div className="suggestions-wiki" aria-live="polite">
-                  <div className="suggestions-wiki-titre">
-                    <BookOpen size={17} /> Déjà dans le Wiki{'\u00a0'}?
-                  </div>
-                  <p className="suggestions-wiki-etat">
-                    Vérifie qu’il ne s’agit pas de l’une de ces canettes avant de proposer la tienne.
-                  </p>
-                  <ul className="proposition-proches">
-                    {proches.map((nom) => (
-                      <li key={nom}>{nom}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
               <div>
                 <label htmlFor="p-ean">Code-barres (facultatif)</label>
                 <input

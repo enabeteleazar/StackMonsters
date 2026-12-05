@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera as CameraIcon, CheckCircle2, ImageOff, Loader2, Plus, Sparkles, X } from 'lucide-react'
+import { AlertTriangle, Camera as CameraIcon, CheckCircle2, ImageOff, Loader2, Plus, Sparkles, X } from 'lucide-react'
 import { categorieDuNom, varianteDuNom } from '../categories'
 import { abandonner, conclure } from '../animationResultat'
 import { api, ErreurAPI, NonAutorise } from '../api'
@@ -7,12 +7,13 @@ import {
   canetteDepuisFiche, type CasCarte, commeNouvelle, creerVerrou, decider, estConflit, identification, libelles,
   messageAjout,
 } from '../carteScan'
-import { estCodeInterne, normaliserCodeBarres } from '../codeBarres'
+import { codeInhabituel, estCodeInterne, normaliserCodeBarres } from '../codeBarres'
 import { reduirePhoto } from '../photo'
 import { suivre } from '../suivi'
 import { CANETTE_VIDE, ETATS, type Canette, type FicheWiki } from '../types'
 import { fichesCorrespondantes } from '../wiki'
 import PhotoWiki from './PhotoWiki'
+import { SuggestionsNom, useSuggestionsNom } from './SuggestionsNom'
 
 type Props = {
   ean: string
@@ -83,6 +84,9 @@ export default function ResultatScan(p: Props) {
   const codeValide = p.ean.startsWith('LOCAL-') || normaliserCodeBarres(p.ean) !== null
   // Seul un vrai code-barres peut remplacer le code interne d'une fiche.
   const peutAssocier = codeValide && !p.ean.startsWith('LOCAL-') && !estCodeInterne(code)
+  // SM-040 : code inconnu dont le fabricant (préfixe GS1) n'apparaît dans aucun code du Wiki déjà chargé pour les
+  // propositions. Simple avertissement : l'ajout reste possible, la modération ne change pas.
+  const inhabituel = codeInhabituel(code, fiches)
 
   const echec = (e: unknown, message: string) => {
     if (e instanceof NonAutorise) p.surNonAutorise()
@@ -125,8 +129,10 @@ export default function ResultatScan(p: Props) {
         // Fiche cherchée par son code sur le serveur (P-F-01) : le catalogue complet n'est plus téléchargé à chaque scan.
         const fiche = codeValide ? (await api.wikiParCode(code)).fiche : null
         if (!fiche) {
-          // Code inconnu : le catalogue sert aux propositions d'association par le nom saisi, comme avant.
-          if (peutAssocier) setFiches((await api.wiki()).fiches)
+          // Code inconnu : le catalogue sert aux propositions par le nom saisi (sous le champ, SM-041) pour tout code
+          // lisible (SM-039) : un code en 20… (étiquette de magasin) ne s'associe pas, mais la fiche existante reste
+          // proposée pour éviter un doublon.
+          if (codeValide) setFiches((await api.wiki()).fiches)
           setEtape({ nom: 'inconnue' })
           return
         }
@@ -247,6 +253,14 @@ export default function ResultatScan(p: Props) {
       await montrerFiche(maj, true)
     }, 'Association impossible')
 
+  /** Fiche existante choisie sans lui associer le code (code non associable, SM-039) : sa carte est proposée, rien
+   *  n'est écrit ; l'ajout reste une décision (SM-035). */
+  const choisir = (fiche: FicheWiki) =>
+    proteger(async () => {
+      setInfo(`Fiche « ${fiche.nom} » du Wiki : le code ${code} ne lui est pas associé.`)
+      await montrerFiche(fiche, true)
+    }, 'Fiche indisponible')
+
   /** Formulaire court validé (« Ajouter ») : création seule, jamais d'écrasement d'une canette possédée. */
   const creer = (champs: ChampsCreation) =>
     void valider({ cas: 'nouvelle', canette: { ...CANETTE_VIDE(code), ...champs }, photo: { source: 'collection', version: null } })
@@ -329,6 +343,15 @@ export default function ResultatScan(p: Props) {
           </>
         )}
 
+        {(etape.nom === 'inconnue' || etape.nom === 'creation') && inhabituel && (
+          <p className="scan-avertissement">
+            <AlertTriangle size={16} aria-hidden="true" />
+            <span>
+              <b>Ce code ne ressemble pas à une Monster.</b> Vérifie-le ; tu peux quand même continuer.
+            </span>
+          </p>
+        )}
+
         {etape.nom === 'inconnue' && (
           <>
             <div className="scan-inconnu">
@@ -355,8 +378,10 @@ export default function ResultatScan(p: Props) {
         {etape.nom === 'creation' && (
           <CreationRapide
             occupe={occupe}
-            fichesExistantes={peutAssocier ? fiches : []}
+            fichesExistantes={fiches}
+            peutAssocier={peutAssocier}
             surAssocier={(fiche) => void associer(fiche)}
+            surChoisir={(fiche) => void choisir(fiche)}
             surValider={creer}
             surAnnuler={() => setEtape({ nom: 'inconnue' })}
           />
@@ -472,14 +497,19 @@ type ChampsCreation = Pick<Canette, 'nom' | 'photo'> & Partial<Pick<Canette, 'ca
 function CreationRapide({
   occupe,
   fichesExistantes,
+  peutAssocier,
   surAssocier,
+  surChoisir,
   surValider,
   surAnnuler,
 }: {
   occupe: boolean
-  /** Fiches du Wiki : celles dont le nom correspond peuvent recevoir le code scanné. */
+  /** Fiches du Wiki : celles dont le nom correspond sont proposées (et reçoivent le code scanné s'il est associable). */
   fichesExistantes: FicheWiki[]
+  /** Faux pour un code qui ne s'associe pas (préfixe 20, LOCAL-) : la fiche est seulement choisie (SM-039). */
+  peutAssocier: boolean
   surAssocier: (fiche: FicheWiki) => void
+  surChoisir: (fiche: FicheWiki) => void
   surValider: (champs: ChampsCreation) => void
   surAnnuler: () => void
 }) {
@@ -487,6 +517,15 @@ function CreationRapide({
   const [erreurPhoto, setErreurPhoto] = useState<string | null>(null)
   const maj = <K extends keyof ChampsCreation>(k: K, v: ChampsCreation[K]) => setChamps((c) => ({ ...c, [k]: v }))
   const propositions = fichesCorrespondantes(fichesExistantes, champs.nom)
+  // SM-041 : propositions collées sous le champ du nom ; les toucher fait la même chose qu'avant (associer le code,
+  // ou choisir la fiche si le code ne s'associe pas).
+  const suggestions = useSuggestionsNom(
+    's-nom-suggestions',
+    champs.nom,
+    propositions,
+    (fiche) => (peutAssocier ? surAssocier(fiche) : surChoisir(fiche)),
+    () => !occupe,
+  )
   // Catégorie citée dans le nom (« … Ultra … ») : remplie automatiquement à la création de la fiche.
   const categorie = categorieDuNom(champs.nom)
   const variante = varianteDuNom(champs.nom)
@@ -512,6 +551,11 @@ function CreationRapide({
             placeholder="Monster Mango Loco"
             value={champs.nom}
             onChange={(e) => maj('nom', e.target.value)}
+            {...suggestions.champ}
+          />
+          <SuggestionsNom
+            liste={suggestions.liste}
+            detail={(fiche) => [fiche.volume, estCodeInterne(fiche.ean) ? 'sans code-barres' : null].filter(Boolean).join(' · ')}
           />
           {(categorie || variante) && (
             <p className="categorie-detectee" aria-live="polite">
@@ -521,34 +565,6 @@ function CreationRapide({
             </p>
           )}
         </div>
-        {propositions.length > 0 && (
-          <div className="suggestions-wiki" aria-live="polite">
-            <div className="suggestions-wiki-titre">Déjà dans le Wiki ?</div>
-            <p className="sous">
-              C’est la même canette ? Associe-lui le code que tu viens de scanner plutôt que de créer un doublon.
-            </p>
-            <div className="suggestions-wiki-liste">
-              {propositions.map((fiche) => (
-                <div className="suggestion-wiki" key={fiche.ean}>
-                  <span>
-                    <b>{fiche.nom}</b>
-                    <small>
-                      {[fiche.volume, estCodeInterne(fiche.ean) ? 'sans code-barres' : null].filter(Boolean).join(' · ')}
-                    </small>
-                  </span>
-                  <button
-                    className="btn btn-fantome"
-                    type="button"
-                    disabled={occupe}
-                    onClick={() => surAssocier(fiche)}
-                  >
-                    Associer ce code-barres
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
         <div className="photo-zone">
           <CameraIcon size={22} />
           Prendre une photo (facultatif)
