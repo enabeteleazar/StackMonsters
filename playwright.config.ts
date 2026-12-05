@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 // Une base dédiée est obligatoire : ces tests créent et suppriment des comptes.
 const base = process.env.E2E_DATABASE_URL
@@ -12,6 +13,14 @@ const JOURNAL_API = 'e2e-results/api.log'
 mkdirSync('e2e-results', { recursive: true })
 
 const python = process.env.E2E_PYTHON ?? 'python'
+// Administration dans le Dashboard (SM-038) : dépôt DashboardStackMonster à côté de celui-ci (ou SM_DASHBOARD_DIR),
+// servi par son serveur local (node server.js, SQLite jetable, sans mot de passe) et branché sur l'API de test. Sans
+// ce dépôt, les parcours d'administration sont sautés (SM_E2E_DASHBOARD reste vide) et le reste de la suite tourne.
+const DASHBOARD_DIR = resolve(process.env.SM_DASHBOARD_DIR ?? '../DashboardStackMonster')
+const DASHBOARD_PORT = 5291
+const AVEC_DASHBOARD = existsSync(resolve(DASHBOARD_DIR, 'server.js'))
+process.env.SM_E2E_DASHBOARD = AVEC_DASHBOARD ? `http://127.0.0.1:${DASHBOARD_PORT}` : ''
+
 // Build de l'appli pour les parcours PWA : dans e2e-results/ (ignoré par git et par la surveillance de Vite).
 const SORTIE_PWA = 'e2e-results/pwa'
 
@@ -68,6 +77,8 @@ export default defineConfig({
         SM_COMPTES_MAX_HEURE: '1000',
         // Notification de test (#31) : active ici comme en Preview (absente en production : route 404, bouton caché).
         NOTIF_TEST_ACTIVE: '1',
+        // Le Dashboard local (autre origine) appelle l'API : seule son origine est autorisée (CORS).
+        SM_ADMIN_ORIGINS: `http://127.0.0.1:${DASHBOARD_PORT}`,
         SM_DEMANDES_MAX_HEURE: '1000',
         SM_DEMANDES_MAX_IP: '1000',
         SM_DEMANDES_MAX_IP_JOUR: '1000',
@@ -78,6 +89,8 @@ export default defineConfig({
       command: 'pnpm exec vite --host 127.0.0.1 --port 5273 --strictPort',
       url: 'http://127.0.0.1:5273',
       reuseExistingServer: false,
+      // Bouton « Administration » des Réglages : vers le Dashboard local.
+      env: { VITE_ADMIN_URL: `http://127.0.0.1:${DASHBOARD_PORT}/administration` },
     },
     {
       // Appli construite comme en production (service worker actif, version sm-<hash>) pour les parcours PWA hors
@@ -86,6 +99,24 @@ export default defineConfig({
       url: 'http://127.0.0.1:5274',
       reuseExistingServer: false,
       timeout: 180_000,
+      env: { VITE_ADMIN_URL: `http://127.0.0.1:${DASHBOARD_PORT}/administration` },
     },
+    ...(AVEC_DASHBOARD
+      ? [
+          {
+            // Base SQLite jetable du Dashboard (statistiques de visite), vidée à chaque suite. Toutes les variables lues
+            // dans un éventuel .env du Dashboard sont neutralisées ici (jamais sa base ni ses jetons réels).
+            command: `rm -f ${resolve('e2e-results/dashboard.db')}* && node server.js`,
+            cwd: DASHBOARD_DIR,
+            url: `http://127.0.0.1:${DASHBOARD_PORT}/healthz`,
+            reuseExistingServer: false,
+            env: {
+              PORT: String(DASHBOARD_PORT), HOST: '127.0.0.1', DB_PATH: resolve('e2e-results/dashboard.db'),
+              DATABASE_URL: '', POSTGRES_URL: '', DASHBOARD_PASSWORD: '', VERCEL: '', VERCEL_TOKEN: '', SITE_VERCEL_TOKEN: '',
+              SITE_VERCEL_PROJECT_ID: '', SM_API_URL: 'http://127.0.0.1:8055',
+            },
+          },
+        ]
+      : []),
   ],
 })

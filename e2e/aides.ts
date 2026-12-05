@@ -6,6 +6,8 @@ import { mkdirSync, readFileSync } from 'node:fs'
 export const JOURNAL_API = 'e2e-results/api.log' // écrit par le serveur d'API (playwright.config.ts)
 export const API = 'http://127.0.0.1:8055'
 export const PWA = 'http://127.0.0.1:5274' // build de production (vite preview)
+/** Dashboard local (SM-038) : '' s'il n'est pas lancé (dépôt DashboardStackMonster absent, voir playwright.config.ts). */
+export const DASHBOARD = process.env.SM_E2E_DASHBOARD ?? ''
 export const PROPRIETAIRE = 'proprietaire-e2e@example.com'
 export const PNG_1PX =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=='
@@ -61,3 +63,18 @@ export const cheminPreuve = (nom: string) => {
   mkdirSync(PREUVES, { recursive: true })
   return `${PREUVES}/${test.info().project.name}-${nom}`
 }
+
+/** Administration du Dashboard, connectée au compte du propriétaire (même parcours que l'appli : code par e-mail). */
+export async function administration(page: Page, adresse = PROPRIETAIRE) {
+  const avant = codes(adresse).length
+  await page.goto(`${DASHBOARD}/administration`)
+  await page.fill('#adm-email', adresse)
+  await page.getByRole('button', { name: 'Recevoir le code' }).click()
+  await expect.poll(() => codes(adresse).length).toBeGreaterThan(avant)
+  await page.fill('#adm-code', codes(adresse).at(-1)!)
+  await page.getByRole('button', { name: 'Se connecter' }).click()
+  await expect(page.locator('#session-email')).toHaveText(adresse)
+}
+
+/** Onglet de l'administration du Dashboard. */
+export const onglet = (page: Page, nom: string) => page.getByRole('tab', { name: nom, exact: true }).click()

@@ -1,6 +1,7 @@
 import { devices, expect, test, type Browser, type Page } from '@playwright/test'
 import {
-  avecCle, capture, codes, ean13, fermerInvitation, nav, PROPRIETAIRE, PWA, saisirCodeDeConnexion, unique,
+  administration, avecCle, capture, codes, DASHBOARD, ean13, fermerInvitation, nav, onglet, PROPRIETAIRE, PWA,
+  saisirCodeDeConnexion, unique,
 } from './aides'
 
 const email = () => `e2e-${unique()}@example.com`
@@ -1052,16 +1053,15 @@ test('échanges : signaler un membre ferme la conversation, le propriétaire l�
   await expect(autre.getByLabel('Ton message')).toHaveCount(0)
   await expect(page.getByText('Conversation fermée après un signalement.')).toBeVisible({ timeout: 10_000 })
 
-  // Le propriétaire voit le signalement et la conversation, puis le marque traité.
+  // Le propriétaire voit le signalement et la conversation dans l'administration du Dashboard, puis le marque traité.
+  if (!DASHBOARD) return
   const proprio = await nouvellePage(browser)
-  await connecter(proprio, PROPRIETAIRE)
-  await nav(proprio, 'Réglages').click()
-  await proprio.getByRole('button', { name: 'Administration' }).click()
-  await proprio.getByRole('tab', { name: 'Membres' }).click()
-  const carte = proprio.locator('.signalement-membre').filter({ hasText: nom })
+  await administration(proprio)
+  await onglet(proprio, 'Membres')
+  const carte = proprio.locator('.adm-signalement-membre').filter({ hasText: nom })
   await expect(carte).toContainText('Arnaque ou tentative de vente')
   await expect(carte).toContainText('« veut vendre »')
-  await expect(carte.locator('.bulle')).toContainText('Je te la vends 20 €')
+  await expect(carte.locator('.adm-bulle')).toContainText('Je te la vends 20 €')
   await carte.getByRole('button', { name: 'Marquer comme traité' }).click()
   await expect(carte).toHaveCount(0)
 })
@@ -1109,20 +1109,39 @@ test('un membre visé par un signalement en cours ne peut pas supprimer son comp
   await expect(nav(page, 'Réglages')).toBeVisible() // toujours connecté : rien n'a été supprimé
 })
 
-test('administration : bloquer un compte, puis message à tous en popup', async ({ page, browser }) => {
-  const membre = email()
+test('le bouton Administration du propriétaire ouvre l’administration du Dashboard', async ({ page, browser }) => {
+  // Un compte ordinaire n'a pas le bouton (ni lien) Administration.
   const autre = await nouvellePage(browser)
-  await connecter(autre, membre)
-
-  // Un compte ordinaire n'a pas le bouton Administration.
+  await connecter(autre, email())
   await nav(autre, 'Réglages').click()
+  await expect(autre.getByRole('button', { name: 'Nouveautés', exact: true })).toBeVisible()
+  await expect(autre.getByRole('link', { name: 'Administration' })).toHaveCount(0)
   await expect(autre.getByRole('button', { name: 'Administration' })).toHaveCount(0)
 
   await connecter(page, PROPRIETAIRE)
   await nav(page, 'Réglages').click()
-  await page.getByRole('button', { name: 'Administration' }).click()
+  const lien = page.getByRole('link', { name: 'Administration' })
+  await expect(lien).toHaveAttribute('href', 'http://127.0.0.1:5291/administration')
+  await expect(lien).toHaveAttribute('target', '_blank')
+  await expect(lien).toHaveAttribute('rel', /noopener/)
+  await capture(page, 'sm038-reglages-lien-administration')
+  // Plus aucune administration dans l'appli : ni page, ni onglets.
+  await expect(page.getByRole('tab', { name: 'Comptes' })).toHaveCount(0)
+  if (!DASHBOARD) return
+  const [dashboard] = await Promise.all([page.context().waitForEvent('page'), lien.click()])
+  await expect(dashboard).toHaveURL('http://127.0.0.1:5291/administration')
+  await expect(dashboard.getByRole('heading', { name: 'Connexion du propriétaire' })).toBeVisible()
+})
+
+test('administration : bloquer un compte, puis message à tous en popup', async ({ page, browser }) => {
+  test.skip(!DASHBOARD, 'Dashboard absent (SM_DASHBOARD_DIR)')
+  const membre = email()
+  const autre = await nouvellePage(browser)
+  await connecter(autre, membre)
+
+  await administration(page)
   await page.getByLabel('Chercher une adresse').fill(membre)
-  const carte = page.locator('.admin-compte').filter({ hasText: membre })
+  const carte = page.locator('.adm-carte').filter({ hasText: membre })
   page.once('dialog', (d) => d.accept())
   await carte.getByRole('button', { name: 'Bloquer' }).click()
   await expect(carte.getByText('Bloqué', { exact: true })).toBeVisible()
@@ -1133,18 +1152,20 @@ test('administration : bloquer un compte, puis message à tous en popup', async 
   await expect(carte.getByText('Bloqué', { exact: true })).toHaveCount(0)
 
   // Fiches signalées et proposées : listées dans l'onglet Fiches.
-  await page.getByRole('tab', { name: 'Fiches' }).click()
+  await onglet(page, 'Fiches')
   await expect(page.getByRole('heading', { name: /Fiches signalées/ })).toBeVisible()
   await expect(page.getByRole('heading', { name: /Fiches proposées, à vérifier/ })).toBeVisible()
 
   // Message à tous : popup une seule fois à l'ouverture de l'appli (pas pour l'auteur).
   const texte = `Nouvelle saison ${unique()} !`
-  await page.getByRole('tab', { name: 'Message' }).click()
+  await onglet(page, 'Message')
   await page.getByLabel('Message à tous les membres').fill(texte)
   page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Envoyer à tous' }).click()
-  await expect(page.locator('.admin-annonce-texte').first()).toHaveText(texte)
-  await page.reload()
+  await expect(page.locator('.adm-annonce .adm-texte').first()).toHaveText(texte)
+  // L'auteur (le propriétaire) ne voit pas la popup dans l'appli.
+  await connecter(page, PROPRIETAIRE)
+  await page.waitForTimeout(800)
   await expect(page.getByRole('dialog', { name: 'Message de StackMonsters' })).toHaveCount(0)
 
   await connecter(autre, membre)
@@ -1161,21 +1182,20 @@ test('administration : bloquer un compte, puis message à tous en popup', async 
 })
 
 test('message à tous : la popup s’affiche aussi à la réception, appli déjà ouverte', async ({ page, browser }) => {
+  test.skip(!DASHBOARD, 'Dashboard absent (SM_DASHBOARD_DIR)')
   const autre = await nouvellePage(browser)
   await connecter(autre, email()) // appli ouverte, aucun message
   await expect(autre.getByRole('dialog', { name: 'Message de StackMonsters' })).toHaveCount(0)
 
   const texte = `En direct ${unique()}`
-  await connecter(page, PROPRIETAIRE)
-  await nav(page, 'Réglages').click()
-  await page.getByRole('button', { name: 'Administration' }).click()
-  await page.getByRole('tab', { name: 'Message' }).click()
+  await administration(page)
+  await onglet(page, 'Message')
   await page.getByLabel('Titre du message', { exact: true }).fill('Info du jour')
   await page.getByLabel('Message à tous les membres').fill(texte)
   page.once('dialog', (d) => d.accept())
   await page.getByRole('button', { name: 'Envoyer à tous' }).click()
-  await expect(page.locator('.admin-annonce-texte').first()).toHaveText(texte)
-  await expect(page.locator('.admin-annonce-titre').first()).toHaveText('Info du jour')
+  await expect(page.locator('.adm-annonce .adm-texte').first()).toHaveText(texte)
+  await expect(page.locator('.adm-annonce b').first()).toHaveText('Info du jour')
 
   // Sans recharger : l'appli relit les messages (retour au premier plan ici ; chaque minute, ou dès la
   // réception d'une notification système, sur un vrai appareil).
@@ -1187,16 +1207,15 @@ test('message à tous : la popup s’affiche aussi à la réception, appli déj�
 })
 
 test('administration : notification de test vers ses propres appareils, rien chez les membres', async ({ page, browser }) => {
+  test.skip(!DASHBOARD, 'Dashboard absent (SM_DASHBOARD_DIR)')
   // Le membre existe et a l'appli ouverte AVANT le clic : un message créé à ce moment-là lui serait montré
   // (même mécanisme que le parcours « la popup s'affiche aussi à la réception »).
   const membre = await nouvellePage(browser)
   await connecter(membre, email())
   await expect(nav(membre, 'Accueil')).toBeVisible()
 
-  await connecter(page, PROPRIETAIRE)
-  await nav(page, 'Réglages').click()
-  await page.getByRole('button', { name: 'Administration' }).click()
-  await page.getByRole('tab', { name: 'Message' }).click()
+  await administration(page)
+  await onglet(page, 'Message')
   await page.getByRole('button', { name: 'M’envoyer une notification de test' }).click()
   // Le serveur de test n'a pas de clés VAPID : le résultat le dit, sans rien envoyer. (Le cas « aucun appareil
   // abonné sur ce compte » et les envois réels sont couverts par les tests de l'API.)
@@ -1258,10 +1277,9 @@ test('nouveautés : visibles par un membre sans la rubrique Coulisses, que l’a
 // Dernier du fichier : tant qu'il est actif, le message d'accueil s'affiche à chaque nouveau compte.
 test('message d’accueil : désactivé par défaut, puis une seule fois pour un nouveau compte', async ({ page, browser }) => {
   test.setTimeout(60_000)
-  await connecter(page, PROPRIETAIRE)
-  await nav(page, 'Réglages').click()
-  await page.getByRole('button', { name: 'Administration' }).click()
-  await page.getByRole('tab', { name: 'Message' }).click()
+  test.skip(!DASHBOARD, 'Dashboard absent (SM_DASHBOARD_DIR)')
+  await administration(page)
+  await onglet(page, 'Message')
   const interrupteur = page.getByRole('switch')
   await expect(interrupteur).not.toBeChecked() // désactivé par défaut, texte provisoire
   await expect(page.getByText('Texte provisoire, jamais enregistré.', { exact: false })).toBeVisible()

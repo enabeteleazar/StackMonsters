@@ -3,7 +3,7 @@ import * as stockage from './stockage'
 import { API_URL, CLE_JETON } from './config'
 import type {
   Canette, EtatEchanges, FicheWiki, MessageEchange, MiseEnRelation, ModifFicheWiki, PropositionWiki, ReponseWiki,
-  CompteAdmin, ResultatRechercheWiki, SignalementMembre, TriWiki,
+  ResultatRechercheWiki, TriWiki,
 } from './types'
 
 /** Levée quand le service répond 401 : jeton absent ou refusé. */
@@ -12,9 +12,6 @@ export class NonAutorise extends Error {
     super('Accès refusé')
   }
 }
-
-/** Message d'accueil vu par le propriétaire dans l'Administration. */
-export type AccueilAdmin = { titre: string; texte: string; actif: boolean; maj: string | null; comptes_en_attente: number }
 
 export class ErreurAPI extends Error {
   constructor(
@@ -112,41 +109,9 @@ export const api = {
   /** Signale l'autre membre : la conversation se ferme et la paire n'est plus proposée. */
   signalerMembre: (id: number, motif: string, detail: string) =>
     requete<MiseEnRelation>(`/echanges/${id}/signaler`, { method: 'POST', body: JSON.stringify({ motif, detail }) }),
-  /** Propriétaire : tous les comptes, blocage et suppression. */
-  adminComptes: () => requete<CompteAdmin[]>('/admin/comptes'),
-  adminBloquer: (id: number, bloque: boolean) =>
-    requete<{ id: number; bloque: string | null }>(`/admin/comptes/${id}/blocage`, { method: 'POST', body: JSON.stringify({ bloque }) }),
-  adminSupprimer: (id: number, confirmation: string) =>
-    requete<void>(`/admin/comptes/${id}`, { method: 'DELETE', body: JSON.stringify({ confirmation }) }),
-  /** Propriétaire : message à tous (popup à l'ouverture + notification système). */
-  adminAnnoncer: (titre: string, texte: string) =>
-    requete<{ id: number; notifies: number; appareils: number; push: boolean }>('/admin/annonces', {
-      method: 'POST',
-      body: JSON.stringify({ titre, texte }),
-    }),
-  /** Propriétaire : notification de test vers ses propres appareils abonnés (rien chez les membres). */
-  adminPushTest: () =>
-    requete<{ push: boolean; appareils: number; notifies: number; erreurs: { service: string; code: number }[]; expires?: number }>(
-      '/admin/push/test',
-      { method: 'POST' },
-    ),
-  adminAnnonces: () =>
-    requete<{
-      annonces: { id: number; titre: string; texte: string; cree: number; notifies: number }[]
-      appareils: number
-      push: boolean
-      /** Notification de test disponible sur ce déploiement (NOTIF_TEST_ACTIVE=1, Preview seulement). */
-      notif_test: boolean
-    }>(
-      '/admin/annonces',
-    ),
   /** Message d'accueil (#34) : pour un compte qui ne l'a pas encore vu, s'il est actif. */
   accueil: () => requete<{ accueil: { titre: string; texte: string } | null }>('/accueil'),
   accueilVu: () => requete<void>('/accueil/vu', { method: 'POST' }),
-  /** Propriétaire : message d'accueil des nouveaux comptes (texte provisoire, désactivé, tant qu'aucun n'est enregistré). */
-  adminAccueil: () => requete<AccueilAdmin>('/admin/accueil'),
-  adminAccueilEnregistrer: (a: { titre: string; texte: string; actif: boolean }) =>
-    requete<AccueilAdmin>('/admin/accueil', { method: 'PUT', body: JSON.stringify(a) }),
   /** Dernier message du propriétaire pas encore vu par ce compte. */
   annonce: () => requete<{ annonce: { id: number; titre: string; texte: string; cree: number } | null }>('/annonce'),
   annonceVue: (id: number) => requete<void>(`/annonce/${id}/vue`, { method: 'POST' }),
@@ -156,10 +121,6 @@ export const api = {
     requete<void>('/push/abonnement', { method: 'POST', body: JSON.stringify(a) }),
   pushDesabonner: (a: { endpoint: string; p256dh: string; auth: string }) =>
     requete<void>('/push/desabonnement', { method: 'POST', body: JSON.stringify(a) }),
-  /** Propriétaire : signalements de membres à examiner. */
-  signalementsMembres: () => requete<SignalementMembre[]>('/admin/signalements-membres'),
-  signalementMembreTraite: (id: number) =>
-    requete<{ id: number }>(`/admin/signalements-membres/${id}/traite`, { method: 'POST' }),
   /** nouvelle : création seule (scan, SM-035) ; 409 si la canette est déjà dans la collection, rien n'est modifié. */
   enregistrer: (c: Canette, o: { nouvelle?: boolean } = {}) =>
     requete<Canette>(o.nouvelle ? '/cans?nouvelle=1' : '/cans', { method: 'PUT', body: JSON.stringify(c) }),
@@ -210,8 +171,6 @@ export const api = {
     }),
   /** Pendant le délai de grâce : annule la suppression programmée, le compte redevient actif. */
   annulerSuppression: () => requete<{ suppression_prevue_le: null }>('/auth/annuler-suppression', { method: 'POST' }),
-  stats: () =>
-    requete<{ utilisateurs: number; references: number; connexions_uniques: number }>('/stats'),
   sante: () => requete<{ status: string; version: string; references: number }>('/health'),
   wiki: () => requete<ReponseWiki>('/wiki'),
   /** Fiche dont c'est le code principal ou secondaire (null si aucune) : le scan ne lit plus tout le catalogue. */

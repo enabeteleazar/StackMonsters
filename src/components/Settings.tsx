@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Bell, Cpu, Database, Eraser, Lock, Radio, Repeat2, ShieldCheck, Sparkles, UserCog, Trash2, UserRound } from 'lucide-react'
 import { api, ErreurAPI, jeton, NonAutorise } from '../api'
-import { CONTACT } from '../config'
+import { CONTACT, URL_ADMINISTRATION } from '../config'
 import { consentement, definirConsentement, EVENEMENT_CONSENTEMENT } from '../suivi'
 import { moteurNatif } from '../scanner'
 import { activerNotifications, desactiverNotifications, notificationsActives, notificationsPossibles } from '../notifications'
@@ -13,8 +13,6 @@ type Props = {
   emailUtilisateur: string
   joignable: boolean
   surVerrouiller: () => void
-  /** Propriétaire : page Administration (comptes, fiches, membres signalés, message à tous). */
-  surAdministration: () => void
   /** Page Nouveautés (CHANGELOG.md) ; « admin » : la rubrique Coulisses y est montrée (statut donné par le serveur). */
   surNouveautes: (admin: boolean) => void
   /** Nombre de canettes de la collection (pour la confirmation du vidage). */
@@ -28,7 +26,7 @@ type Props = {
 
 
 export default function Settings({
-  emailUtilisateur, joignable, surVerrouiller, surAdministration, surNouveautes, nbCanettes, surCollectionVidee, surPreferencesChangees,
+  emailUtilisateur, joignable, surVerrouiller, surNouveautes, nbCanettes, surCollectionVidee, surPreferencesChangees,
   surSuppressionDemandee,
 }: Props) {
   const [sante, setSante] = useState<{ status: string; version: string; references: number } | null>(null)
@@ -228,12 +226,13 @@ export default function Settings({
             <Sparkles size={18} />
             Nouveautés
           </button>
-          {/* Administration : réservée au propriétaire (OWNER_EMAIL). */}
+          {/* Administration : réservée au propriétaire (OWNER_EMAIL), dans le Dashboard (SM-038). Le lien seul ne donne
+              aucun droit : le Dashboard demande la connexion du compte propriétaire et l'API refuse tout autre compte. */}
           {proprietaire === true && (
-            <button className="accueil-co-secondaire" onClick={surAdministration}>
+            <a className="accueil-co-secondaire" href={URL_ADMINISTRATION} target="_blank" rel="noopener noreferrer">
               <UserCog size={18} />
               Administration
-            </button>
+            </a>
           )}
         </div>
 

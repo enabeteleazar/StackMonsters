@@ -341,8 +341,15 @@ les Réglages) ; c'est un masquage d'interface : ce contenu n'est pas confidenti
 `### Compatibilité` est classée « À savoir », visible par tous.
 
 ## Administration (propriétaire)
-Réglages → **Administration** (visible seulement pour `OWNER_EMAIL`, routes `/api/admin/*` en 403 pour les autres),
-migration 20 :
+Depuis SM-038, l'administration n'est plus dans l'appli : elle est dans le **Dashboard** (dépôt
+`stackmonsters-dashboard`, page **Administration**). Dans l'appli, Réglages → **Administration** (visible seulement pour
+`OWNER_EMAIL`) est un lien qui ouvre cette page (`VITE_ADMIN_URL`, défaut
+`https://stackmonster-dashboard.vercel.app/administration`). Le Dashboard se connecte à cette API avec le compte
+propriétaire (code par e-mail, comme l'appli ; jeton dans le navigateur, en-tête `Authorization`, jamais de cookie) ;
+l'API reste seule juge (`/api/admin/*`, `/api/stats` : 403 pour tout autre compte). **CORS** : seules les origines
+listées dans `SM_ADMIN_ORIGINS` (séparées par des virgules, adresses exactes ; jamais de joker, https seulement en
+production) peuvent appeler l'API depuis un navigateur ; sans la variable, aucune réponse CORS (comme avant).
+Les routes ci-dessous sont inchangées (migration 20) :
 - **Comptes** (`GET /api/admin/comptes`) : adresse, création, dernière activité (échéance de session moins
   30 jours), canettes, signalements reçus. **Bloquer** (`POST …/{id}/blocage`, colonne `users.bloque`) : sessions
   et abonnements aux notifications effacés, plus aucun code de connexion envoyé (même réponse qu'avant, rien n'est
@@ -375,8 +382,18 @@ migration 20 :
   ensuite dans les variables d'environnement Vercel. Sans clés, seule la popup est envoyée. Sur iPhone, les
   notifications ne marchent que dans l'appli installée (iOS 16.4 et plus).
 
+- **Fusion de fiches** (SM-037, migration 26, `api/_sm/fusion.py`) : la fiche B (absorbée) rejoint la fiche A
+  (gardée), en une transaction. Code de B et ses codes secondaires → codes secondaires de A (un scan trouve A) ;
+  champs vides de A complétés par B (photo comprise), rien d'écrasé ; collections : la ligne de B passe sous A avec
+  ses valeurs, et un membre qui avait A et B garde **une** ligne (quantités additionnées, notes des deux, photo et
+  état de A sinon de B, date d'ajout la plus ancienne) ; échanges (en cours et terminés), recherches, signalements et
+  modérations rattachés à A. `GET /api/admin/fusions/apercu?gardee=&absorbee=` (prévisualisation, n'écrit rien),
+  `POST /api/admin/fusions`, `GET /api/admin/fusions` (journal), `POST /api/admin/fusions/{id}/annulation` :
+  annulation exacte grâce à l'instantané du journal (`wiki_fusions`), refusée (409, raisons données) si la fiche A,
+  un code ou une canette concernée a changé depuis.
+
 ## Statistiques
-Réglages → Administration → **Statistiques** (visible seulement pour `OWNER_EMAIL`) : nombre d'utilisateurs, nombre de
+Dashboard → Administration → **Statistiques** (propriétaire seulement) : nombre d'utilisateurs, nombre de
 Références et nombre d'adresses IP uniques ayant validé une connexion sur les 13 derniers mois. Les
 adresses sont conservées sous forme d'empreintes HMAC avec `SESSION_SECRET`, jamais en clair. Le compteur
 est glissant (empreintes effacées après 13 mois) : plusieurs personnes partageant une IP comptent une fois et les IP dynamiques peuvent
