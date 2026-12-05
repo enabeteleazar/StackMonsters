@@ -4,17 +4,31 @@ Toutes les évolutions notables de l'application, de la plus récente à la plus
 
 ---
 
-## 0.7.3 — en cours
+## 0.7.3 — 7 décembre 2026
 
-Optimisation et nettoyage du code (en préparation).
+Le lecteur de code-barres n'ajoute plus rien sans ton accord, et l'application est plus rapide, plus légère et plus sûre.
+
+### Lecteur de code-barres
+- **Plus d'ajout automatique au scan** : une carte présente la canette, avec « Ajouter » ou « Ignorer ». Si elle est déjà dans ta collection, un badge l'indique avec le nombre d'exemplaires, et « Ajouter quand même » en compte un de plus. Un double appui ou une connexion lente n'ajoute plus rien en trop (SM-035).
+- **Formulaire complet sans écrasement** : ajouter une canette déjà arrivée dans ta collection depuis un autre appareil ne remplace plus sa quantité, son état, ses notes ni sa photo ; l'appli te le dit et te propose d'ouvrir ta canette (SM-036).
+- Son d'ouverture de canette plus léger (7 Ko au lieu de 53 Ko), même enregistrement.
+
+### Rapidité
+- L'application démarre plus vite : les écrans moins utilisés (Confidentialité, Nouveautés, Échanges) ne se chargent qu'à leur ouverture, et restent disponibles hors ligne.
+- Recherches par code-barres et doubles des autres membres trouvés plus vite ; les Réglages et les Échanges interrogent moins souvent le serveur.
+- Les grandes collections consomment moins de mémoire sur le téléphone (photos gardées en mémoire limitées).
 
 ### Fiabilité et sécurité
 - Un compte bloqué puis supprimé ne peut plus se réinscrire avec la même adresse e-mail : seule une empreinte chiffrée de l'adresse est conservée, jamais l'adresse elle-même (politique de confidentialité mise à jour).
+- Une fiche du Wiki que tu viens de modifier n'est plus remplacée par le résultat d'une recherche plus ancienne.
+- Le mode hors ligne est plus robuste : une page d'erreur ne peut plus prendre la place de l'application en cache.
+- Un message ne peut plus être envoyé dans un échange qui vient d'être clôturé.
+- Wiki mieux protégé : un code-barres ne peut plus être rattaché à une fiche refusée, et le nombre de codes-barres ajoutés par heure est limité.
 
-### Lecteur de code-barres
-- Son d'ouverture de canette plus léger (7 Ko au lieu de 53 Ko), même enregistrement.
-- **Plus d'ajout automatique au scan** : une carte présente la canette, avec « Ajouter » ou « Ignorer ». Si elle est déjà dans ta collection, un badge l'indique avec le nombre d'exemplaires, et « Ajouter quand même » en compte un de plus. Un double appui ou une connexion lente n'ajoute plus rien en trop (SM-035).
-- **Formulaire complet sans écrasement** : ajouter une canette déjà arrivée dans ta collection depuis un autre appareil ne remplace plus sa quantité, son état, ses notes ni sa photo ; l'appli te le dit et te propose d'ouvrir ta canette (SM-036).
+### Coulisses (sans effet visible)
+- **Administration déplacée** : elle quitte l'application pour le tableau de bord du propriétaire ; dans les Réglages, le propriétaire garde un bouton « Administration » qui l'y conduit.
+- **Fusion de fiches du Wiki** : deux fiches en double peuvent être réunies en une seule, sans perte pour les collections (exemplaires additionnés, notes et photos gardées), avec un journal et une annulation possible.
+- Hébergement et outillage : dépendances figées, mise en cache longue des fichiers de l'application, scripts d'exploitation plus prudents, tests regroupés.
 
 ## 0.7.2 — 30 novembre 2026
 
