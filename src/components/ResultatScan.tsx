@@ -125,8 +125,10 @@ export default function ResultatScan(p: Props) {
         // Fiche cherchée par son code sur le serveur (P-F-01) : le catalogue complet n'est plus téléchargé à chaque scan.
         const fiche = codeValide ? (await api.wikiParCode(code)).fiche : null
         if (!fiche) {
-          // Code inconnu : le catalogue sert aux propositions d'association par le nom saisi, comme avant.
-          if (peutAssocier) setFiches((await api.wiki()).fiches)
+          // Code inconnu : le catalogue sert aux propositions par le nom saisi (« Déjà dans le Wiki ? ») pour tout code
+          // lisible (SM-039) : un code en 20… (étiquette de magasin) ne s'associe pas, mais la fiche existante reste
+          // proposée pour éviter un doublon.
+          if (codeValide) setFiches((await api.wiki()).fiches)
           setEtape({ nom: 'inconnue' })
           return
         }
@@ -247,6 +249,14 @@ export default function ResultatScan(p: Props) {
       await montrerFiche(maj, true)
     }, 'Association impossible')
 
+  /** Fiche existante choisie sans lui associer le code (code non associable, SM-039) : sa carte est proposée, rien
+   *  n'est écrit ; l'ajout reste une décision (SM-035). */
+  const choisir = (fiche: FicheWiki) =>
+    proteger(async () => {
+      setInfo(`Fiche « ${fiche.nom} » du Wiki : le code ${code} ne lui est pas associé.`)
+      await montrerFiche(fiche, true)
+    }, 'Fiche indisponible')
+
   /** Formulaire court validé (« Ajouter ») : création seule, jamais d'écrasement d'une canette possédée. */
   const creer = (champs: ChampsCreation) =>
     void valider({ cas: 'nouvelle', canette: { ...CANETTE_VIDE(code), ...champs }, photo: { source: 'collection', version: null } })
@@ -355,8 +365,10 @@ export default function ResultatScan(p: Props) {
         {etape.nom === 'creation' && (
           <CreationRapide
             occupe={occupe}
-            fichesExistantes={peutAssocier ? fiches : []}
+            fichesExistantes={fiches}
+            peutAssocier={peutAssocier}
             surAssocier={(fiche) => void associer(fiche)}
+            surChoisir={(fiche) => void choisir(fiche)}
             surValider={creer}
             surAnnuler={() => setEtape({ nom: 'inconnue' })}
           />
@@ -472,14 +484,19 @@ type ChampsCreation = Pick<Canette, 'nom' | 'photo'> & Partial<Pick<Canette, 'ca
 function CreationRapide({
   occupe,
   fichesExistantes,
+  peutAssocier,
   surAssocier,
+  surChoisir,
   surValider,
   surAnnuler,
 }: {
   occupe: boolean
-  /** Fiches du Wiki : celles dont le nom correspond peuvent recevoir le code scanné. */
+  /** Fiches du Wiki : celles dont le nom correspond sont proposées (et reçoivent le code scanné s'il est associable). */
   fichesExistantes: FicheWiki[]
+  /** Faux pour un code qui ne s'associe pas (préfixe 20, LOCAL-) : la fiche est seulement choisie (SM-039). */
+  peutAssocier: boolean
   surAssocier: (fiche: FicheWiki) => void
+  surChoisir: (fiche: FicheWiki) => void
   surValider: (champs: ChampsCreation) => void
   surAnnuler: () => void
 }) {
@@ -525,7 +542,9 @@ function CreationRapide({
           <div className="suggestions-wiki" aria-live="polite">
             <div className="suggestions-wiki-titre">Déjà dans le Wiki ?</div>
             <p className="sous">
-              C’est la même canette ? Associe-lui le code que tu viens de scanner plutôt que de créer un doublon.
+              {peutAssocier
+                ? 'C’est la même canette ? Associe-lui le code que tu viens de scanner plutôt que de créer un doublon.'
+                : 'C’est la même canette ? Choisis sa fiche plutôt que de créer un doublon.'}
             </p>
             <div className="suggestions-wiki-liste">
               {propositions.map((fiche) => (
@@ -540,9 +559,9 @@ function CreationRapide({
                     className="btn btn-fantome"
                     type="button"
                     disabled={occupe}
-                    onClick={() => surAssocier(fiche)}
+                    onClick={() => (peutAssocier ? surAssocier(fiche) : surChoisir(fiche))}
                   >
-                    Associer ce code-barres
+                    {peutAssocier ? 'Associer ce code-barres' : 'Choisir cette fiche'}
                   </button>
                 </div>
               ))}

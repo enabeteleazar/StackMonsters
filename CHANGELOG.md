@@ -4,7 +4,14 @@ Toutes les évolutions notables de l'application, de la plus récente à la plus
 
 ---
 
-## 0.7.3 — 7 décembre 2026
+## 0.7.4 — en cours
+
+Correctif du lecteur de code-barres.
+
+### Lecteur de code-barres
+- **Fiches existantes proposées pour tous les codes** : quand tu ajoutes au Wiki une canette inconnue dont le code-barres commence par 20 (étiquette de magasin), les fiches du Wiki au nom proche sont de nouveau proposées sous « Déjà dans le Wiki ? ». « Choisir cette fiche » affiche sa carte, sans rien ajouter ni créer de doublon ; ce code ne lui est pas rattaché (SM-039).
+
+## 0.7.3 — 5 décembre 2026
 
 Le lecteur de code-barres n'ajoute plus rien sans ton accord, et l'application est plus rapide, plus légère et plus sûre.
 
