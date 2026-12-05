@@ -2788,6 +2788,48 @@ async def _cache_prive(request: Request, call_next):
     return reponse
 
 
+# --- CORS : administration dans le Dashboard (SM-038) ------------------------------------------------------------
+# Le Dashboard (autre origine) appelle l'API avec le jeton du compte propriétaire (en-tête Authorization, jamais de
+# cookie) : seules les origines listées dans SM_ADMIN_ORIGINS (séparées par des virgules, adresses exactes) sont
+# autorisées. Aucune origine joker : « * » et toute adresse qui en contient un sont ignorés ; en production, https
+# seulement. Sans la variable : aucune réponse CORS, comme avant. L'autorisation reste celle de chaque route (403).
+ORIGINE_RE = re.compile(r"^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$")
+
+
+def origines_admin() -> tuple[str, ...]:
+    production = os.environ.get("VERCEL_ENV") == "production"
+    origines = []
+    for o in os.environ.get("SM_ADMIN_ORIGINS", "").split(","):
+        o = o.strip().rstrip("/")
+        if ORIGINE_RE.match(o) and (o.startswith("https://") or not production):
+            origines.append(o)
+    return tuple(origines)
+
+
+class CorsAdministration:
+    """CORSMiddleware de Starlette, avec la liste d'origines relue dans l'environnement (une instance par liste)."""
+
+    def __init__(self, app) -> None:  # noqa: ANN001
+        self.app, self._cors = app, {}
+
+    async def __call__(self, scope, receive, send) -> None:  # noqa: ANN001
+        origines = origines_admin() if scope["type"] == "http" else ()
+        if not origines:
+            return await self.app(scope, receive, send)
+        if origines not in self._cors:
+            from starlette.middleware.cors import CORSMiddleware
+
+            self._cors = {origines: CORSMiddleware(
+                self.app, allow_origins=list(origines), allow_credentials=False,
+                allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"],
+                expose_headers=["Retry-After"], max_age=600,
+            )}
+        return await self._cors[origines](scope, receive, send)
+
+
+app.add_middleware(CorsAdministration)
+
+
 @app.exception_handler(RequestValidationError)
 async def _validation_lisible(_: Request, e: RequestValidationError) -> JSONResponse:
     """422 avec un message lisible (« volume attendu en ml… ») au lieu de la liste brute de Pydantic."""
