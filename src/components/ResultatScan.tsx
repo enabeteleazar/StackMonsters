@@ -13,6 +13,7 @@ import { suivre } from '../suivi'
 import { CANETTE_VIDE, ETATS, type Canette, type FicheWiki } from '../types'
 import { fichesCorrespondantes } from '../wiki'
 import PhotoWiki from './PhotoWiki'
+import { SuggestionsNom, useSuggestionsNom } from './SuggestionsNom'
 
 type Props = {
   ean: string
@@ -128,7 +129,7 @@ export default function ResultatScan(p: Props) {
         // Fiche cherchée par son code sur le serveur (P-F-01) : le catalogue complet n'est plus téléchargé à chaque scan.
         const fiche = codeValide ? (await api.wikiParCode(code)).fiche : null
         if (!fiche) {
-          // Code inconnu : le catalogue sert aux propositions par le nom saisi (« Déjà dans le Wiki ? ») pour tout code
+          // Code inconnu : le catalogue sert aux propositions par le nom saisi (sous le champ, SM-041) pour tout code
           // lisible (SM-039) : un code en 20… (étiquette de magasin) ne s'associe pas, mais la fiche existante reste
           // proposée pour éviter un doublon.
           if (codeValide) setFiches((await api.wiki()).fiches)
@@ -516,6 +517,15 @@ function CreationRapide({
   const [erreurPhoto, setErreurPhoto] = useState<string | null>(null)
   const maj = <K extends keyof ChampsCreation>(k: K, v: ChampsCreation[K]) => setChamps((c) => ({ ...c, [k]: v }))
   const propositions = fichesCorrespondantes(fichesExistantes, champs.nom)
+  // SM-041 : propositions collées sous le champ du nom ; les toucher fait la même chose qu'avant (associer le code,
+  // ou choisir la fiche si le code ne s'associe pas).
+  const suggestions = useSuggestionsNom(
+    's-nom-suggestions',
+    champs.nom,
+    propositions,
+    (fiche) => (peutAssocier ? surAssocier(fiche) : surChoisir(fiche)),
+    () => !occupe,
+  )
   // Catégorie citée dans le nom (« … Ultra … ») : remplie automatiquement à la création de la fiche.
   const categorie = categorieDuNom(champs.nom)
   const variante = varianteDuNom(champs.nom)
@@ -541,6 +551,11 @@ function CreationRapide({
             placeholder="Monster Mango Loco"
             value={champs.nom}
             onChange={(e) => maj('nom', e.target.value)}
+            {...suggestions.champ}
+          />
+          <SuggestionsNom
+            liste={suggestions.liste}
+            detail={(fiche) => [fiche.volume, estCodeInterne(fiche.ean) ? 'sans code-barres' : null].filter(Boolean).join(' · ')}
           />
           {(categorie || variante) && (
             <p className="categorie-detectee" aria-live="polite">
@@ -550,36 +565,6 @@ function CreationRapide({
             </p>
           )}
         </div>
-        {propositions.length > 0 && (
-          <div className="suggestions-wiki" aria-live="polite">
-            <div className="suggestions-wiki-titre">Déjà dans le Wiki ?</div>
-            <p className="sous">
-              {peutAssocier
-                ? 'C’est la même canette ? Associe-lui le code que tu viens de scanner plutôt que de créer un doublon.'
-                : 'C’est la même canette ? Choisis sa fiche plutôt que de créer un doublon.'}
-            </p>
-            <div className="suggestions-wiki-liste">
-              {propositions.map((fiche) => (
-                <div className="suggestion-wiki" key={fiche.ean}>
-                  <span>
-                    <b>{fiche.nom}</b>
-                    <small>
-                      {[fiche.volume, estCodeInterne(fiche.ean) ? 'sans code-barres' : null].filter(Boolean).join(' · ')}
-                    </small>
-                  </span>
-                  <button
-                    className="btn btn-fantome"
-                    type="button"
-                    disabled={occupe}
-                    onClick={() => (peutAssocier ? surAssocier(fiche) : surChoisir(fiche))}
-                  >
-                    {peutAssocier ? 'Associer ce code-barres' : 'Choisir cette fiche'}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
         <div className="photo-zone">
           <CameraIcon size={22} />
           Prendre une photo (facultatif)

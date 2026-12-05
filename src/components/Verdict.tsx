@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, BookOpen, Camera as CameraIcon, CheckCircle2, ImageOff, ImagePlus, Repeat2, SearchCheck, Sparkles, X } from 'lucide-react'
+import { AlertTriangle, Camera as CameraIcon, CheckCircle2, ImageOff, ImagePlus, Repeat2, SearchCheck, Sparkles, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import { CATEGORIES, categorieDuNom, libelleStatut, REGIONS, STATUTS_COLLECTION, varianteDuNom } from '../categories'
 import { ChampSaveur, ChampVariante, ChampVolume } from './ChampsFiche'
@@ -9,6 +9,7 @@ import { CANETTE_VIDE, ETATS, type Canette, type FicheWiki } from '../types'
 import { suggererFiches, trouverFicheParCodeBarres } from '../wiki'
 import { usePhotoEtirable } from '../etirement'
 import PhotoWiki from './PhotoWiki'
+import { SuggestionsNom, useSuggestionsNom } from './SuggestionsNom'
 
 type Props = {
   ean: string
@@ -387,6 +388,18 @@ function Formulaire({
     }
   }
 
+  // SM-041 : fiches proposées dans une liste collée sous le champ du nom, sans titre ; la toucher reprend la fiche
+  // comme avant (« Utiliser cette fiche »). Une canette déjà dans la collection reste affichée mais non choisissable.
+  const dejaAjoutee = (fiche: FicheWiki) => canettes.some((canette) => canette.ean === fiche.ean)
+  const listeNom = useSuggestionsNom(
+    'f-nom-suggestions',
+    c.nom,
+    // La fiche reprise n'est plus proposée : la liste se referme après le choix.
+    nouvelle && rechercheActive && fiches ? suggestions.filter((fiche) => fiche.ean !== ficheChoisie) : [],
+    (fiche) => void choisirFiche(fiche),
+    (fiche) => !dejaAjoutee(fiche) && chargementFiche === null,
+  )
+
   return (
     <>
       <div className="champs">
@@ -441,52 +454,29 @@ function Formulaire({
               }
             }}
             onBlur={() => setNomQuitte(true)}
+            {...(nouvelle ? listeNom.champ : {})}
           />
-        </div>
-        {nouvelle && rechercheActive && (
-          <div className="suggestions-wiki" aria-live="polite">
-            <div className="suggestions-wiki-titre">
-              <BookOpen size={17} />
-              Fiches existantes dans le Wiki
+          {nouvelle && (
+            <SuggestionsNom
+              liste={listeNom.liste}
+              detail={(fiche) =>
+                [
+                  fiche.volume,
+                  dejaAjoutee(fiche) ? 'déjà dans ta collection' : chargementFiche === fiche.ean ? 'chargement…' : null,
+                ].filter(Boolean).join(' · ')
+              }
+            />
+          )}
+          {nouvelle && rechercheActive && erreurWiki && (
+            <div className="suggestions-wiki-erreur" role="alert">
+              {erreurWiki}
+              <button className="btn btn-fantome" type="button" onClick={() => void chargerWiki()}>
+                Réessayer
+              </button>
             </div>
-            {erreurWiki ? (
-              <div className="suggestions-wiki-etat" role="alert">
-                {erreurWiki}
-                <button className="btn btn-fantome" type="button" onClick={() => void chargerWiki()}>
-                  Réessayer
-                </button>
-              </div>
-            ) : fiches === null ? (
-              <p className="suggestions-wiki-etat">Recherche dans le Wiki…</p>
-            ) : suggestions.length ? (
-              <div className="suggestions-wiki-liste">
-                {suggestions.map((fiche) => {
-                  const dejaAjoutee = canettes.some((canette) => canette.ean === fiche.ean)
-                  const enCours = chargementFiche === fiche.ean
-                  return (
-                    <div className="suggestion-wiki" key={fiche.ean}>
-                      <span>
-                        <b>{fiche.nom}</b>
-                        {fiche.volume && <small>{fiche.volume}</small>}
-                      </span>
-                      <button
-                        className="btn btn-fantome"
-                        type="button"
-                        disabled={dejaAjoutee || chargementFiche !== null}
-                        onClick={() => void choisirFiche(fiche)}
-                      >
-                        {dejaAjoutee ? 'Déjà ajoutée' : enCours ? 'Chargement…' : 'Utiliser cette fiche'}
-                      </button>
-                    </div>
-                  )
-                })}
-              </div>
-            ) : (
-              <p className="suggestions-wiki-etat">Aucune fiche correspondante.</p>
-            )}
-            {erreurFiche && <p className="suggestions-wiki-erreur" role="alert">{erreurFiche}</p>}
-          </div>
-        )}
+          )}
+          {erreurFiche && <p className="suggestions-wiki-erreur" role="alert">{erreurFiche}</p>}
+        </div>
         <div>
           <label htmlFor="f-volume">Volume</label>
           <ChampVolume

@@ -740,13 +740,6 @@ body:has(.consentement) .accueil-public-pied{min-height:calc(var(--consentement-
   font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--acide)}
 .suggestions-wiki-etat,.suggestions-wiki-erreur{margin:0;color:var(--alu);font-size:12px;line-height:1.45}
 .suggestions-wiki-erreur{color:var(--alerte)}
-.suggestions-wiki-liste{display:grid;gap:8px}
-.suggestion-wiki{display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding-top:8px;border-top:1px solid var(--ligne)}
-.suggestion-wiki span{display:grid;gap:3px;min-width:0}
-.suggestion-wiki b{font-size:13px}
-.suggestion-wiki small{color:var(--alu);font-size:11px}
-.suggestion-wiki .btn{width:auto;padding:8px 10px;font-size:10px;flex-shrink:0}
 
 /* ============ collection ============ */
 
@@ -876,6 +869,19 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
 .verdict .champs input:focus,.verdict .champs select:focus,.verdict .champs textarea:focus{outline:none;border-color:var(--acide);
   box-shadow:0 0 0 3px rgba(158,232,24,.18)}
 .verdict .photo-zone{border:1.5px dashed rgba(158,232,24,.5);border-radius:16px;background:rgba(158,232,24,.04)}
+
+/* SM-041 : fiches du Wiki proposées sous le champ du nom, collées à lui (autocomplétion), sans titre. */
+.verdict .champs input[aria-expanded="true"]{border-bottom-left-radius:0;border-bottom-right-radius:0;border-color:var(--acide)}
+.suggestions-nom{list-style:none;margin:-1.5px 0 0;padding:0;overflow:hidden;border:1.5px solid var(--acide);border-top:0;
+  border-radius:0 0 14px 14px;background:#0b0d08;box-shadow:0 10px 22px -12px rgba(158,232,24,.55)}
+.suggestions-nom li{display:grid;gap:2px;min-height:48px;padding:9px 16px;cursor:pointer;border-top:1px solid var(--ligne);
+  -webkit-tap-highlight-color:transparent}
+.suggestions-nom li:first-child{border-top-color:rgba(158,232,24,.2)}
+.suggestions-nom li b{font-size:15px;font-weight:600;color:var(--blanc);overflow-wrap:anywhere}
+.suggestions-nom li small{color:var(--alu);font-size:12px}
+.suggestions-nom li:hover,.suggestions-nom li.active{background:rgba(158,232,24,.12)}
+.suggestions-nom li[aria-disabled="true"]{cursor:default;opacity:.55}
+.suggestions-nom li[aria-disabled="true"]:hover{background:none}
 
 /* Boutons en pilules : vert lumineux pour l'action principale, contour vert pour les autres. */
 .verdict .btn{border-radius:999px;font-family:var(--display);text-transform:uppercase;letter-spacing:.06em}

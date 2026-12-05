@@ -34,6 +34,10 @@ async function ajouterParCode(page: Page, code: string, nom: string) {
 /** Carte de décision du scan (SM-035) : rien n'est écrit tant qu'aucun « Ajouter… » n'est appuyé. */
 const carteScan = (page: Page) => page.getByRole('dialog', { name: 'Résultat du scan' }).locator('.carte-scan-verticale')
 
+/** Fiche du Wiki proposée sous le champ du nom (SM-041 : liste d'autocomplétion, sans titre). */
+const suggestion = (page: Page, nom: string) =>
+  page.getByRole('listbox', { name: 'Fiches du Wiki correspondantes' }).getByRole('option', { name: nom })
+
 /** Canette déjà possédée : la carte l'indique sans rien ajouter, « Ajouter quand même » compte un exemplaire. */
 async function ajouterUnExemplaire(page: Page, code: string, nom: string | RegExp, total: number) {
   await saisirCode(page, code)
@@ -825,7 +829,7 @@ test('un scan donne son vrai code-barres à une fiche du Wiki qui n’en avait p
   await saisirCode(autre, reel)
   await autre.getByRole('button', { name: 'Ajouter au Wiki' }).click()
   await autre.fill('#s-nom', nom.slice(0, 12))
-  await autre.getByRole('button', { name: 'Associer ce code-barres' }).click()
+  await suggestion(autre, nom).click()
   await expect(autre.getByText('Code-barres associé')).toBeVisible()
   // L'association n'ajoute rien : la carte est proposée, l'ajout reste une décision.
   await expect(carteScan(autre).getByText(nom)).toBeVisible()
@@ -859,7 +863,7 @@ test('un second code-barres rejoint une fiche qui a déjà un vrai code', async 
   await saisirCode(autre, second)
   await autre.getByRole('button', { name: 'Ajouter au Wiki' }).click()
   await autre.fill('#s-nom', `Monster ${nom} 500ml`) // la marque et le volume ne gênent pas la correspondance
-  await autre.getByRole('button', { name: 'Associer ce code-barres' }).click()
+  await suggestion(autre, nom).click()
   await autre.getByRole('button', { name: 'Ajouter', exact: true }).click()
   await autre.getByRole('button', { name: 'Vide', exact: true }).click()
 
@@ -889,9 +893,7 @@ test('SM-039 : un code en 20… inconnu propose quand même les fiches du Wiki d
   await saisirCode(autre, etiquette)
   await autre.getByRole('button', { name: 'Ajouter au Wiki' }).click()
   await autre.fill('#s-nom', nom)
-  await expect(autre.getByText('Déjà dans le Wiki ?')).toBeVisible()
-  await expect(autre.getByRole('button', { name: 'Associer ce code-barres' })).toHaveCount(0)
-  await autre.getByRole('button', { name: 'Choisir cette fiche' }).click()
+  await suggestion(autre, nom).click()
   // La carte de la fiche existante est proposée : rien n'est écrit, aucun code n'est associé.
   await expect(carteScan(autre).getByText(nom)).toBeVisible()
   await expect(autre.getByText(`le code ${etiquette} ne lui est pas associé`)).toBeVisible()
@@ -932,7 +934,7 @@ for (const [forme, code] of [
     await autre.getByRole('button', { name: 'OK', exact: true }).click()
     await autre.getByRole('button', { name: 'Ajouter au Wiki' }).click()
     await autre.fill('#s-nom', nom.slice(0, 12))
-    await expect(autre.locator('.suggestion-wiki').filter({ hasText: nom })).toBeVisible()
+    await expect(suggestion(autre, nom)).toBeVisible()
   })
 }
 
@@ -973,6 +975,57 @@ test('SM-040 : un code inconnu au préfixe absent du Wiki est signalé, sans rie
   await expect(avertissement(autre)).toBeVisible()
 })
 
+test('SM-041 : fiches du Wiki proposées sous le champ du nom, sans titre, formulaire court et complet', async ({ page, browser }) => {
+  const nom = `Collee ${unique()}`
+  await connecter(page, email())
+  await ajouterParCode(page, codeReel(), nom)
+  const autre = await nouvellePage(browser)
+  autre.on('dialog', (d) => d.dismiss())
+  await connecter(autre, email())
+
+  /** La liste suit immédiatement le champ, bord à bord, et le champ l'annonce (combobox). */
+  async function collee(champ: string, liste: string) {
+    await expect(autre.locator(`#${champ}`)).toHaveAttribute('aria-expanded', 'true')
+    await expect(autre.locator(`#${champ}`)).toHaveAttribute('aria-controls', liste)
+    expect(await autre.locator(`#${champ}`).evaluate((e) => e.nextElementSibling?.id)).toBe(liste)
+    const bas = await autre.locator(`#${champ}`).boundingBox()
+    const haut = await autre.locator(`#${liste}`).boundingBox()
+    expect(Math.abs(haut!.y - (bas!.y + bas!.height))).toBeLessThanOrEqual(2)
+  }
+
+  // Formulaire court : aucune rubrique « Déjà dans le Wiki ? » ni phrase d'explication.
+  await saisirCode(autre, codeReel())
+  await autre.getByRole('button', { name: 'Ajouter au Wiki' }).click()
+  await autre.fill('#s-nom', nom)
+  await expect(suggestion(autre, nom)).toBeVisible()
+  await collee('s-nom', 's-nom-suggestions')
+  await expect(autre.getByText(/Déjà dans le Wiki|Associe-lui le code|Choisis sa fiche/)).toHaveCount(0)
+  // Clavier : flèche bas active la proposition, Échap referme la liste jusqu'à la prochaine frappe.
+  await autre.locator('#s-nom').press('ArrowDown')
+  await expect(autre.locator('#s-nom')).toHaveAttribute('aria-activedescendant', 's-nom-suggestions-0')
+  await autre.locator('#s-nom').press('Escape')
+  await expect(suggestion(autre, nom)).toHaveCount(0)
+  await autre.locator('#s-nom').press('End')
+  await autre.locator('#s-nom').pressSequentially(' ')
+  await expect(suggestion(autre, nom)).toBeVisible()
+  // Toucher la proposition : même action qu'avant (association du code, confirmation refusée ici : rien n'est fait).
+  await suggestion(autre, nom).click()
+  await expect(autre.locator('#s-nom')).toBeVisible()
+  await autre.getByRole('button', { name: 'Fermer', exact: true }).click()
+
+  // Formulaire complet : la liste remplace le bloc « Fiches existantes dans le Wiki ».
+  await saisirCode(autre, codeReel())
+  await autre.getByRole('button', { name: 'Formulaire complet' }).click()
+  await autre.fill('#f-nom', nom.slice(0, 10))
+  await expect(suggestion(autre, nom)).toBeVisible()
+  await collee('f-nom', 'f-nom-suggestions')
+  await expect(autre.getByText(/Fiches existantes dans le Wiki|Aucune fiche correspondante/)).toHaveCount(0)
+  // Toucher la proposition reprend la fiche (comme « Utiliser cette fiche ») et referme la liste.
+  await suggestion(autre, nom).click()
+  await expect(autre.locator('#f-nom')).toHaveValue(nom)
+  await expect(suggestion(autre, nom)).toHaveCount(0)
+})
+
 test('SM-039 : formulaire complet ouvert sur un code en 20…, les fiches de même nom sont proposées', async ({ page, browser }) => {
   const nom = `Complet ${unique()}`
   await connecter(page, email())
@@ -982,7 +1035,7 @@ test('SM-039 : formulaire complet ouvert sur un code en 20…, les fiches de mê
   await saisirCode(autre, ean13())
   await autre.getByRole('button', { name: 'Formulaire complet' }).click()
   await autre.fill('#f-nom', nom)
-  await expect(autre.locator('.suggestion-wiki').filter({ hasText: nom })).toBeVisible()
+  await expect(suggestion(autre, nom)).toBeVisible()
 })
 
 test('collection : recherche, panneau Filtres et pastilles, comme le Wiki', async ({ page }) => {
