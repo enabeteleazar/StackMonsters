@@ -610,6 +610,22 @@ body:has(.consentement) .accueil-public-pied{min-height:calc(var(--consentement-
   overflow-wrap:anywhere}
 .carte-scan p{margin:4px 0 0;color:var(--alu);font-size:13px}
 .carte-scan.succes{border-color:var(--acide);animation:lueur-neon 1.8s ease-out both}
+/* Carte de décision du scan (SM-035) : photo au centre, en grand ; décisions côte à côte, mobile d'abord. */
+.carte-scan-verticale{flex-direction:column;align-items:center;gap:12px;padding:18px 16px 16px;text-align:center}
+.carte-scan-verticale .carte-scan-photo{flex:0 0 auto;width:min(58vw,220px);height:min(58vw,220px);border-radius:var(--r-lg)}
+.carte-scan-verticale .carte-scan-photo img{object-fit:contain}
+.carte-scan-verticale .carte-scan-texte{display:flex;flex-direction:column;align-items:center;width:100%}
+.carte-scan-verticale h3{font-size:21px}
+.carte-scan-verticale p{font-size:14px}
+.carte-scan-details{color:var(--alu);font-size:13px}
+.carte-scan-verticale .scan-badge{align-self:center;margin-top:12px}
+.carte-scan-verticale .scan-quantite{font-family:var(--display);font-size:15px;color:var(--acide-vif);letter-spacing:.04em}
+.actions.actions-carte-scan{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:stretch}
+.actions-carte-scan .btn,.actions-carte-scan .btn.actions-principal{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:15px 10px;line-height:1.15;font-size:16px;letter-spacing:.03em}
+.actions-carte-scan .btn[disabled]{opacity:.6}
+.scan-lien{display:block;margin:14px auto 0;padding:10px;background:none;border:0;color:var(--alu);
+  text-decoration:underline;font-size:13.5px;cursor:pointer}
 @keyframes lueur-neon{
   0%{box-shadow:0 0 0 0 rgba(158,232,24,0)}
   35%{box-shadow:0 0 30px 6px rgba(158,232,24,.55),inset 0 0 18px rgba(198,255,77,.22)}
@@ -626,9 +642,7 @@ body:has(.consentement) .accueil-public-pied{min-height:calc(var(--consentement-
   border:1px solid var(--ligne-vive);color:var(--blanc);font-family:var(--display);font-size:15px;
   text-transform:uppercase;letter-spacing:.04em;cursor:pointer}
 .choix-etat button:active{background:var(--graphite-vif);border-color:var(--acide)}
-.choix-etat button[disabled],.scan-annuler[disabled]{opacity:.5}
-.scan-annuler{display:block;margin:16px auto 0;padding:10px;background:none;border:0;color:var(--alu);
-  text-decoration:underline;font-size:13.5px;cursor:pointer}
+.choix-etat button[disabled]{opacity:.5}
 .scan-inconnu{text-align:center;padding:36px 6px 8px}
 .scan-inconnu svg{color:var(--trouvaille)}
 .scan-inconnu h2{margin:12px 0 8px;font-family:var(--impact);font-size:36px;letter-spacing:.02em;color:var(--blanc)}

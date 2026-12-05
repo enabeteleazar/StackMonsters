@@ -160,10 +160,15 @@ export const api = {
   signalementsMembres: () => requete<SignalementMembre[]>('/admin/signalements-membres'),
   signalementMembreTraite: (id: number) =>
     requete<{ id: number }>(`/admin/signalements-membres/${id}/traite`, { method: 'POST' }),
-  enregistrer: (c: Canette) =>
-    requete<Canette>('/cans', { method: 'PUT', body: JSON.stringify(c) }),
-  ajuster: (ean: string, delta: number) =>
-    requete<Canette>(`/cans/${encodeURIComponent(ean)}/nb`, { method: 'PATCH', body: JSON.stringify({ delta }) }),
+  /** nouvelle : création seule (scan, SM-035) ; 409 si la canette est déjà dans la collection, rien n'est modifié. */
+  enregistrer: (c: Canette, o: { nouvelle?: boolean } = {}) =>
+    requete<Canette>(o.nouvelle ? '/cans?nouvelle=1' : '/cans', { method: 'PUT', body: JSON.stringify(c) }),
+  /** attendu : quantité affichée quand l'utilisateur a décidé (SM-035) ; 409 si elle a changé, rien n'est compté. */
+  ajuster: (ean: string, delta: number, attendu?: number) =>
+    requete<Canette>(`/cans/${encodeURIComponent(ean)}/nb`, {
+      method: 'PATCH',
+      body: JSON.stringify(attendu === undefined ? { delta } : { delta, attendu }),
+    }),
   lire: (ean: string) => requete<Canette>(`/cans/${encodeURIComponent(ean)}`),
   /** Retire toutes les canettes de la collection ; renvoie leur nombre. */
   viderCollection: () =>
