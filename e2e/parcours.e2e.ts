@@ -1441,9 +1441,13 @@ test('nouveautés : visibles par un membre sans la rubrique Coulisses, que l’a
   const membre = await nouvellePage(browser)
   await connecter(membre, email())
   await ouvrirNouveautes(membre)
-  // Dernière version publiée (0.7.3, 05/12/2026) dépliée en tête (la 0.7.4 en cours au-dessus) ; la 0.7.2 passe dans les versions précédentes.
-  await expect(membre.getByRole('heading', { level: 2, name: 'Version 0.7.3' })).toBeVisible()
-  await expect(membre.getByRole('heading', { level: 4, name: "Plus d'ajout automatique au scan" })).toBeVisible()
+  // Dernière version publiée (0.7.4, 05/12/2026) dépliée en tête ; la 0.7.3 et la 0.7.2 sont dans les versions précédentes.
+  await expect(membre.getByRole('heading', { level: 2, name: 'Version 0.7.4' })).toBeVisible()
+  await expect(membre.getByRole('heading', { level: 4, name: 'Fiches existantes proposées pour tous les codes' })).toBeVisible()
+  const v073 = membre.locator('details').filter({ hasText: 'Version 0.7.3' })
+  await expect(v073.getByRole('heading', { level: 4, name: "Plus d'ajout automatique au scan" })).toBeHidden()
+  await v073.locator('summary').click()
+  await expect(v073.getByRole('heading', { level: 4, name: "Plus d'ajout automatique au scan" })).toBeVisible()
   await expect(membre.getByText(/Administration déplacée|Fusion de fiches/)).toHaveCount(0)
   const v072 = membre.locator('details').filter({ hasText: 'Version 0.7.2' })
   await expect(v072.getByRole('heading', { level: 4, name: 'Lampe' })).toBeHidden()
@@ -1467,6 +1471,8 @@ test('nouveautés : visibles par un membre sans la rubrique Coulisses, que l’a
 
   await connecter(page, PROPRIETAIRE)
   await ouvrirNouveautes(page)
+  // 0.7.4 sans Coulisses ; celles de la 0.7.3 sont dans sa version repliée.
+  await page.locator('details').filter({ hasText: 'Version 0.7.3' }).locator('summary').click()
   const coulisses = page.getByRole('region', { name: '0.7.3 — Coulisses (sans effet visible)' })
   await expect(coulisses).toBeVisible()
   await expect(coulisses.getByText('Admin seulement')).toBeVisible()
@@ -1633,8 +1639,8 @@ test.describe('PWA hors ligne : cache privé isolé par compte (#38)', () => {
     await rechargerHorsLigne(page)
     await nav(page, 'Réglages').click()
     await page.getByRole('button', { name: 'Nouveautés', exact: true }).click()
-    await expect(page.getByRole('heading', { level: 2, name: 'Version 0.7.3' })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 4, name: "Plus d'ajout automatique au scan" })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Version 0.7.4' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 4, name: 'Fiches existantes proposées pour tous les codes' })).toBeVisible()
     await expect(page.getByText(/Coulisses/)).toHaveCount(0)
     await page.context().setOffline(false)
   })

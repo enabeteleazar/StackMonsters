@@ -4,7 +4,7 @@ Toutes les évolutions notables de l'application, de la plus récente à la plus
 
 ---
 
-## 0.7.4 — en cours
+## 0.7.4 — 5 décembre 2026
 
 Correctif du lecteur de code-barres : les fiches existantes du Wiki sont de nouveau proposées pour tous les codes, directement sous le nom que tu saisis.
 
