@@ -638,6 +638,49 @@ test('scan (SM-035) : quantité changée ailleurs, la carte est relue sans rien 
   expect(await nbEnBase(page, code)).toBe(1)
 })
 
+test('formulaire complet (SM-036) : canette arrivée entre-temps, rien n’est écrasé, la fiche existante s’ouvre', async ({ page }) => {
+  const code = ean13()
+  const nom = `Formulaire ${unique()}`
+  await connecter(page, email())
+  const ecrites = ecritures(page)
+  // Code inconnu : formulaire complet ouvert, la liste locale ne contient pas encore la canette.
+  await saisirCode(page, code)
+  await page.getByRole('button', { name: 'Formulaire complet' }).click()
+  await page.fill('#f-nom', nom)
+  await page.fill('#f-notes', 'saisie dans le formulaire')
+
+  // Pendant ce temps, un autre appareil du même compte l'ajoute avec sa quantité, son état et ses notes.
+  const jeton = await page.evaluate(() => localStorage.getItem('canstack-jeton') ?? '')
+  const r = await page.request.put('/api/cans', {
+    headers: { Authorization: `Bearer ${jeton}` },
+    data: { ean: code, nom, nb: 3, etat: 'Pleine', notes: 'ajoutée ailleurs', ajout: new Date().toISOString() },
+  })
+  expect(r.ok()).toBe(true)
+
+  // Création refusée (409) : une phrase, rien d'écrasé, proposition d'ouvrir la canette existante.
+  await page.getByRole('button', { name: 'Ajouter à la collection' }).click()
+  const alerte = page.getByRole('alert').filter({ hasText: 'Tu as déjà cette canette dans ta collection' })
+  await expect(alerte).toBeVisible()
+  await expect(page.getByText('Fiche enregistrée')).toHaveCount(0)
+  expect(ecrites).toEqual(['PUT /api/cans?nouvelle=1'])
+  expect(await nbEnBase(page, code)).toBe(3)
+  await capture(page, 'sm036-formulaire-deja-possedee')
+
+  await alerte.getByRole('button', { name: 'Ouvrir ma canette' }).click()
+  await expect(page.locator('.fiche-infos div', { hasText: 'Quantité' })).toContainText('3')
+  await expect(page.locator('.fiche-infos div', { hasText: 'État' })).toContainText('Pleine')
+  await expect(page.getByText('ajoutée ailleurs')).toBeVisible()
+  await capture(page, 'sm036-fiche-existante')
+
+  // Modification volontaire depuis la fiche : inchangée (PUT sans « nouvelle », mise à jour complète).
+  await page.getByRole('button', { name: 'Modifier la fiche' }).click()
+  await page.fill('#f-nb', '2')
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect(page.getByText('Fiche enregistrée')).toBeVisible()
+  expect(ecrites).toEqual(['PUT /api/cans?nouvelle=1', 'PUT /api/cans'])
+  expect(await nbEnBase(page, code)).toBe(2)
+})
+
 /**
  * Caméra et lecteur simulés (#51) : flux vidéo d'un canvas, et BarcodeDetector qui lit `window.__codeScan` tant qu'il
  * est défini. Chaque animation posée sur <body> (amorce, badge) et l'écran de résultat sont horodatés.
