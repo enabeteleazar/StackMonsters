@@ -17,8 +17,10 @@ describe('Nouveautés : lecture de CHANGELOG.md', () => {
     expect(NOUVEAUTES.intro).toMatch(/de la plus récente à la plus ancienne/)
     expect(NOUVEAUTES.versions.map((v) => v.numero)).toEqual(['0.7.4', '0.7.3', '0.7.2', '0.7.1', '0.7.0'])
     const [v074, v073, v072, v071, v070] = NOUVEAUTES.versions
-    // 0.7.4 en préparation (correctif SM-039) ; 0.7.3 publiée le 05/12/2026 reste la dernière version publiée.
+    // 0.7.4 en préparation (correctif SM-039, SM-040, SM-041) ; 0.7.3 publiée le 05/12/2026 reste la dernière version publiée.
     expect(v074).toMatchObject({ enCours: true, publiee: false })
+    // Correctif SM-039/040/041 : trois éléments dans la rubrique du lecteur de code-barres.
+    expect(v074.rubriques.map((r) => [r.titre, r.elements.length])).toEqual([['Lecteur de code-barres', 3]])
     expect(NOUVEAUTES.versions.filter((v) => v.enCours)).toEqual([v074])
     expect(v073).toMatchObject({ date: '5 décembre 2026', dateIso: '2026-12-05', enCours: false, publiee: true })
     expect(v073.resume).toMatch(/^Le lecteur de code-barres n'ajoute plus rien/)
