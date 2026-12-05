@@ -5,7 +5,8 @@
 import { expect, request as requete, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import {
-  API, capture, cheminPreuve, codes, ean13, fermerInvitation, nav, PNG_1PX, PROPRIETAIRE, PWA, saisirCodeDeConnexion, unique,
+  administration, API, capture, cheminPreuve, codes, DASHBOARD, ean13, fermerInvitation, nav, onglet, PNG_1PX, PROPRIETAIRE, PWA,
+  saisirCodeDeConnexion, unique,
 } from './aides'
 
 const email = () => `r071-${unique()}@example.com`
@@ -377,18 +378,19 @@ test('N4 : mention « En cours de vérification » lisible et sans débordement'
 // ------------------------------------------------------------------------------------------------ N6 / N7 (Administration)
 
 test('N6 × N7 : onglet Message et bouton de notification de test, Administration sans débordement', async ({ browser }) => {
-  const page = await ouvrir(browser, await jetonPour(PROPRIETAIRE))
-  await fermerInvitation(page)
-  await nav(page, 'Réglages').click()
-  await page.getByRole('button', { name: 'Administration' }).click()
-  await page.getByRole('tab', { name: 'Message' }).click()
+  // Administration passée dans le Dashboard (SM-038) : mêmes vérifications, dans sa page Administration.
+  test.skip(!DASHBOARD, 'Dashboard absent (SM_DASHBOARD_DIR)')
+  const page = await (await browser.newContext()).newPage()
+  await administration(page)
+  await onglet(page, 'Message')
   await expect(page.getByRole('switch')).toBeVisible()
   await sansDebordement(page)
   await capture(page, 'n7-admin-onglet-message')
   await expect(page.getByRole('button', { name: /notification de test/i })).toBeVisible()
-  // Un membre : aucune Administration.
+  // Un membre : aucune Administration dans l'appli.
   const membre = await ouvrir(browser, await jetonPour(email()))
   await fermerInvitation(membre)
   await nav(membre, 'Réglages').click()
+  await expect(membre.getByRole('link', { name: 'Administration' })).toHaveCount(0)
   await expect(membre.getByRole('button', { name: 'Administration' })).toHaveCount(0)
 })

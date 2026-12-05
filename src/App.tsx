@@ -25,13 +25,11 @@ import type { Canette, EtatEchanges } from './types'
 import { aLaDemande, Ecran } from './aLaDemande'
 
 // Écrans peu ouverts, chargés à la demande (P-F-04) : hors du bundle initial.
-const Administration = aLaDemande(() => import('./components/Administration'))
 const Confidentialite = aLaDemande(() => import('./components/Confidentialite'))
 const Echanges = aLaDemande(() => import('./components/Echanges'))
 const Nouveautes = aLaDemande(() => import('./components/Nouveautes'))
-const Stats = aLaDemande(() => import('./components/Stats'))
 
-type Vue = 'accueil' | 'collec' | 'wiki' | 'reglages' | 'stats' | 'echanges' | 'admin' | 'nouveautes'
+type Vue = 'accueil' | 'collec' | 'wiki' | 'reglages' | 'echanges' | 'nouveautes'
 
 /** Relecture des échanges (notifications, messages non lus) tant que l'appli est affichée. */
 const RELECTURE_ECHANGES_MS = 60_000
@@ -457,7 +455,6 @@ export default function App() {
             surSuppressionDemandee={(date) =>
               setInfoAccueil(`Demande enregistrée : ton compte sera supprimé le ${date}. Reconnecte-toi d’ici là pour annuler.`)
             }
-            surAdministration={() => setVue('admin')}
             surNouveautes={(admin) => {
               setNouveautesAdmin(admin)
               setVue('nouveautes')
@@ -471,24 +468,9 @@ export default function App() {
             }}
           />
         )}
-        {vue === 'stats' && (
-          <Ecran>
-            <Stats surRetour={() => setVue('admin')} />
-          </Ecran>
-        )}
         {vue === 'nouveautes' && (
           <Ecran>
             <Nouveautes admin={nouveautesAdmin} surRetour={() => setVue('reglages')} />
-          </Ecran>
-        )}
-        {vue === 'admin' && (
-          <Ecran>
-            <Administration
-              surRetour={() => setVue('reglages')}
-              surStats={() => setVue('stats')}
-              surMessage={toast}
-              surNonAutorise={verrouiller}
-            />
           </Ecran>
         )}
         {vue === 'echanges' && (
@@ -535,7 +517,7 @@ export default function App() {
           <BookOpen size={19} />
           Wiki
         </button>
-        <button aria-current={vue === 'reglages' || vue === 'stats' || vue === 'admin' || vue === 'nouveautes'} onClick={() => setVue('reglages')}>
+        <button aria-current={vue === 'reglages' || vue === 'nouveautes'} onClick={() => setVue('reglages')}>
           <Settings2 size={19} />
           Réglages
         </button>

@@ -311,4 +311,21 @@ CREATE TABLE IF NOT EXISTS adresses_bloquees (
     empreinte TEXT PRIMARY KEY,
     depuis TIMESTAMPTZ NOT NULL);
 """),
+    # Fusion de fiches du Wiki (SM-037, api/_sm/fusion.py) : journal des fusions, avec l'instantané qui permet de les
+    # annuler (fiche absorbée complète, lignes de collection d'avant, échanges et recherches retirés…). Pas de clé
+    # étrangère vers wiki : la fiche gardée peut changer de code ou disparaître ensuite, le journal reste. Additive :
+    # table neuve, vide ; l'API précédente l'ignore. Retour arrière (les fusions déjà faites restent faites, mais ne
+    # peuvent plus être annulées : les instantanés sont perdus) :
+    # DROP TABLE IF EXISTS wiki_fusions; DELETE FROM schema_migrations WHERE version = 26;
+    (26, """
+CREATE TABLE IF NOT EXISTS wiki_fusions (
+    id BIGSERIAL PRIMARY KEY,
+    gardee TEXT NOT NULL,
+    absorbee TEXT NOT NULL,
+    resume JSONB NOT NULL,
+    instantane JSONB NOT NULL,
+    cree TEXT NOT NULL,
+    annulee TEXT);
+CREATE INDEX IF NOT EXISTS wiki_fusions_absorbee ON wiki_fusions (absorbee) WHERE annulee IS NULL;
+"""),
 ]

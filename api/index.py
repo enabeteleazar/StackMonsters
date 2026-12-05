@@ -260,8 +260,10 @@ def _normaliser_code(code: str) -> str | None:
 # Migrations versionnées et SQL de schéma : api/_sm/migrations.py (lot 6, étape 1). Import relatif pour
 # « api.index » (tests, uvicorn, scripts) ; import direct quand Vercel charge index.py seul (api/ dans sys.path).
 try:
+    from ._sm import fusion
     from ._sm.migrations import CHAMPS, FICHES_MANQUANTES, MIGRATIONS
 except ImportError:
+    from _sm import fusion  # type: ignore[no-redef]
     from _sm.migrations import CHAMPS, FICHES_MANQUANTES, MIGRATIONS  # type: ignore[no-redef]
 # « wiki » est le catalogue partagé : une fiche par EAN, sans propriétaire ni donnée de collection
 # (ni quantité, ni état, ni notes). Il est rempli à l'ajout d'une canette ; à la première création de
@@ -2543,6 +2545,70 @@ def wiki_signalement_traite(ident: int, u: dict = Depends(utilisateur), cx: psyc
     return _fiche(r, proprietaire=True)
 
 
+# --- Fusion de fiches (SM-037) : propriétaire seulement ; logique et inventaire dans api/_sm/fusion.py ------------
+
+
+class Fusion(BaseModel):
+    gardee: str = Field(min_length=1, max_length=64)
+    absorbee: str = Field(min_length=1, max_length=64)
+
+
+def _vue_fusion(cx: psycopg.Connection, plan: dict) -> dict:
+    """Prévisualisation : les deux fiches (vue du propriétaire) et ce que la fusion fera."""
+    fiches = {r["ean"]: _fiche(r, proprietaire=True) for r in cx.execute(
+        f"SELECT {COLONNES_FICHE} FROM wiki WHERE ean = ANY(%s)", ([plan["a"]["ean"], plan["b"]["ean"]],))}
+    return {"gardee": fiches[plan["a"]["ean"]], "absorbee": fiches[plan["b"]["ean"]], **fusion.resume(plan)}
+
+
+@router.get("/admin/fusions/apercu")
+def fusion_apercu(
+    gardee: str = Query(max_length=64), absorbee: str = Query(max_length=64),
+    u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion),
+) -> dict:
+    """Ce que la fusion de « absorbee » dans « gardee » fera, sans rien écrire (transaction annulée)."""
+    _reserve_au_proprietaire(u)
+    try:
+        with cx.transaction(force_rollback=True):
+            return _vue_fusion(cx, fusion.planifier(cx, gardee, absorbee))
+    except fusion.FusionImpossible as e:
+        raise HTTPException(e.code, e.detail) from None
+
+
+@router.post("/admin/fusions", status_code=201)
+def fusion_faire(f: Fusion, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
+    """Fusionne B (absorbee) dans A (gardee), en une transaction ; renvoie la ligne du journal et la fiche A."""
+    _reserve_au_proprietaire(u)
+    try:
+        with cx.transaction():
+            j = fusion.fusionner(cx, f.gardee, f.absorbee, maintenant())
+            r = cx.execute(f"SELECT {COLONNES_FICHE} FROM wiki WHERE ean = %s", (j["gardee"],)).fetchone()
+    except fusion.FusionImpossible as e:
+        raise HTTPException(e.code, e.detail) from None
+    return {**j, "fiche": _fiche(r, proprietaire=True)}
+
+
+@router.get("/admin/fusions")
+def fusion_journal(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> list[dict]:
+    """Journal des fusions, la plus récente d'abord (sans les instantanés)."""
+    _reserve_au_proprietaire(u)
+    with cx.transaction():
+        return cx.execute(
+            "SELECT id, gardee, absorbee, resume, cree, annulee, instantane -> 'b' ->> 'nom' AS nom_absorbee, "
+            "(SELECT nom FROM wiki WHERE ean = gardee) AS nom_gardee FROM wiki_fusions ORDER BY id DESC LIMIT 100",
+        ).fetchall()
+
+
+@router.post("/admin/fusions/{fusion_id}/annulation")
+def fusion_annuler(fusion_id: int, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
+    """Annule une fusion si l'état d'avant peut être rétabli exactement ; sinon 409 avec les raisons."""
+    _reserve_au_proprietaire(u)
+    try:
+        with cx.transaction():
+            return fusion.annuler(cx, fusion_id, maintenant())
+    except fusion.FusionImpossible as e:
+        raise HTTPException(e.code, e.detail) from None
+
+
 # --- Boîte de contact : e-mails reçus par Resend, transférés vers la boîte du propriétaire -------------------
 # Resend reçoit tout le courrier de stackmonsters.fr et de mail.stackmonsters.fr (MX) et appelle ce webhook à chaque
 # e-mail (événement email.received). Le webhook ne contient que les métadonnées : le contenu et les pièces
@@ -2720,6 +2786,48 @@ async def _cache_prive(request: Request, call_next):
     if not any(v.lower() == "authorization" for v in vary):
         reponse.headers["Vary"] = ", ".join([*vary, "Authorization"])
     return reponse
+
+
+# --- CORS : administration dans le Dashboard (SM-038) ------------------------------------------------------------
+# Le Dashboard (autre origine) appelle l'API avec le jeton du compte propriétaire (en-tête Authorization, jamais de
+# cookie) : seules les origines listées dans SM_ADMIN_ORIGINS (séparées par des virgules, adresses exactes) sont
+# autorisées. Aucune origine joker : « * » et toute adresse qui en contient un sont ignorés ; en production, https
+# seulement. Sans la variable : aucune réponse CORS, comme avant. L'autorisation reste celle de chaque route (403).
+ORIGINE_RE = re.compile(r"^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$")
+
+
+def origines_admin() -> tuple[str, ...]:
+    production = os.environ.get("VERCEL_ENV") == "production"
+    origines = []
+    for o in os.environ.get("SM_ADMIN_ORIGINS", "").split(","):
+        o = o.strip().rstrip("/")
+        if ORIGINE_RE.match(o) and (o.startswith("https://") or not production):
+            origines.append(o)
+    return tuple(origines)
+
+
+class CorsAdministration:
+    """CORSMiddleware de Starlette, avec la liste d'origines relue dans l'environnement (une instance par liste)."""
+
+    def __init__(self, app) -> None:  # noqa: ANN001
+        self.app, self._cors = app, {}
+
+    async def __call__(self, scope, receive, send) -> None:  # noqa: ANN001
+        origines = origines_admin() if scope["type"] == "http" else ()
+        if not origines:
+            return await self.app(scope, receive, send)
+        if origines not in self._cors:
+            from starlette.middleware.cors import CORSMiddleware
+
+            self._cors = {origines: CORSMiddleware(
+                self.app, allow_origins=list(origines), allow_credentials=False,
+                allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"],
+                expose_headers=["Retry-After"], max_age=600,
+            )}
+        return await self._cors[origines](scope, receive, send)
+
+
+app.add_middleware(CorsAdministration)
 
 
 @app.exception_handler(RequestValidationError)

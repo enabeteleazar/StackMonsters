@@ -4,7 +4,7 @@ Texte validé par Eleazar le 28/11/2026 (version B, rédigée par Hugo), avec de
 28/11/2026 après la recette de la 0.7.1 (SM-023) : « ajoute-la au Wiki pour en faire profiter tout le monde » (le
 bouton s'appelle « Ajouter au Wiki ») et « ta collection reste consultable hors ligne » (les ajouts et modifications
 demandent le réseau) ; apostrophes typographiques. À la sortie de la 0.7.1 : le coller dans
-**Administration → Message**, puis activer l'interrupteur **« Actif »**. Il s'affiche ensuite automatiquement, une seule
+**Dashboard → Administration → Message**, puis activer l'interrupteur **« Actif »**. Il s'affiche ensuite automatiquement, une seule
 fois, à chaque nouveau compte (voir README, « Message d'accueil des nouveaux comptes »).
 
 Limites : titre 60 caractères, texte 1 000 caractères (retours à la ligne conservés).

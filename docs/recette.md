@@ -34,7 +34,7 @@ Noter pour chaque ligne : relancé par la QA, ou repris d'un autre (qui, quand, 
 | P5 | Échange à 2 comptes | voir § 4 |
 | P6 | Signalement | fiche du Wiki (« Signaler une erreur ») ; membre (« Signaler » dans une conversation ouverte) → conversation fermée ; visible dans l'Administration |
 | P7 | Réglages et notifications | partage des doublons coupé → bloc Échanges masqué ; Notifications (iPhone : appli installée uniquement) ; Confidentialité affiche contact@stackmonsters.fr |
-| P8 | Administration | bloquer / débloquer ; fiches signalées et proposées ; membres signalés ; message à tous (voir § 5) |
+| P8 | Administration (Dashboard, SM-038) | bloquer / débloquer ; fiches signalées et proposées ; membres signalés ; message à tous (voir § 5) ; fusion de fiches et annulation (SM-037) |
 | P9 | Contact | e-mail externe à contact@stackmonsters.fr → Gmail, objet « [Contact] … » |
 | P10 | PWA hors ligne | installation, plein écran, collection visible en mode avion, barre du bas stable d'une page à l'autre |
 | P12 | Suppression du compte, délai de 30 jours (#3) | Réglages → « Supprimer mon compte » : le panneau annonce l'effacement le JJ/MM/AAAA (dans 30 jours) et l'annulation possible ; adresse à recopier → « Supprimer dans 30 jours » → écran d'accès, l'autre appareil aussi (rechargement) ; un 2e compte ne voit plus ses doubles ni ses recherches, et la conversation en cours avec lui a disparu ; reconnexion → seul l'écran « Ton compte sera supprimé le … » ; « Me déconnecter » ; reconnexion → « Annuler la suppression » → collection revenue ; Administration → Comptes : « Suppression programmée le … » tant que la demande court. Automatisé : e2e « la suppression du compte exige l'adresse, se programme à 30 jours… » et tests API |

@@ -1,4 +1,5 @@
-// Écrans chargés à la demande (P-F-04, 0.7.3) : Administration, Stats, Confidentialité, Nouveautés et Échanges
+// Écrans chargés à la demande (P-F-04, 0.7.3) : Confidentialité, Nouveautés et Échanges (l'Administration et les
+// Statistiques sont passées dans le Dashboard, SM-038)
 // sortent du bundle initial. Le service worker précharge tous les fichiers de /assets (vite.config.ts) : hors ligne,
 // ils restent disponibles comme avant.
 //
