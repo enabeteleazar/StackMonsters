@@ -1247,8 +1247,14 @@ test('nouveautés : visibles par un membre sans la rubrique Coulisses, que l’a
   const membre = await nouvellePage(browser)
   await connecter(membre, email())
   await ouvrirNouveautes(membre)
-  await expect(membre.getByRole('heading', { level: 2, name: 'Version 0.7.2' })).toBeVisible()
-  await expect(membre.getByRole('heading', { level: 4, name: 'Lampe' })).toBeVisible()
+  // Dernière version publiée (0.7.3, 07/12/2026) dépliée en tête ; la 0.7.2 passe dans les versions précédentes.
+  await expect(membre.getByRole('heading', { level: 2, name: 'Version 0.7.3' })).toBeVisible()
+  await expect(membre.getByRole('heading', { level: 4, name: "Plus d'ajout automatique au scan" })).toBeVisible()
+  await expect(membre.getByText(/Administration déplacée|Fusion de fiches/)).toHaveCount(0)
+  const v072 = membre.locator('details').filter({ hasText: 'Version 0.7.2' })
+  await expect(v072.getByRole('heading', { level: 4, name: 'Lampe' })).toBeHidden()
+  await v072.locator('summary').click()
+  await expect(v072.getByRole('heading', { level: 4, name: 'Lampe' })).toBeVisible()
   // Compatibilité iOS : « à savoir », visible par tous.
   const ios = membre.locator('.nv-carte').filter({ hasText: 'iOS 16.4' })
   await expect(ios).toBeVisible()
@@ -1267,11 +1273,17 @@ test('nouveautés : visibles par un membre sans la rubrique Coulisses, que l’a
 
   await connecter(page, PROPRIETAIRE)
   await ouvrirNouveautes(page)
-  const coulisses = page.getByRole('region', { name: '0.7.2 — Coulisses (sans effet visible)' })
+  const coulisses = page.getByRole('region', { name: '0.7.3 — Coulisses (sans effet visible)' })
   await expect(coulisses).toBeVisible()
   await expect(coulisses.getByText('Admin seulement')).toBeVisible()
   await expect(coulisses.locator('.nv-carte')).toHaveCount(3)
-  await expect(coulisses.getByText(/Notification de test réservée/)).toBeVisible()
+  await expect(coulisses.getByRole('heading', { level: 4, name: 'Administration déplacée' })).toBeVisible()
+  await expect(coulisses.getByRole('heading', { level: 4, name: 'Fusion de fiches du Wiki' })).toBeVisible()
+  // Coulisses de la 0.7.2 : présentes dans sa version repliée.
+  await page.locator('details').filter({ hasText: 'Version 0.7.2' }).locator('summary').click()
+  const coulisses072 = page.getByRole('region', { name: '0.7.2 — Coulisses (sans effet visible)' })
+  await expect(coulisses072.locator('.nv-carte')).toHaveCount(3)
+  await expect(coulisses072.getByText(/Notification de test réservée/)).toBeVisible()
 })
 
 // Dernier du fichier : tant qu'il est actif, le message d'accueil s'affiche à chaque nouveau compte.
@@ -1427,8 +1439,8 @@ test.describe('PWA hors ligne : cache privé isolé par compte (#38)', () => {
     await rechargerHorsLigne(page)
     await nav(page, 'Réglages').click()
     await page.getByRole('button', { name: 'Nouveautés', exact: true }).click()
-    await expect(page.getByRole('heading', { level: 2, name: 'Version 0.7.2' })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 4, name: 'Lampe' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Version 0.7.3' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 4, name: "Plus d'ajout automatique au scan" })).toBeVisible()
     await expect(page.getByText(/Coulisses/)).toHaveCount(0)
     await page.context().setOffline(false)
   })
