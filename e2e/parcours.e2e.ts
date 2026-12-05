@@ -1026,6 +1026,34 @@ test('SM-041 : fiches du Wiki proposées sous le champ du nom, sans titre, formu
   await expect(suggestion(autre, nom)).toHaveCount(0)
 })
 
+test('SM-041 : « Proposer une canette » propose les fiches du Wiki sous le champ du nom, sans titre', async ({ page, browser }) => {
+  const nom = `Proposee ${unique()}`
+  await connecter(page, email())
+  await ajouterParCode(page, codeReel(), nom)
+  const autre = await nouvellePage(browser)
+  await connecter(autre, email())
+  await nav(autre, 'Wiki').click()
+  await autre.getByRole('button', { name: 'Proposer une canette' }).click()
+  await autre.fill('#p-nom', nom)
+  await expect(suggestion(autre, nom)).toBeVisible()
+  // Liste collée au champ (combobox), sans rubrique « Déjà dans le Wiki ? » ni phrase d'explication.
+  await expect(autre.locator('#p-nom')).toHaveAttribute('aria-expanded', 'true')
+  expect(await autre.locator('#p-nom').evaluate((e) => e.nextElementSibling?.id)).toBe('p-nom-suggestions')
+  const bas = await autre.locator('#p-nom').boundingBox()
+  const haut = await autre.locator('#p-nom-suggestions').boundingBox()
+  expect(Math.abs(haut!.y - (bas!.y + bas!.height))).toBeLessThanOrEqual(2)
+  await expect(autre.getByText(/Déjà dans le Wiki|Vérifie qu’il ne s’agit pas/)).toHaveCount(0)
+  // Toucher une proposition ne fait rien, comme avant : le formulaire reste ouvert et le nom inchangé.
+  await suggestion(autre, nom).click()
+  await expect(autre.locator('#p-nom')).toHaveValue(nom)
+  // Échap referme la liste, pas le formulaire ; un second Échap ferme le formulaire.
+  await autre.locator('#p-nom').press('Escape')
+  await expect(suggestion(autre, nom)).toHaveCount(0)
+  await expect(autre.locator('#p-nom')).toBeVisible()
+  await autre.locator('#p-nom').press('Escape')
+  await expect(autre.locator('#p-nom')).toHaveCount(0)
+})
+
 test('SM-039 : formulaire complet ouvert sur un code en 20…, les fiches de même nom sont proposées', async ({ page, browser }) => {
   const nom = `Complet ${unique()}`
   await connecter(page, email())

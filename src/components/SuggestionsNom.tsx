@@ -53,15 +53,18 @@ export function useSuggestionsNom(
 export function SuggestionsNom({
   liste,
   detail,
+  informative = false,
 }: {
   liste: ReturnType<typeof useSuggestionsNom>['liste']
   /** Précision affichée sous le nom (volume, « sans code-barres », « déjà ajoutée »…). */
   detail: (fiche: FicheWiki) => string
+  /** Propositions données pour information (« Proposer une canette ») : pas d'effet de survol ni de curseur main. */
+  informative?: boolean
 }) {
   const { id, ouverte, index, suggestions, surChoisir, choisissable } = liste
   if (!ouverte) return null
   return (
-    <ul id={id} className="suggestions-nom" role="listbox" aria-label="Fiches du Wiki correspondantes">
+    <ul id={id} className={informative ? 'suggestions-nom informative' : 'suggestions-nom'} role="listbox" aria-label="Fiches du Wiki correspondantes">
       {suggestions.map((fiche, i) => {
         const possible = choisissable(fiche)
         const precision = detail(fiche)

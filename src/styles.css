@@ -453,8 +453,6 @@ body:has(nav.nav-bas) #racine{min-height:100vh}
 .verdict .fiche-moderer{display:grid;gap:10px;margin:0 0 16px}
 .verdict .fiche-historique{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:13px;color:var(--alu)}
 .verdict .fiche-historique small{margin-right:6px}
-.verdict .proposition-proches{margin:6px 0 0;padding-left:18px;display:grid;gap:4px;font-size:14px}
-.verdict .proposition-proches small{color:var(--alu)}
 .verdict .proposition-doublon{margin-top:12px}
 .verdict .proposition-envoyee{display:grid;justify-items:center;gap:14px;margin-top:24px;text-align:center;font-size:16px}
 .verdict .proposition-envoyee svg{color:var(--acide);filter:drop-shadow(0 0 10px rgba(158,232,24,.6))}
@@ -882,6 +880,8 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
 .suggestions-nom li:hover,.suggestions-nom li.active{background:rgba(158,232,24,.12)}
 .suggestions-nom li[aria-disabled="true"]{cursor:default;opacity:.55}
 .suggestions-nom li[aria-disabled="true"]:hover{background:none}
+.suggestions-nom.informative li{cursor:default}
+.suggestions-nom.informative li:not(.active):hover{background:none}
 
 /* Boutons en pilules : vert lumineux pour l'action principale, contour vert pour les autres. */
 .verdict .btn{border-radius:999px;font-family:var(--display);text-transform:uppercase;letter-spacing:.06em}
