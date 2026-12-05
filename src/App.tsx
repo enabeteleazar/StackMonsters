@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, Home, LayoutGrid, MessagesSquare, ScanLine, Settings2 } from 'lucide-react'
 import { avecDelai, reessayer } from './delai'
-import { api, jeton, NonAutorise, renouvelerJeton } from './api'
+import { api, ErreurAPI, jeton, NonAutorise, renouvelerJeton } from './api'
 import AccueilPublic from './components/AccueilPublic'
 import Acces from './components/Acces'
 import HorsLigne from './components/HorsLigne'
@@ -299,18 +299,26 @@ export default function App() {
 
   const existante = ean ? (canettes.find((c) => c.ean === ean) ?? null) : null
 
-  const enregistrer = async (c: Canette) => {
-    const nouvelle = !canettes.some((x) => x.ean === c.ean)
+  /** nouvelle : création depuis le formulaire complet (SM-036), jamais une mise à jour d'une ligne existante.
+   *  Renvoie le code de la canette déjà possédée quand le serveur refuse la création (409), sinon null. */
+  const enregistrer = async (c: Canette, o: { nouvelle?: boolean } = {}): Promise<string | null> => {
     try {
-      await api.enregistrer(c)
-      if (nouvelle) suivre('can_added')
+      await api.enregistrer(c, { nouvelle: o.nouvelle })
+      if (o.nouvelle) suivre('can_added')
       await recharger()
       toast('Fiche enregistrée')
       setEan(null)
     } catch (e) {
       if (e instanceof NonAutorise) verrouiller()
-      else toast(`Enregistrement refusé — ${(e as Error).message}`)
+      else if (o.nouvelle && e instanceof ErreurAPI && e.status === 409) {
+        // Liste locale périmée : la canette est arrivée entre-temps (autre appareil…). Rien n'a été écrit.
+        const liste = await api.liste().catch(() => null)
+        if (liste) setCanettes(liste)
+        if (liste?.some((x) => x.ean === c.ean)) return c.ean
+        toast(`Enregistrement refusé — ${e.message}`)
+      } else toast(`Enregistrement refusé — ${(e as Error).message}`)
     }
+    return null
   }
 
   const supprimer = async (e: string) => {
@@ -604,11 +612,13 @@ export default function App() {
 
       {ean && !depuisScan && (
         <Verdict
+          key={ean}
           ean={ean}
           existante={existante}
           canettes={canettes}
           surNonAutorise={verrouiller}
           surEnregistrer={enregistrer}
+          surOuvrir={ouvrirFiche}
           surSupprimer={supprimer}
           surFermeture={() => setEan(null)}
           surCollectionChangee={recharger}

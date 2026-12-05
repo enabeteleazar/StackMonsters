@@ -15,7 +15,10 @@ type Props = {
   existante: Canette | null
   canettes: Canette[]
   surNonAutorise: () => void
-  surEnregistrer: (c: Canette) => Promise<void>
+  /** nouvelle : création seule ; renvoie le code de la canette déjà possédée si le serveur la refuse (409). */
+  surEnregistrer: (c: Canette, o?: { nouvelle?: boolean }) => Promise<string | null>
+  /** Ouvre la fiche d'une canette de la collection. */
+  surOuvrir: (ean: string) => void
   surSupprimer: (ean: string) => Promise<void>
   surFermeture: () => void
   /** Après un changement fait ici sans passer par le formulaire (doubles proposés…) : recharger la collection. */
@@ -24,12 +27,16 @@ type Props = {
 
 export default function Verdict(p: Props) {
   const [edition, setEdition] = useState(!p.existante)
+  // Création décidée à l'ouverture (SM-036) : si la canette arrive entre-temps dans la liste, le formulaire
+  // reste une création et le serveur refuse d'écraser la ligne existante.
+  const [creation, setCreation] = useState(!p.existante)
+  const [dejaPossedee, setDejaPossedee] = useState<string | null>(null)
   const [occupe, setOccupe] = useState(false)
   const [erreurPhoto, setErreurPhoto] = useState<string | null>(null)
   const [eanAffiche, setEanAffiche] = useState(p.ean)
   const photoInput = useRef<HTMLInputElement>(null)
 
-  const connue = !!p.existante
+  const connue = !creation && !!p.existante
   const titre = connue ? p.existante!.nom || 'Déjà dans la collection' : 'Nouvelle canette'
 
   const proteger = async (action: () => Promise<void>) => {
@@ -112,13 +119,34 @@ export default function Verdict(p: Props) {
 
         {edition ? (
           <Formulaire
-            depart={p.existante ?? CANETTE_VIDE(p.ean)}
-            nouvelle={!connue}
+            depart={connue ? p.existante! : CANETTE_VIDE(p.ean)}
+            nouvelle={creation}
             canettes={p.canettes}
             surNonAutorise={p.surNonAutorise}
             occupe={occupe}
             libelle={connue ? 'Enregistrer' : 'Ajouter à la collection'}
-            surValider={(c) => proteger(() => p.surEnregistrer(c))}
+            surValider={(c) =>
+              proteger(async () => {
+                setDejaPossedee(null)
+                if (!creation) {
+                  await p.surEnregistrer(c)
+                  return
+                }
+                setDejaPossedee(await p.surEnregistrer(c, { nouvelle: true }))
+              })
+            }
+            dejaPossedee={dejaPossedee}
+            surOuvrirExistante={() => {
+              if (!dejaPossedee) return
+              if (dejaPossedee !== p.ean) {
+                p.surOuvrir(dejaPossedee)
+                return
+              }
+              // Même code : la fiche existante s'affiche ici, en lecture, avec ses valeurs enregistrées.
+              setDejaPossedee(null)
+              setCreation(false)
+              setEdition(false)
+            }}
             surSelectionFiche={setEanAffiche}
             surAnnuler={() => (connue ? setEdition(false) : p.surFermeture())}
           />
@@ -245,6 +273,8 @@ function Formulaire({
   surValider,
   surSelectionFiche,
   surAnnuler,
+  dejaPossedee,
+  surOuvrirExistante,
 }: {
   depart: Canette
   nouvelle: boolean
@@ -255,6 +285,9 @@ function Formulaire({
   surValider: (c: Canette) => void
   surSelectionFiche: (ean: string) => void
   surAnnuler: () => void
+  /** Création refusée (SM-036) : code de la canette déjà dans la collection. */
+  dejaPossedee: string | null
+  surOuvrirExistante: () => void
 }) {
   const [c, setC] = useState<Canette>(depart)
   const [fiches, setFiches] = useState<FicheWiki[] | null>(null)
@@ -591,6 +624,14 @@ function Formulaire({
         <p className="suggestions-wiki-erreur" role="alert">
           Choisis la fiche existante du Wiki avant l’ajout pour éviter un doublon.
         </p>
+      )}
+      {dejaPossedee && (
+        <div className="suggestions-wiki-erreur" role="alert">
+          <p>Tu as déjà cette canette dans ta collection : rien n’a été modifié.</p>
+          <button type="button" className="btn btn-fantome" onClick={surOuvrirExistante}>
+            Ouvrir ma canette
+          </button>
+        </div>
       )}
       <div className="actions">
         <button
