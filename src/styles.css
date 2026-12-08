@@ -1384,3 +1384,90 @@ a.accueil-co-secondaire{text-decoration:none}
 .accueil-public-cta-secondaire:hover{background:rgba(158,232,24,.1);border-color:var(--acide);color:var(--blanc)}
 .accueil-public-cta-secondaire .accueil-public-cta-separateur{background:rgba(255,255,255,.35)}
 .accueil-public-acces-note{margin:2px 0 0;color:var(--alu);font-size:11px;line-height:1.35;text-align:center}
+
+
+/* ============ Identité vitrine appliquée à /app ============ */
+.app-public,.app-access{
+  --app-acid:#a5ef22;--app-bg:#070907;--app-line:rgba(255,255,255,.1);
+  background:radial-gradient(ellipse at 78% 8%,rgba(99,160,20,.16),transparent 36%),radial-gradient(ellipse at 12% 88%,rgba(99,160,20,.08),transparent 32%),var(--app-bg);
+  color:#f5f7f0;
+}
+.app-public{height:100vh;height:100dvh;min-height:620px;overflow-x:hidden;overflow-y:auto}
+.app-public-header{
+  width:100%;max-width:none;height:78px;min-height:78px;margin:0;padding:0 clamp(20px,5vw,76px);
+  border-bottom:1px solid var(--app-line);background:rgba(7,9,7,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+.app-brand{gap:10px;font:800 21px 'Oswald',sans-serif;letter-spacing:-.4px;text-decoration:none;white-space:nowrap}
+.app-brand span{color:#fff}.app-brand em{color:var(--app-acid);font-style:normal}
+.app-brand .sv-brand-logo{width:34px;height:34px;object-fit:contain}
+.app-header-label{color:#899184;font-size:10px;font-weight:700;letter-spacing:1.6px}
+.app-public-content{flex:1;min-height:0;width:min(1280px,calc(100% - 40px));max-width:1280px;margin:0 auto;display:flex;flex-direction:column;justify-content:center;padding:clamp(28px,5vh,64px) 0}
+.app-public-hero{flex:0 0 auto;min-height:0;display:block;padding:0}
+.app-public-copy{max-width:780px;margin:0 auto;width:100%}
+.app-public-copy .sv-eyebrow{font-size:11px;letter-spacing:1.6px}
+.app-public-title{margin:20px 0 14px;font:800 clamp(48px,7vw,88px)/.98 'Oswald',sans-serif;letter-spacing:-1.6px;font-style:normal;text-transform:none;color:#f5f7f0}
+.app-public-title b{color:var(--app-acid);font-weight:800;text-shadow:none}
+.app-public-intro{max-width:620px;margin:0;color:#b6beb1;font-size:clamp(14px,1.3vw,17px);line-height:1.7}
+.app-public .accueil-public-trait{width:100%;max-width:540px;height:1px;margin:28px 0;background:linear-gradient(90deg,rgba(165,239,34,.5),rgba(255,255,255,.08),transparent);box-shadow:none;transform:none}
+.app-public-features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:760px}
+.app-public-features li{min-width:0;min-height:76px;padding:14px 16px;display:flex;align-items:center;gap:12px;border:1px solid rgba(165,239,34,.18);border-radius:10px;background:linear-gradient(145deg,rgba(21,27,18,.94),rgba(9,12,9,.94));font-size:13px}
+.app-public-features li svg{flex:0 0 auto;color:var(--app-acid);filter:none}
+.app-public-features li span{display:grid;gap:3px}.app-public-features li b{font-size:13px;color:#f5f7f0}.app-public-features li small{font-size:11px;color:#899184}
+.app-public-action{margin:28px auto 0;width:100%;max-width:780px;text-align:left}
+.app-public-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.app-public .accueil-public-cta{max-width:none;min-height:54px;padding:12px 18px;border-radius:8px;gap:10px;font:800 13px 'Oswald',sans-serif;letter-spacing:.04em;box-shadow:none;transition:transform .2s,filter .2s,border-color .2s,background .2s}
+.app-public .accueil-public-cta:hover{filter:brightness(1.08);transform:translateY(-2px)}
+.app-public .accueil-public-cta-separateur{width:1px;height:22px;background:rgba(10,12,7,.22)}
+.app-public-primary{background:var(--app-acid);color:#11170b}
+.app-public-secondary{background:transparent!important;color:#edf0e9!important;border:1px solid #444c3f!important}
+.app-public-secondary .accueil-public-cta-separateur{background:rgba(255,255,255,.22)}
+.app-public-secondary:hover{border-color:var(--app-acid)!important;color:var(--app-acid)!important}
+.app-public-note{margin:12px 0 0;color:#899184;font-size:11px;text-align:left}
+.app-public .accueil-public-pied{padding:18px 20px calc(14px + env(safe-area-inset-bottom))}
+.app-public .accueil-public-pied::before{height:1px;border:0;background:linear-gradient(90deg,transparent,rgba(165,239,34,.35),transparent);box-shadow:none}
+.app-public .accueil-public-signature{font-size:12px}.app-public .accueil-public-independance{font-size:10px}
+.app-public .accueil-public-info{border-color:rgba(165,239,34,.25);background:rgba(165,239,34,.06)}
+.app-public .accueil-public-alerte{border-radius:8px}
+.app-access{height:100vh;height:100dvh;min-height:580px}
+.app-access-content{max-width:none;width:100%;padding:clamp(28px,5vh,64px) 20px 28px;align-items:center;justify-content:center;gap:0}
+.app-access .connexion-fumee{opacity:.35}
+.app-access-eyebrow{position:relative;margin-bottom:18px}
+.app-access .connexion-titre{width:100%;max-width:520px;margin:0 0 24px;font:800 clamp(38px,6vw,58px)/1.02 'Oswald',sans-serif;letter-spacing:-.8px;font-style:normal;text-transform:none}
+.app-access .connexion-titre b{display:inline;color:var(--app-acid);text-shadow:none}
+.app-access .connexion-etapes{width:100%;max-width:520px;gap:8px;margin:0 0 14px}
+.app-access .connexion-etapes li{border-radius:8px;border-color:#343b31;background:#10140f;font-size:11px}
+.app-access .connexion-etapes li[aria-current="step"]{color:#11170b;background:var(--app-acid);border-color:var(--app-acid);box-shadow:none}
+.app-access .connexion-carte{width:100%;max-width:520px;gap:16px;padding:24px;border:1px solid rgba(165,239,34,.2);border-radius:12px;background:linear-gradient(145deg,#111510,#090c09);box-shadow:0 24px 70px rgba(0,0,0,.32)}
+.app-access .connexion-info{font-size:13px;color:#aab2a4}
+.app-access .connexion-champ label{font-size:10px;letter-spacing:1.4px}
+.app-access .connexion-champ input{min-height:52px;border-radius:8px;background:#080b08;border-color:#343b31}
+.app-access .connexion-champ input:focus{border-color:var(--app-acid);box-shadow:0 0 0 3px rgba(165,239,34,.12)}
+.app-access .connexion-cta{min-height:52px;border-radius:8px;background:var(--app-acid);color:#11170b;font:800 13px 'Oswald',sans-serif;letter-spacing:.04em;box-shadow:none}
+.app-access .connexion-cta:hover{filter:brightness(1.08)}
+.app-access .connexion-lien{color:#aab2a4}.app-access .connexion-lien:hover{color:var(--app-acid)}.app-access .connexion-retour{margin-top:14px}
+@media(max-width:850px){.app-public-content{width:calc(100% - 40px);padding:36px 0}}
+@media(max-width:560px){
+  .app-public{min-height:100vh;min-height:100dvh}
+  .app-public-header{height:68px;min-height:68px;padding:0 18px}
+  .app-brand{font-size:18px}.app-brand .sv-brand-logo{width:30px;height:30px}
+  .app-header-label{font-size:8px;letter-spacing:1px}
+  .app-public-content{width:calc(100% - 36px);justify-content:flex-start;padding:clamp(30px,6vh,54px) 0 28px}
+  .app-public-title{font-size:clamp(48px,12vw,64px);letter-spacing:-1px}
+  .app-public-intro{font-size:14px}.app-public .accueil-public-trait{margin:22px 0}
+  .app-public-features{grid-template-columns:1fr;gap:8px}.app-public-features li{min-height:58px;padding:10px 13px}
+  .app-public-action{margin-top:22px}.app-public-actions{grid-template-columns:1fr;gap:9px}
+  .app-public .accueil-public-cta{min-height:50px}.app-public .accueil-public-pied{padding-top:18px}
+  .app-access{min-height:100vh;min-height:100dvh;overflow-y:auto}
+  .app-access-content{justify-content:flex-start;padding:36px 18px 28px}
+  .app-access .connexion-titre{font-size:clamp(38px,10vw,50px)}
+  .app-access .connexion-carte{padding:20px 16px}
+}
+@media(max-height:680px) and (min-width:561px){
+  .app-public-content{padding:20px 0}.app-public-title{font-size:clamp(44px,6vw,66px)}
+  .app-public-features li{min-height:60px;padding:10px 12px}.app-public-action{margin-top:18px}
+  .app-public .accueil-public-pied{padding-top:12px}
+}
+@media(prefers-reduced-motion:reduce){.app-public .accueil-public-cta,.app-access .connexion-cta{transition:none}}
+/* Logo des écrans applicatifs : le même badge que la vitrine. */
+body:has(nav.nav-bas) header .accueil-public-marque,
+body:has(.attente-session) header .accueil-public-marque{width:34px;height:34px;border-radius:0;box-shadow:none}
