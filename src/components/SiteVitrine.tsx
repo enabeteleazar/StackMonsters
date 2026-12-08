@@ -8,13 +8,13 @@ type Can = { id: string; name: string; brand: string; color: string }
 
 const canettes: Can[] = [
   { id: 'monster-original', name: 'Original', brand: 'Monster', color: '#8acb21' },
-  { id: 'ultra-white', name: 'Ultra White', brand: 'Monster', color: '#dce4df', tier: '' },
-  { id: 'mango-loco', name: 'Mango Loco', brand: 'Monster', color: '#ef9b27', tier: '' },
-  { id: 'pipeline-punch', name: 'Pipeline Punch', brand: 'Monster', color: '#d95b91', tier: '' },
-  { id: 'red-bull', name: 'Energy Drink', brand: 'Red Bull', color: '#1766bd', tier: '' },
-  { id: 'rockstar', name: 'Original', brand: 'Rockstar', color: '#e9b91d', tier: '' },
-  { id: 'ultra-paradise', name: 'Ultra Paradise', brand: 'Monster', color: '#47b77b', tier: '' },
-  { id: 'pacific-punch', name: 'Pacific Punch', brand: 'Monster', color: '#bb334b', tier: '' },
+  { id: 'ultra-white', name: 'Ultra White', brand: 'Monster', color: '#dce4df' },
+  { id: 'mango-loco', name: 'Mango Loco', brand: 'Monster', color: '#ef9b27' },
+  { id: 'pipeline-punch', name: 'Pipeline Punch', brand: 'Monster', color: '#d95b91' },
+  { id: 'red-bull', name: 'Energy Drink', brand: 'Red Bull', color: '#1766bd' },
+  { id: 'rockstar', name: 'Original', brand: 'Rockstar', color: '#e9b91d' },
+  { id: 'ultra-paradise', name: 'Ultra Paradise', brand: 'Monster', color: '#47b77b' },
+  { id: 'pacific-punch', name: 'Pacific Punch', brand: 'Monster', color: '#bb334b' },
 ]
 const tiers = [
   { id: 'S', name: 'Indispensable', color: '#ef6b70' },
