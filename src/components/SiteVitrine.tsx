@@ -146,7 +146,7 @@ export default function SiteVitrine() {
         <section className="sv-bottom-cta"><div><span className="sv-eyebrow">L’aventure commence ici</span><h2>Bienvenue chez<br /><em>StackMonsters.</em></h2></div><a className="sv-primary" href="/app">Accéder à l’application <ArrowRight size={18}/></a></section>
       </div>}
     </main>
-    <footer className="sv-footer"><a className="sv-brand" href="/" onClick={e=>{e.preventDefault();choisirPage('accueil')}}><span className="sv-mark">S</span><span>STACK<em>MONSTERS</em></span></a><span>La passion des canettes, collectionnée ensemble.</span><a href="/app">Accéder à l’application <ChevronRight size={15}/></a></footer>
+    <footer className="sv-footer"><a className="sv-brand" href="/" onClick={e=>{e.preventDefault();choisirPage('accueil')}}><span className="sv-mark">S</span><span>STACK<em>MONSTERS</em></span></a><span>La passion des canettes, collectionnée ensemble. <a className="sv-credit" href="https://devstream-solutions.vercel.app" target="_blank" rel="noopener noreferrer">Site réalisé par Devstream Solution <ExternalLink size={12} /></a></span><a href="/app">Accéder à l’application <ChevronRight size={15}/></a></footer>
     {page === 'accueil' && <section className="sv-legal" aria-label="Mentions légales"><p>© 2026 StackMonsters. Tous droits réservés.</p><p>Un projet indépendant.</p><div className="sv-legal-disclosures"><p>StackMonsters n'est pas affilié à Monster Energy Company. Monster Energy® est une marque déposée de Monster Energy Company.</p><p>Nous pouvons toucher une commission lorsque vous achetez via des liens partenaires.</p><p>En tant que Partenaire Amazon, nous réalisons un bénéfice sur les achats remplissant les conditions requises.</p></div></section>}
   </div>
 }
