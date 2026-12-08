@@ -35,11 +35,6 @@ export default function AccueilPublic({
             </h1>
             <p className="app-public-intro">Découvre, collectionne et retrouve toutes tes canettes au même endroit. StackMonsters t’accompagne, une canette après l’autre.</p>
             <div className="accueil-public-trait" aria-hidden="true" />
-            <ul className="accueil-public-fonctions app-public-features">
-              <li><ScanLine size={25} strokeWidth={1.8} /><span><b>Répertorie</b><small>tes trouvailles</small></span></li>
-              <li><BarChart3 size={25} strokeWidth={1.8} /><span><b>Organise</b><small>ta collection</small></span></li>
-              <li><Trophy size={25} strokeWidth={1.8} /><span><b>Explore</b><small>tes statistiques</small></span></li>
-            </ul>
           </div>
         </section>
 
