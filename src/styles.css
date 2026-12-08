@@ -6,12 +6,12 @@
 
 :root{
   /* --- fonds --- */
-  --abysse:#050603;
+  --abysse:#070907;
   --noir:#0D0F0A;
-  --graphite:#171A14;
-  --graphite-clair:#20241B;
-  --graphite-vif:#2A3020;
-  --ligne:rgba(241,244,236,.08);
+  --graphite:#111510;
+  --graphite-clair:#181E15;
+  --graphite-vif:#242B20;
+  --ligne:rgba(255,255,255,.10);
   --ligne-vive:rgba(158,232,24,.35);
 
   /* --- texte --- */
@@ -20,8 +20,8 @@
   --alu-sombre:#666B5C;
 
   /* --- accents Monster --- */
-  --acide:#9EE818;
-  --acide-vif:#C6FF4D;
+  --acide:#A5EF22;
+  --acide-vif:#B9F94A;
   --acide-sombre:#4E7A0E;
   --monstre:#0E6B2E;
   --trouvaille:#FF7A2F;
