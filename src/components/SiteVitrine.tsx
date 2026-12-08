@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, BookOpen, Check, ChevronRight, Crown, ExternalLink, Info, Layers3, Menu, Rocket, Star, Trophy, X, Mail, ShieldCheck } from 'lucide-react'
 import './SiteVitrine.css'
+import Confidentialite from './Confidentialite'
 
-type Page = 'accueil' | 'top-des-canettes' | 'tier-list' | 'a-propos'
+type Page = 'accueil' | 'top-des-canettes' | 'tier-list' | 'a-propos' | 'confidentialite'
 type Can = { id: string; name: string; brand: string; color: string }
 
 const canettes: Can[] = [
@@ -44,6 +45,7 @@ export default function SiteVitrine() {
     if (path === '/top-des-canettes') return 'top-des-canettes'
     if (path === '/tier-list') return 'tier-list'
     if (path === '/a-propos') return 'a-propos'
+    if (path === '/confidentialite') return 'confidentialite'
     return 'accueil'
   })
   const [mobileMenu, setMobileMenu] = useState(false)
@@ -62,7 +64,7 @@ export default function SiteVitrine() {
   useEffect(() => {
     const onPopState = () => {
       const path = window.location.pathname.replace(/\/$/, '') || '/'
-      setPage(path === '/top-des-canettes' ? 'top-des-canettes' : path === '/tier-list' ? 'tier-list' : path === '/a-propos' ? 'a-propos' : 'accueil')
+      setPage(path === '/top-des-canettes' ? 'top-des-canettes' : path === '/tier-list' ? 'tier-list' : path === '/a-propos' ? 'a-propos' : path === '/confidentialite' ? 'confidentialite' : 'accueil')
       setMobileMenu(false)
     }
     window.addEventListener('popstate', onPopState)
@@ -75,6 +77,7 @@ export default function SiteVitrine() {
       'top-des-canettes': { title: 'Sélection de canettes — StackMonsters', description: 'Découvre une sélection éditoriale de canettes à connaître et à ajouter à ta collection StackMonsters.' },
       'tier-list': { title: 'Crée ta Tier List de canettes — StackMonsters', description: 'Classe tes canettes préférées dans ta propre Tier List et copie ton classement pour le partager.' },
       'a-propos': { title: 'À propos de StackMonsters — la passion des collectionneurs', description: 'Découvre le projet StackMonsters, conçu pour identifier, organiser et explorer les collections de canettes.' },
+      confidentialite: { title: 'Confidentialité & mentions légales — StackMonsters', description: 'Consulte la politique de confidentialité, les informations sur les données personnelles et les mentions légales de StackMonsters.' },
     }
     const current = seo[page]
     const url = window.location.origin + window.location.pathname
@@ -173,6 +176,8 @@ export default function SiteVitrine() {
         <section className="sv-about-grid"><article className="sv-about-card sv-about-main"><Crown size={30}/><h2>Pourquoi StackMonsters ?</h2><p>Parce qu’une collection mérite mieux que des photos éparpillées et des listes oubliées. Nous construisons un outil simple pour cataloguer ses trouvailles, suivre sa collection et explorer un catalogue commun.</p></article><article className="sv-about-card"><Layers3 size={28}/><h2>Collectionner</h2><p>Garde une trace de tes canettes et retrouve facilement celles que tu possèdes.</p></article><article className="sv-about-card"><BookOpen size={28}/><h2>Découvrir</h2><p>Explore le Wiki et repère les canettes que tu aimerais ajouter à ta collection.</p></article><article className="sv-about-card"><Star size={28}/><h2>Échanger</h2><p>Repère les canettes recherchées et organise tes échanges avec d’autres collectionneurs.</p></article></section>
         <section className="sv-bottom-cta"><div><span className="sv-eyebrow">L’aventure commence ici</span><h2>Bienvenue chez<br /><em>StackMonsters.</em></h2></div><a className="sv-primary" href="/app">Accéder à l’application <ArrowRight size={18}/></a></section>
       </div>}
+
+      {page === 'confidentialite' && <Confidentialite integrated onRetour={() => choisirPage('accueil')} />}
     </main>
     <footer className="sv-footer">
       <a className="sv-brand" href="/" onClick={e=>{e.preventDefault();choisirPage('accueil')}}><img className="sv-brand-logo" src="/images/logo-badge.svg" alt="" /><span>STACK<em>MONSTERS</em></span></a>
@@ -211,7 +216,7 @@ export default function SiteVitrine() {
         <a href="https://lasonotheque.org/" target="_blank" rel="noopener noreferrer">LaSonotheque.org</a>.
       </p>
       <nav className="sv-legal-links" aria-label="Informations complémentaires">
-        <a href="/app/#confidentialite"><ShieldCheck size={14}/> Confidentialité &amp; mentions légales</a>
+        <a href="/confidentialite" onClick={e=>{e.preventDefault();choisirPage('confidentialite')}}><ShieldCheck size={14}/> Confidentialité &amp; mentions légales</a>
         <a href="mailto:contact@stackmonsters.fr"><Mail size={14}/> contact@stackmonsters.fr</a>
       </nav>
     </section>
