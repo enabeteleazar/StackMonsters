@@ -11,17 +11,17 @@ const Bloc = ({ titre, children }: { titre: string; children: React.ReactNode })
 const Contact = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
 
 /** Politique de confidentialité et mentions légales, rédigées selon les recommandations de la CNIL. */
-export default function Confidentialite() {
+export default function Confidentialite({ integrated = false, onRetour }: { integrated?: boolean; onRetour?: () => void }) {
   return (
     <div className="confid">
-      <header className="confid-header">
+      {!integrated && <header className="confid-header">
         <a className="confid-brand" href="/" aria-label="StackMonsters, accueil">
           <img src="/images/logo-badge.svg" alt="" />
           <span>STACK<em>MONSTERS</em></span>
         </a>
         <span className="confid-header-label"><ShieldCheck size={15} /> INFORMATIONS &amp; TRANSPARENCE</span>
-      </header>
-      <main className="confid-main">
+      </header>}
+      <div className="confid-main">
         <div className="confid-shell">
           <section className="confid-hero">
             <span className="confid-eyebrow"><ShieldCheck size={15} /> TES DONNÉES, TES DROITS</span>
@@ -206,12 +206,12 @@ export default function Confidentialite() {
 
           </div>
           <div className="confid-retour">
-            <button className="confid-back" onClick={() => { window.location.hash = '' }}>
-              <ArrowLeft size={18} /> Retour à l’application
+            <button className="confid-back" onClick={() => onRetour ? onRetour() : (window.location.hash = '')}>
+              <ArrowLeft size={18} /> {integrated ? 'Retour au site vitrine' : 'Retour à l’application'}
             </button>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   )
 }
