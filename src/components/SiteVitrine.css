@@ -30,3 +30,6 @@
 
 .sv-legal{padding:22px clamp(20px,5vw,76px) 30px;border-top:1px solid var(--line);background:#060806;color:#778071;font-size:11px;line-height:1.7}.sv-legal>p{margin:3px 0}.sv-legal-disclosures{display:grid;gap:5px;margin-top:14px;padding-top:13px;border-top:1px solid var(--line)}.sv-legal-disclosures p{margin:0;max-width:1100px}
 @media(max-width:520px){.sv-legal{padding:20px 16px 26px;font-size:10px}}
+
+.sv-credit{display:inline-flex;align-items:center;gap:4px;margin-left:12px;color:var(--acid);text-decoration:none;font-weight:700}.sv-credit:hover{text-decoration:underline}
+@media(max-width:520px){.sv-credit{margin:8px 0 0;}}
