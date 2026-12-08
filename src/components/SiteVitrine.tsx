@@ -87,9 +87,13 @@ export default function SiteVitrine() {
     const ogTitle = document.querySelector<HTMLMetaElement>('meta[property="og:title"]')
     const ogDescription = document.querySelector<HTMLMetaElement>('meta[property="og:description"]')
     const ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]')
+    const twitterTitle = document.querySelector<HTMLMetaElement>('meta[name="twitter:title"]')
+    const twitterDescription = document.querySelector<HTMLMetaElement>('meta[name="twitter:description"]')
     if (ogTitle) ogTitle.content = current.title
     if (ogDescription) ogDescription.content = current.description
     if (ogUrl) ogUrl.content = url
+    if (twitterTitle) twitterTitle.content = current.title
+    if (twitterDescription) twitterDescription.content = current.description
   }, [page])
 
   const disponibles = useMemo(() => canettes.filter((c) => !assignations[c.id]), [assignations])
