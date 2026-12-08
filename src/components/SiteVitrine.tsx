@@ -80,7 +80,7 @@ export default function SiteVitrine() {
       confidentialite: { title: 'Confidentialité & mentions légales — StackMonsters', description: 'Consulte la politique de confidentialité, les informations sur les données personnelles et les mentions légales de StackMonsters.' },
     }
     const current = seo[page]
-    const url = window.location.origin + window.location.pathname
+    const chemin = window.location.pathname.replace(/\\/+$/, '') || '/'\n    const url = `https://stackmonsters.fr${chemin}`
     document.title = current.title
     const description = document.querySelector<HTMLMetaElement>('meta[name="description"]')
     if (description) description.content = current.description
