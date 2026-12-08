@@ -27,7 +27,7 @@
       {
         "title": "Qui est responsable ?",
         "paragraphs": [
-          "Le responsable du traitement est NABET Eleazar, éditeur de StackMonsters à titre personnel. Pour toute question sur tes données ou pour exercer tes droits : contact@stackmonsters.fr."
+          "Le responsable du traitement est {{responsable}}, éditeur de StackMonsters à titre personnel. Pour toute question sur tes données ou pour exercer tes droits : contact@stackmonsters.fr."
         ]
       },
       {
