@@ -104,3 +104,96 @@
 .sv-social-links svg{display:block;width:19px;height:19px}
 .sv-social-links a:hover{color:#111;background:#a5ef22;transform:translateY(-2px)}
 .sv-social-links a:focus-visible{outline:2px solid #a5ef22;outline-offset:3px}
+
+
+/* DESIGN ALT — inspiration Wiki Monster : interface sombre, dense et orientée catalogue */
+.sv-site{background:#090a0f;color:#f5f6fa;font-family:"Oswald",sans-serif}
+.sv-header{height:76px;padding:0 clamp(16px,4vw,58px);background:rgba(9,10,15,.96);border-bottom:1px solid rgba(255,255,255,.09)}
+.sv-brand{font-size:22px;letter-spacing:-.6px}
+.sv-brand-logo{width:39px;height:39px}
+.sv-nav-link{font-size:14px}
+.sv-app-button,.sv-primary{background:#7df33b;color:#071006;border-radius:999px;box-shadow:0 0 25px rgba(125,243,59,.15)}
+.sv-page.sv-home{padding:0 0 72px;background:radial-gradient(ellipse at 50% 0,rgba(86,132,48,.12),transparent 35%),#090a0f}
+.sv-wiki-intro{width:min(1160px,calc(100% - 40px));margin:0 auto;padding:30px 0 22px}
+.sv-wiki-banner{position:relative;min-height:270px;overflow:hidden;display:flex;align-items:center;padding:clamp(24px,4vw,48px);border:1px solid rgba(255,255,255,.08);border-radius:20px;background:radial-gradient(ellipse at 80% 45%,rgba(73,154,40,.34),transparent 42%),linear-gradient(110deg,#11151b 0%,#101610 62%,#111b0e 100%)}
+.sv-wiki-banner:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(9,10,15,.1),rgba(9,10,15,.1) 48%,rgba(9,10,15,.2));pointer-events:none}
+.sv-wiki-banner-copy{position:relative;z-index:2;max-width:570px}
+.sv-wiki-banner h1{font:800 clamp(42px,6vw,70px)/.98 "Oswald",sans-serif;letter-spacing:-1.3px;margin:17px 0 10px}
+.sv-wiki-banner h1 em{font-style:normal;color:#7df33b}
+.sv-wiki-banner p{max-width:440px;margin:0;color:#d0d2d7;font:500 16px/1.5 "Oswald",sans-serif}
+.sv-wiki-banner>img{position:absolute;right:5%;top:50%;height:118%;max-width:45%;object-fit:contain;object-position:center;transform:translateY(-50%);filter:drop-shadow(0 20px 24px rgba(0,0,0,.65))}
+.sv-wiki-search{height:58px;display:flex;align-items:center;gap:14px;margin:22px 0 16px;padding:0 18px;border:1px solid #444751;border-radius:999px;background:#242630;color:#f5f6fa;box-shadow:inset 0 1px 3px rgba(255,255,255,.04)}
+.sv-wiki-search svg{color:#e6e8ed;flex:0 0 auto}
+.sv-wiki-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#fff;font:500 16px "Oswald",sans-serif}
+.sv-wiki-search input::placeholder{color:#a7aab4}
+.sv-wiki-search button{display:grid;place-items:center;border:0;background:transparent;color:#c7c9d0;cursor:pointer}
+.sv-wiki-filters{display:flex;gap:10px;overflow-x:auto;padding:2px 0 7px;scrollbar-width:none}
+.sv-wiki-filters::-webkit-scrollbar{display:none}
+.sv-wiki-filters button{display:inline-flex;align-items:center;gap:9px;white-space:nowrap;padding:11px 17px;border:1px solid rgba(255,255,255,.06);border-radius:999px;background:#20222c;color:#e5e6eb;font:500 14px "Oswald",sans-serif;cursor:pointer}
+.sv-wiki-filters button.active{background:#7df33b;color:#091007;border-color:#7df33b;font-weight:700}
+.sv-wiki-content{width:min(1160px,calc(100% - 40px));margin:18px auto 0;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(360px,.92fr);align-items:start;gap:22px}
+.sv-wiki-catalog,.sv-wiki-detail{min-width:0}
+.sv-wiki-section-head{display:flex;align-items:end;justify-content:space-between;margin:0 0 15px}
+.sv-wiki-section-head h2{margin:5px 0 0;font:700 29px "Oswald",sans-serif}
+.sv-wiki-count{color:#9296a2;font-size:10px;letter-spacing:1.6px}
+.sv-wiki-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.sv-wiki-card{min-width:0;overflow:hidden;display:flex;flex-direction:column;position:relative;text-align:left;padding:0;border:1px solid rgba(255,255,255,.07);border-radius:17px;background:linear-gradient(145deg,#22242e,#151720);color:#fff;cursor:pointer;transition:transform .2s,border-color .2s}
+.sv-wiki-card:hover{transform:translateY(-3px);border-color:rgba(125,243,59,.6)}
+.sv-wiki-card-art{height:190px;position:relative;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--can-color),transparent 75%),transparent 60%),linear-gradient(150deg,#292c37,#171922)}
+.sv-wiki-can{--can-color:#8acb21;position:relative;width:65px;height:145px;border-radius:14px 14px 11px 11px;background:linear-gradient(90deg,rgba(0,0,0,.55),transparent 20%,rgba(255,255,255,.3) 46%,transparent 68%,rgba(0,0,0,.4)),linear-gradient(165deg,color-mix(in srgb,var(--can-color),white 16%),var(--can-color) 48%,color-mix(in srgb,var(--can-color),black 38%));box-shadow:0 17px 20px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.24);display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-3deg)}
+.sv-wiki-can:before{content:"";position:absolute;top:-5px;left:8px;right:8px;height:8px;border-radius:50%;background:linear-gradient(#f2f4f4,#747b80);border:1px solid #b5bbc0}
+.sv-wiki-can i{font:900 48px/1 "Oswald",sans-serif;color:#f4f8ef;text-shadow:0 2px 3px #111;font-style:normal}
+.sv-wiki-can small{font:700 7px "Oswald",sans-serif;letter-spacing:1.4px;color:#f5f5f5}
+.sv-wiki-badge{position:absolute;right:12px;top:12px;padding:5px 10px;border:1px solid color-mix(in srgb,var(--can-color),white 15%);border-radius:999px;background:color-mix(in srgb,var(--can-color),#111 15%);color:#fff;font:700 11px "Oswald",sans-serif}
+.sv-wiki-card-info{display:flex;flex-direction:column;gap:2px;padding:12px 14px 14px}
+.sv-wiki-card-info b{font:700 17px/1.15 "Oswald",sans-serif}
+.sv-wiki-card-info>span{font-size:13px;color:#d0d2d8}
+.sv-wiki-card-info small{margin-top:5px;color:#a6a9b3;font-size:11px}
+.sv-wiki-card>svg{position:absolute;right:13px;bottom:15px;color:#e7e9ef}
+.sv-wiki-empty{grid-column:1/-1;padding:28px 16px;text-align:center;color:#a7aab4;background:#171922;border:1px dashed #414451;border-radius:14px}
+.sv-wiki-more{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:16px;padding:13px;border:1px solid rgba(125,243,59,.35);border-radius:999px;color:#8dfb50;text-decoration:none;font-weight:700;font-size:13px}
+.sv-wiki-detail{padding:16px;border:1px solid rgba(255,255,255,.08);border-radius:20px;background:linear-gradient(145deg,#171922,#101219);box-shadow:0 18px 50px rgba(0,0,0,.25)}
+.sv-wiki-detail-top{display:flex;align-items:center;justify-content:space-between}
+.sv-wiki-detail-top button{display:inline-flex;align-items:center;gap:9px;border:0;background:transparent;color:#e7e8ed;font:600 14px "Oswald",sans-serif;cursor:pointer}
+.sv-wiki-detail-top button svg{transform:rotate(180deg)}
+.sv-wiki-detail-top>span{padding:7px 14px;border:1px solid #67e43d;border-radius:999px;color:#9af66b;font-size:12px;font-weight:700}
+.sv-wiki-product{display:grid;grid-template-columns:.82fr 1.18fr;align-items:center;gap:10px;padding:16px 0 20px}
+.sv-wiki-product-can{height:230px;display:grid;place-items:center;overflow:hidden}
+.sv-wiki-product-can img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 18px 15px rgba(0,0,0,.55))}
+.sv-wiki-product-copy h2{margin:0 0 10px;font:800 clamp(28px,3vw,40px)/1.02 "Oswald",sans-serif}
+.sv-wiki-rating{display:flex;align-items:center;gap:7px;color:#7df33b;font-size:12px}
+.sv-wiki-rating b{color:#e1e3e8;font-size:11px;font-weight:500}
+.sv-wiki-product-copy p{margin:15px 0 0;color:#c1c3cb;font:400 14px/1.55 "Oswald",sans-serif}
+.sv-wiki-specs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:6px;border:1px solid rgba(255,255,255,.05);border-radius:17px;background:#22242d}
+.sv-wiki-specs>div{min-width:0;display:grid;grid-template-columns:24px 1fr;grid-template-rows:auto auto;align-items:center;column-gap:5px;padding:9px 6px;border-radius:12px;background:#292b35}
+.sv-wiki-specs>div>span{grid-row:span 2;color:#f1f2f5;font-size:19px;text-align:center}
+.sv-wiki-specs small{color:#b4b6bf;font-size:10px}
+.sv-wiki-specs b{font-size:12px}
+.sv-wiki-variants-head{display:flex;align-items:center;justify-content:space-between;margin:20px 0 10px}
+.sv-wiki-variants-head>b{font-size:18px}
+.sv-wiki-variants-head a{display:flex;align-items:center;gap:5px;color:#8dfb50;text-decoration:none;font-size:12px}
+.sv-wiki-variants{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sv-wiki-variants>div{min-width:0;display:flex;flex-direction:column;align-items:center;gap:7px;padding:10px 4px 8px;border:1px solid rgba(255,255,255,.06);border-radius:12px;background:#22242d}
+.sv-wiki-variant-can{width:27px;height:64px;display:grid;place-items:center;border-radius:6px 6px 5px 5px;background:linear-gradient(90deg,#050607,#1d2022 45%,#050607);box-shadow:0 7px 10px #08090d}
+.sv-wiki-variant-can i{font:800 21px "Oswald";font-style:normal;color:#7df33b}
+.sv-wiki-variant-can.v1{background:linear-gradient(90deg,#9ba4a8,#f2f3ef 45%,#9ba4a8)}.sv-wiki-variant-can.v1 i{color:#161a1c}
+.sv-wiki-variant-can.v2{background:linear-gradient(90deg,#041017,#174a5c 45%,#041017)}.sv-wiki-variant-can.v2 i{color:#32c5eb}
+.sv-wiki-variant-can.v3{background:linear-gradient(90deg,#4c8126,#b7d94c 45%,#4c8126)}.sv-wiki-variant-can.v3 i{color:#213c14}
+.sv-wiki-variants small{font-size:10px;text-align:center;color:#e4e5e9}
+.sv-wiki-detail-cta{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:17px;padding:13px 15px;border-radius:999px;background:#7df33b;color:#091007;text-decoration:none;font-size:13px;font-weight:800}
+.sv-wiki-bottom{width:min(1160px,calc(100% - 40px));margin:36px auto 0;padding:27px 30px;display:flex;align-items:center;justify-content:space-between;gap:20px;border:1px solid rgba(125,243,59,.18);border-radius:18px;background:radial-gradient(ellipse at 80% 50%,rgba(89,178,50,.16),transparent 45%),#151820}
+.sv-wiki-bottom h2{margin:8px 0 0;font:800 clamp(28px,4vw,42px)/1.05 "Oswald",sans-serif}
+.sv-wiki-bottom h2 em{font-style:normal;color:#7df33b}
+@media(max-width:900px){.sv-wiki-content{grid-template-columns:1fr}.sv-wiki-detail{max-width:680px;width:100%;margin:8px auto 0}.sv-wiki-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){
+ .sv-header{height:66px;padding:0 13px;gap:8px}.sv-brand{font-size:18px;gap:7px}.sv-brand-logo{width:32px;height:32px}.sv-menu-toggle{border:0;padding:7px}
+ .sv-app-button{padding:10px 12px;font-size:0;gap:0}.sv-app-button svg{width:17px;height:17px}
+ .sv-page.sv-home{padding-bottom:44px}.sv-wiki-intro{width:calc(100% - 24px);padding:13px 0 10px}
+ .sv-wiki-banner{min-height:210px;padding:22px 18px;border-radius:15px}.sv-wiki-banner-copy{max-width:70%}.sv-wiki-banner h1{font-size:clamp(38px,11vw,52px);margin:13px 0 8px}.sv-wiki-banner p{font-size:13px;line-height:1.4}.sv-wiki-banner .sv-eyebrow{font-size:8px;letter-spacing:1px}.sv-wiki-banner>img{right:-8%;height:92%;max-width:48%;opacity:.9}
+ .sv-wiki-search{height:52px;margin:14px 0 11px;padding:0 14px}.sv-wiki-search input{font-size:14px}.sv-wiki-filters{gap:7px}.sv-wiki-filters button{padding:9px 13px;font-size:12px}
+ .sv-wiki-content{width:calc(100% - 24px);margin-top:12px;gap:16px}.sv-wiki-section-head{margin-bottom:10px}.sv-wiki-section-head h2{font-size:24px}.sv-wiki-cards{gap:9px}
+ .sv-wiki-card{border-radius:13px}.sv-wiki-card-art{height:148px}.sv-wiki-can{width:51px;height:116px}.sv-wiki-can i{font-size:39px}.sv-wiki-card-info{padding:9px 10px 12px}.sv-wiki-card-info b{font-size:14px}.sv-wiki-card-info>span{font-size:11px}.sv-wiki-card-info small{font-size:9px}.sv-wiki-card>svg{right:9px;bottom:12px;width:15px}
+ .sv-wiki-detail{padding:12px;border-radius:16px}.sv-wiki-product{grid-template-columns:.75fr 1.25fr;gap:4px;padding:12px 0 15px}.sv-wiki-product-can{height:190px}.sv-wiki-product-copy h2{font-size:30px}.sv-wiki-product-copy p{font-size:12px;margin-top:10px}.sv-wiki-specs{gap:3px;padding:4px}.sv-wiki-specs>div{grid-template-columns:18px 1fr;column-gap:3px;padding:8px 4px}.sv-wiki-specs>div>span{font-size:15px}.sv-wiki-specs small{font-size:9px}.sv-wiki-specs b{font-size:10px}
+ .sv-wiki-variants-head{margin:15px 0 8px}.sv-wiki-variants>div{padding:8px 2px}.sv-wiki-variants small{font-size:9px}.sv-wiki-bottom{width:calc(100% - 24px);margin-top:18px;padding:21px 17px;align-items:flex-start;flex-direction:column}
+}
+@media(prefers-reduced-motion:reduce){.sv-wiki-card{transition:none}}
