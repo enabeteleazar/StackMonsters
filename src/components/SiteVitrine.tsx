@@ -182,13 +182,24 @@ export default function SiteVitrine() {
     <section className="sv-legal" aria-label="Informations légales et contact">
       <p className="sv-footer-signature"><strong>StackMonsters</strong> — Ta collection Monster, au même endroit.</p>
       <p className="sv-footer-instagram">
-        Rejoins la communauté sur{' '}
-        {import.meta.env.VITE_INSTAGRAM_URL?.trim()
-          ? <a href={import.meta.env.VITE_INSTAGRAM_URL.trim()} target="_blank" rel="noopener noreferrer">Instagram</a>
-          : <span>Instagram</span>
-        }{' '}
-        pour découvrir les coulisses du projet et ne rien manquer des nouveautés.
+        Rejoins la communauté pour découvrir les coulisses du projet et ne rien manquer des nouveautés.
       </p>
+      <nav className="sv-social-links" aria-label="Réseaux sociaux">
+        {[
+          { name: 'Facebook', url: import.meta.env.VITE_FACEBOOK_URL?.trim(), icon: 'facebook' },
+          { name: 'Instagram', url: import.meta.env.VITE_INSTAGRAM_URL?.trim(), icon: 'instagram' },
+          { name: 'TikTok', url: import.meta.env.VITE_TIKTOK_URL?.trim(), icon: 'tiktok' },
+        ].map(({ name, url, icon }) => {
+          const mark = icon === 'facebook'
+            ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.3V13h2.8v8z" fill="currentColor"/></svg>
+            : icon === 'instagram'
+              ? <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" strokeWidth="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="2"/><circle cx="17.5" cy="6.8" r="1.2" fill="currentColor"/></svg>
+              : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 3c.3 2 1.4 3.2 3.4 3.4v3.1a8 8 0 0 1-3.4-.9v6.2c0 3.6-2.5 6-6 6a5.6 5.6 0 0 1-5.8-5.7c0-3.7 3.4-6.4 7.1-5.6v3.4c-1.8-.6-3.7.4-3.7 2.2a2.3 2.3 0 0 0 2.4 2.3c1.5 0 2.5-.9 2.5-2.8V3z" fill="currentColor"/></svg>;
+          return url
+            ? <a key={name} href={url} target="_blank" rel="noopener noreferrer" aria-label={name} title={name}>{mark}</a>
+            : <span key={name} aria-label={name} title={name}>{mark}</span>;
+        })}
+      </nav>
       <p>© {new Date().getFullYear()} StackMonsters. Tous droits réservés.</p>
       <p>
         StackMonsters est un projet indépendant, non affilié à Monster Energy et non édité par la marque.
