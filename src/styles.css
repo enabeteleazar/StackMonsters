@@ -936,13 +936,12 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
   font:700 16px var(--display);text-transform:uppercase;letter-spacing:.06em;box-shadow:0 0 18px rgba(158,232,24,.45)}
 .camera-manuel button:disabled{opacity:.4;box-shadow:none}
 
-/* ============ ordinateur : appli réservée au mobile et à la tablette ============ */
-/* Grand écran piloté à la souris : l'appli est masquée et l'écran « Site développé pour mobile » s'affiche,
-   dans l'univers de l'accueil public. Les tablettes (écran tactile) et les fenêtres étroites gardent l'appli.
-   Seule exception : la politique de confidentialité, ouverte depuis le pied de page. */
+/* ============ ordinateur : application réservée au mobile et à la tablette ============ */
+/* La vitrine reste visible sur ordinateur. Seule l'application (/app ou PWA installée)
+   est remplacée par l'écran d'information sur les grands écrans à souris. */
 @media (min-width:1025px) and (hover:hover) and (pointer:fine){
-  html:not(.voir-confidentialite) #racine{display:none}
-  html:not(.voir-confidentialite) .seulement-mobile[hidden]{display:block}
+  html.application-mobile #racine{display:none}
+  html.application-mobile .seulement-mobile[hidden]{display:block}
 }
 .seulement-mobile{position:fixed;inset:0;z-index:100}
 .ordinateur{height:100%;overflow:hidden;position:relative;display:flex;flex-direction:column;color:var(--blanc);
