@@ -12,16 +12,21 @@ import SeulementMobile from './components/SeulementMobile'
 import './styles.css'
 import { initSuivi } from './suivi'
 
+const estPwaInstallee = window.matchMedia('(display-mode: standalone)').matches ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true
+const afficherApplication = window.location.pathname === '/app' || window.location.pathname === '/app/' ||
+  (window.location.pathname === '/' && estPwaInstallee)
+
 createRoot(document.getElementById('racine')!).render(
   <StrictMode>
-    {window.location.pathname === '/app' || window.location.pathname === '/app/' ? <App /> : <SiteVitrine />}
+    {afficherApplication ? <App /> : <SiteVitrine />}
     <Consentement />
   </StrictMode>,
 )
 
 // Écran réservé aux ordinateurs (index.html), dans l'univers de l'accueil public.
 const ordinateur = document.getElementById('seulement-mobile')
-if (ordinateur && (window.location.pathname === '/app' || window.location.pathname === '/app/')) createRoot(ordinateur).render(<SeulementMobile />)
+if (ordinateur && afficherApplication) createRoot(ordinateur).render(<SeulementMobile />)
 
 // Sur ordinateur, la politique de confidentialité (lien du pied de page) reste lisible : elle seule
 // remplace l'écran « Site développé pour mobile » (voir styles.css).
