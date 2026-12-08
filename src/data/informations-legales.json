@@ -1,0 +1,209 @@
+{
+  "version": 1,
+  "site": {
+    "name": "StackMonsters",
+    "url": "https://stackmonsters.fr",
+    "language": "fr-FR",
+    "contactEmail": "contact@stackmonsters.fr"
+  },
+  "legalNotice": {
+    "publisher": {
+      "name": "NABET Eleazar",
+      "capacity": "Particulier",
+      "postalAddress": "",
+      "email": "contact@stackmonsters.fr",
+      "publicationDirector": "NABET Eleazar"
+    },
+    "hosting": {
+      "name": "Vercel Inc.",
+      "postalAddress": "440 N Barranca Ave #4133, Covina, CA 91723, États-Unis"
+    },
+    "independence": "StackMonsters est un projet indépendant, non affilié à Monster Energy. Les marques citées appartiennent à leurs propriétaires."
+  },
+  "privacy": {
+    "lastUpdated": "30 novembre 2026",
+    "controller": "NABET Eleazar",
+    "sections": [
+      {
+        "title": "Qui est responsable ?",
+        "paragraphs": [
+          "Le responsable du traitement est NABET Eleazar, éditeur de StackMonsters à titre personnel. Pour toute question sur tes données ou pour exercer tes droits : contact@stackmonsters.fr."
+        ]
+      },
+      {
+        "title": "Quelles données, pourquoi, sur quelle base ?",
+        "items": [
+          {
+            "label": "Compte",
+            "text": "Adresse e-mail, code de connexion temporaire, jeton de session. But : te connecter sans mot de passe. Base : exécution du service que tu demandes. L’e-mail est indispensable pour créer un compte."
+          },
+          {
+            "label": "Collection",
+            "text": "Canettes, quantités, états, notes et photos. But : gérer ta collection, visible de toi seul. Base : exécution du service. Les photos sont réduites et leurs métadonnées (position, appareil) supprimées avant l’envoi."
+          },
+          {
+            "label": "Sécurité",
+            "text": "Empreintes chiffrées (HMAC) des adresses IP, jamais l’adresse en clair. But : limiter les abus (connexions, signalements) et compter les connexions uniques. Base : intérêt légitime à protéger le service."
+          },
+          {
+            "label": "Mesure d’audience",
+            "text": "Type de visite, d’appareil, provenance et identifiant aléatoire, seulement si tu l’acceptes. But : savoir comment le service est utilisé. Base : ton consentement, que tu peux retirer à tout moment dans Réglages."
+          }
+        ],
+        "paragraphs": [
+          "Aucune décision automatisée n’est prise à partir de tes données, et elles ne sont ni vendues ni louées."
+        ]
+      },
+      {
+        "title": "Le Wiki partagé",
+        "paragraphs": [
+          "Chaque canette existe sous forme de fiche dans ce catalogue, visible des comptes connectés, sans aucun lien avec ton compte : ajouter une canette crée sa fiche si elle n’existe pas (nom, volume, catégorie, saveur, statut, pays). Une photo que tu envoies devient celle de la fiche si elle n’en a pas encore ; les photos envoyées auparavant restent privées. Tes notes, quantités et états n’y sont jamais envoyés.",
+          "Chaque fiche garde sa provenance (ajout par code-barres, sans code-barres, reprise d’une collection) et ses dates, sans lien avec ton compte. Tu peux signaler une erreur sur une fiche : le motif saisi est transmis au responsable du Wiki, lui aussi sans lien avec ton compte, et conservé jusqu’à son traitement.",
+          "Une fiche créée par un membre (ajout ou proposition) reste « En cours de vérification » jusqu’à la décision du responsable du Wiki, qui l’accepte ou la refuse. Ses décisions (date, motif) sont conservées avec la fiche ; l’auteur de la proposition n’est pas enregistré.",
+          "Échanges : les canettes que tu possèdes en au moins 2 exemplaires comptent comme doubles, et tu peux noter celles que tu cherches. Les fiches n’en montrent que des nombres (« 2 collectionneurs l’ont en double »), jamais qui. L’interrupteur « Partage des doubles » des Réglages, activé par défaut, décide pour toute ta collection : coupé, aucun de tes doubles n’est compté. Ces données sont effacées avec ton compte ; une canette ajoutée à ta collection n’est plus « recherchée ».",
+          "Mise en relation et messagerie : quand un collectionneur a en double une canette que tu cherches, tu en es prévenu sans savoir qui c’est. Si tu choisis « Échange », il est prévenu à son tour, sans savoir qui tu es. Si vous choisissez tous les deux « Échange », une messagerie s’ouvre entre vous : vos messages sont conservés et visibles de vous deux seulement, et ton adresse e-mail n’est jamais montrée. « Annuler » arrête la mise en relation sans prévenir l’autre. Ces échanges et messages sont masqués dès que l’un de vous deux demande la suppression de son compte (les échanges en cours sont annulés), puis effacés avec ce compte au moins 30 jours plus tard ; ils ne sont plus proposés si le partage des doubles est coupé.",
+          "« Valider l’échange » : quand vous avez validé tous les deux, la canette est retirée de la collection de celui qui l’avait en double et ajoutée à celle de celui qui la cherchait. « Signaler » : la conversation est fermée pour vous deux et vous n’êtes plus mis en relation ; le motif choisi, tes précisions et la conversation sont alors lisibles par le responsable du service, sans ton adresse, pour traiter le signalement. Les signalements sont effacés avec la conversation.",
+          "Messages du service et notifications : le responsable peut envoyer un message à tous les membres ; il s’affiche une fois à l’ouverture de l’appli. Si tu actives « Notifications » dans les Réglages, ton appareil reçoit aussi ces messages en notification système : l’adresse d’abonnement fournie par ton navigateur (service de notifications d’Apple, de Google ou de Mozilla) est alors conservée avec ton compte, jusqu’à ce que tu désactives les notifications ou supprimes ton compte. Aucune autre donnée n’est envoyée à ces services que le message lui-même, chiffré.",
+          "Modération des comptes : le responsable peut bloquer un compte (plus aucune connexion possible) ou le supprimer, par exemple après des signalements ; la suppression par le responsable est immédiate et efface les mêmes données que celle que tu demandes toi-même. Si un compte bloqué est supprimé, une empreinte chiffrée (HMAC) de son adresse e-mail est conservée, jamais l’adresse elle-même, pour empêcher une nouvelle inscription avec cette adresse."
+        ]
+      },
+      {
+        "title": "Combien de temps ?",
+        "items": [
+          {
+            "text": "Compte et collection : jusqu’à la suppression du compte. Quand tu la demandes, ils sont conservés 30 jours (compte désactivé, invisible des autres membres) pour que tu puisses annuler, puis effacés définitivement, sauf signalement en cours d’examen : si tu as signalé un membre et que ce signalement n’est pas encore traité, l’effacement attend la fin de son examen."
+          },
+          {
+            "text": "Empreinte d’une adresse e-mail bloquée : jusqu’à la levée du blocage par le responsable."
+          },
+          {
+            "text": "Sessions : 30 jours sans utilisation, 90 jours au plus après la connexion, ou jusqu’à la déconnexion."
+          },
+          {
+            "text": "Codes de connexion : une heure environ ; compteurs de limitation (empreintes, jamais l’IP en clair) : 24 heures au plus."
+          },
+          {
+            "text": "Empreintes d’IP des connexions uniques : 13 mois."
+          },
+          {
+            "text": "Événements de mesure d’audience : 25 mois."
+          },
+          {
+            "text": "Ton choix sur la mesure d’audience : 6 mois s’il s’agit d’un refus, 13 mois pour un accord ; la question t’est ensuite reposée."
+          }
+        ]
+      },
+      {
+        "title": "Ce qui est enregistré sur ton appareil",
+        "paragraphs": [
+          "StackMonsters n’utilise pas de cookie. Il conserve dans le stockage de ton navigateur :"
+        ],
+        "items": [
+          {
+            "text": "Ton jeton de session — indispensable pour rester connecté."
+          },
+          {
+            "text": "Une copie de ta collection et des photos déjà affichées — pour l’usage hors ligne."
+          },
+          {
+            "text": "Ton choix sur la mesure d’audience et sa date."
+          },
+          {
+            "text": "Un identifiant aléatoire de mesure — seulement après ton accord, effacé si tu le retires."
+          }
+        ],
+        "after": [
+          "« Se déconnecter » efface le jeton et la copie hors ligne de ta collection."
+        ]
+      },
+      {
+        "title": "Qui traite les données ?",
+        "items": [
+          {
+            "label": "Vercel Inc.",
+            "text": "Hébergement du site et de l’API, mesure d’audience."
+          },
+          {
+            "label": "Neon Inc.",
+            "text": "Base de données."
+          },
+          {
+            "label": "Resend",
+            "text": "Envoi des codes de connexion par e-mail, et réception des e-mails écrits à l’adresse de contact."
+          }
+        ],
+        "paragraphs": [
+          "La base de données et l’API sont hébergées aux États-Unis. Ces transferts hors de l’Union européenne s’appuient sur les garanties prévues par le RGPD : décision d’adéquation (Data Privacy Framework) pour les prestataires certifiés, ou clauses contractuelles types de la Commission européenne. Tu peux en obtenir le détail en écrivant à contact@stackmonsters.fr."
+        ]
+      },
+      {
+        "title": "Tes droits",
+        "paragraphs": [
+          "Tu peux accéder à tes données, les rectifier, les effacer, demander leur portabilité ou la limitation de leur traitement, t’opposer au traitement fondé sur l’intérêt légitime, retirer ton consentement et définir des directives sur le sort de tes données après ton décès.",
+          "Dans Réglages, tu peux changer ton choix sur la mesure d’audience et supprimer ton compte (tu peux aussi écrire à contact@stackmonsters.fr). La demande désactive aussitôt ton compte et ferme tes sessions sur tous tes appareils ; ton compte, ta collection (notes et photos comprises), tes échanges et tes messages sont conservés 30 jours, invisibles des autres membres, puis effacés définitivement (sauf signalement en cours d’examen : l’effacement attend la fin de l’examen d’un signalement que tu as fait). D’ici là, tu peux annuler en te reconnectant avec ton adresse. Les contributions au Wiki, qui n’ont jamais été liées à ton compte, restent anonymes. Exception : tant qu’un signalement te concernant est en cours d’examen, la suppression depuis les Réglages est refusée et se fait en écrivant à contact@stackmonsters.fr, pour que le signalement et la conversation concernée puissent d’abord être examinés (la suppression les effacerait) ; ta demande est alors traitée après l’examen. Pour obtenir une copie de tes données (portabilité) ou exercer tes autres droits, écris à contact@stackmonsters.fr : une réponse est apportée dans un délai d’un mois."
+        ],
+        "links": [
+          {
+            "label": "CNIL",
+            "url": "https://www.cnil.fr/fr/adresser-une-plainte",
+            "prefix": "Si tu estimes que tes droits ne sont pas respectés, tu peux adresser une réclamation à la "
+          }
+        ]
+      },
+      {
+        "title": "Mentions légales",
+        "items": [
+          {
+            "label": "Éditeur et directeur de la publication",
+            "text": "NABET Eleazar, particulier — contact@stackmonsters.fr."
+          },
+          {
+            "label": "Adresse postale de l’éditeur",
+            "text": "À compléter avant publication."
+          },
+          {
+            "label": "Hébergeur",
+            "text": "Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis."
+          }
+        ],
+        "paragraphs": [
+          "StackMonsters est un projet indépendant, non affilié à Monster Energy. Les marques citées appartiennent à leurs propriétaires."
+        ]
+      }
+    ]
+  },
+  "seo": {
+    "pages": [
+      {
+        "path": "/",
+        "title": "StackMonsters — collectionne les canettes qui te ressemblent",
+        "description": "Découvre StackMonsters, l’espace des collectionneurs de canettes : identifie tes trouvailles, organise ta collection et explore le catalogue.",
+        "ogDescription": "Identifie tes trouvailles, organise ta collection et explore le catalogue StackMonsters."
+      },
+      {
+        "path": "/top-des-canettes",
+        "title": "Sélection de canettes — StackMonsters",
+        "description": "Découvre une sélection éditoriale de canettes à connaître et à ajouter à ta collection StackMonsters.",
+        "ogDescription": "Une sélection de canettes pour explorer de nouvelles saveurs et enrichir ta collection."
+      },
+      {
+        "path": "/tier-list",
+        "title": "Crée ta Tier List de canettes — StackMonsters",
+        "description": "Classe tes canettes préférées dans ta propre Tier List et copie ton classement pour le partager.",
+        "ogDescription": "Compose ton classement de canettes préféré et partage-le."
+      },
+      {
+        "path": "/a-propos",
+        "title": "À propos de StackMonsters — la passion des collectionneurs",
+        "description": "Découvre le projet StackMonsters, conçu pour identifier, organiser et explorer les collections de canettes.",
+        "ogDescription": "Un espace imaginé pour découvrir et collectionner les canettes."
+      },
+      {
+        "path": "/confidentialite",
+        "title": "Confidentialité & mentions légales — StackMonsters",
+        "description": "Consulte la politique de confidentialité, les informations sur les données personnelles et les mentions légales de StackMonsters.",
+        "ogDescription": "Informations sur les données personnelles, les droits et les mentions légales de StackMonsters."
+      }
+    ]
+  }
+}
