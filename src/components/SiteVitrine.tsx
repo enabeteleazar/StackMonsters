@@ -73,7 +73,7 @@ export default function SiteVitrine() {
   }, [])
 
   useEffect(() => {
-    const chemin = window.location.pathname.replace(/\\/+$/, '') || '/'
+    const chemin = window.location.pathname.replace(/\/+$/, '') || '/'
     const current = informations.seo.pages.find((entry) => entry.path === chemin) ?? informations.seo.pages[0]
     const url = `https://stackmonsters.fr${chemin}`
     document.title = current.title
