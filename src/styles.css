@@ -1375,3 +1375,12 @@ a.accueil-co-secondaire{text-decoration:none}
   .confid-texte{font-size:13.5px;line-height:1.68}
 }
 @media (prefers-reduced-motion:reduce){.confid-back{transition:none}}
+
+
+/* Accès direct : inscription et connexion visibles dès l'ouverture de /app. */
+.accueil-public-actions{display:grid;justify-items:center;gap:9px;width:100%;max-width:520px;margin:0 auto}
+.accueil-public-actions .accueil-public-cta{min-height:min(58px,6.7vh);max-width:none;padding-inline:16px;gap:11px;font-size:clamp(14px,4vw,18px)}
+.accueil-public-cta-secondaire{background:rgba(255,255,255,.035);color:var(--blanc);border:1px solid var(--ligne-vive);box-shadow:none}
+.accueil-public-cta-secondaire:hover{background:rgba(158,232,24,.1);border-color:var(--acide);color:var(--blanc)}
+.accueil-public-cta-secondaire .accueil-public-cta-separateur{background:rgba(255,255,255,.35)}
+.accueil-public-acces-note{margin:2px 0 0;color:var(--alu);font-size:11px;line-height:1.35;text-align:center}
