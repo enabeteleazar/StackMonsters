@@ -85,3 +85,8 @@
   .sv-home .sv-hero-art{min-height:250px}
   .sv-home .sv-feature-strip{width:calc(100% - 36px)}
 }
+
+
+/* La feuille globale de l'application limite tous les éléments <main> à 640 px.
+   La vitrine doit neutraliser cette contrainte : son propre layout gère les largeurs. */
+.sv-site>main{display:block;width:100%;max-width:none;margin:0;padding:0}
