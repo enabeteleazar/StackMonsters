@@ -61,3 +61,27 @@
 .sv-nav-link:focus-visible,.sv-menu-toggle:focus-visible,.sv-primary:focus-visible,.sv-secondary:focus-visible,.sv-app-button:focus-visible,.sv-legal-links a:focus-visible{outline:2px solid #a5ef22;outline-offset:4px}
 @media(max-width:520px){.sv-brand-logo{width:30px;height:30px}.sv-photo-slot-hero{min-height:150px}.sv-screen-grid{gap:12px}.sv-screen-placeholder{border-radius:18px;padding:10px;font-size:10px}}
 @media(prefers-reduced-motion:reduce){.sv-app-button,.sv-primary,.sv-secondary{transition:none}}
+
+
+/* Accueil : composition panoramique pleine largeur, texte à gauche et visuel à droite. */
+.sv-page.sv-home{width:100%;max-width:none;margin:0;padding:0 0 90px}
+.sv-home .sv-hero{width:100%;max-width:none;min-height:min(760px,calc(100svh - 78px));margin:0;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:clamp(28px,5vw,88px);padding:clamp(56px,7vw,100px) clamp(24px,7vw,112px)}
+.sv-home .sv-hero-copy{max-width:680px;justify-self:end;width:100%}
+.sv-home .sv-hero h1{font-size:clamp(54px,6.2vw,96px);max-width:700px}
+.sv-home .sv-hero-copy>p{max-width:560px;font-size:clamp(15px,1.2vw,18px)}
+.sv-home .sv-hero-art{width:100%;min-height:clamp(400px,44vw,620px);border-radius:24px}
+.sv-home .sv-photo-placeholder-hero{width:min(78%,520px);height:min(76%,460px)}
+.sv-home .sv-feature-strip{width:calc(100% - clamp(48px,10vw,160px));max-width:1600px}
+@media(max-width:850px){
+  .sv-page.sv-home{padding-bottom:65px}
+  .sv-home .sv-hero{min-height:0;grid-template-columns:minmax(0,1fr);gap:34px;padding:58px 24px 42px}
+  .sv-home .sv-hero-copy{max-width:720px;justify-self:start;margin:0 auto}
+  .sv-home .sv-hero-art{min-height:clamp(280px,62vw,430px);max-width:720px;margin:0 auto}
+  .sv-home .sv-feature-strip{width:calc(100% - 48px)}
+}
+@media(max-width:520px){
+  .sv-home .sv-hero{padding:42px 18px 32px;gap:25px}
+  .sv-home .sv-hero h1{font-size:clamp(48px,12vw,62px)}
+  .sv-home .sv-hero-art{min-height:250px}
+  .sv-home .sv-feature-strip{width:calc(100% - 36px)}
+}
