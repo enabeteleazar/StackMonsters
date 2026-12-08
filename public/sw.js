@@ -9,7 +9,7 @@ const FICHIERS_BUILD = []
 // L'ancien cache « sm-donnees », commun à toutes les sessions (clé = adresse seule), est supprimé à l'activation
 // comme tout cache autre que V et PRIVE.
 const PRIVE = 'sm-prive'
-const COQUILLE = ['/', '/navigateur.js', '/favicon.svg', '/manifest.webmanifest', '/icon-192.png', ...FICHIERS_BUILD]
+const COQUILLE = ['/', '/app', '/navigateur.js', '/favicon.svg', '/manifest.webmanifest', '/icon-192.png', ...FICHIERS_BUILD]
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(V).then((c) => c.addAll(COQUILLE)))
@@ -25,7 +25,7 @@ self.addEventListener('activate', (e) => {
 })
 
 const estCoquille = (u, res) =>
-  (u.pathname === '/' || u.pathname === '/index.html') && (res.headers.get('content-type') || '').startsWith('text/html')
+  (u.pathname === '/' || u.pathname === '/app' || u.pathname === '/app/' || u.pathname === '/index.html') && (res.headers.get('content-type') || '').startsWith('text/html')
 
 const garder = (nom, req, res) => {
   if (res.ok) {
@@ -104,7 +104,7 @@ self.addEventListener('fetch', (e) => {
   // Page : réseau d'abord (mises à jour), cache en secours. Seule la page de l'appli (« / », en HTML) remplace la
   // coquille hors ligne : ouvrir /robots.txt, /sitemap.xml ou /maintenance.html ne doit pas l'écraser (K-01).
   if (r.mode === 'navigate') {
-    e.respondWith(fetch(r).then((res) => (estCoquille(u, res) ? garder(V, '/', res) : res)).catch(() => caches.match('/')))
+    e.respondWith(fetch(r).then((res) => (estCoquille(u, res) ? garder(V, u.pathname === '/app/' ? '/app' : u.pathname, res) : res)).catch(() => caches.match(u.pathname.startsWith('/app') ? '/app' : '/')))
     return
   }
 
