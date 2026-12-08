@@ -109,20 +109,18 @@ export default function Acces({ mode, surValider, surRetour, refuse }: Props) {
           : 'Entre ton e-mail pour recevoir un code. Si tu n’as pas encore de compte, il sera créé automatiquement.')
 
   return (
-    <div className="connexion">
-      <header className="accueil-public-entete">
-        <div className="logo">
-          <span className="accueil-public-marque">
-            <img src="/favicon.svg" alt="" />
-          </span>
-          <div className="logo-marque">
-            Stack<em>Monsters</em>
-          </div>
-        </div>
+    <div className="connexion app-access">
+      <header className="accueil-public-entete app-public-header">
+        <a className="sv-brand app-brand" href="/" aria-label="StackMonsters, accueil">
+          <img className="sv-brand-logo" src="/images/logo-badge.svg" alt="" />
+          <span>STACK<em>MONSTERS</em></span>
+        </a>
+        <span className="app-header-label">ACCÈS À TON COMPTE</span>
       </header>
 
-      <main className="connexion-contenu">
+      <main className="connexion-contenu app-access-content">
         <span className="connexion-fumee" aria-hidden="true" />
+        <span className="sv-eyebrow app-access-eyebrow"><span /> {mode === 'inscription' ? 'REJOINS LA COMMUNAUTÉ' : 'HEUREUX DE TE REVOIR'}</span>
         <h1 className="connexion-titre">
           {mode === 'inscription' ? <>Créer ton compte <b>gratuitement.</b></> : <>Connexion <b>par e-mail.</b></>}
         </h1>
