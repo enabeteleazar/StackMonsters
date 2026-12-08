@@ -185,9 +185,6 @@ importers:
 
   .:
     dependencies:
-      '@fontsource/bebas-neue':
-        specifier: ^5.3.0
-        version: 5.3.0
       '@fontsource/oswald':
         specifier: ^5.3.0
         version: 5.3.0
@@ -236,9 +233,6 @@ importers:
         version: 5.1.2(@types/node@26.6.6)(vite@8.4.0(@types/node@26.6.6))
 
 packages:
-
-  '@fontsource/bebas-neue@5.3.0':
-    resolution: {integrity: sha512-nCxMEb9Bg9sjNWm9TIOsvHKDMLRUfEZPWpLgYu6m9KavZZVSA/WoHzI5wROwqA+eNwEi/PNBAcB5Co7HA3S0Cw==}
 
   '@fontsource/oswald@5.3.0':
     resolution: {integrity: sha512-16r2aHActe0pH+9FLdk/74/YxXM7HpGak05kAzx3RvSToiJwGvyhv6GvckPz+YuZmvL1nxWbEop2jAXRcXYPRg==}
@@ -765,8 +759,6 @@ packages:
       '@types/emscripten': '>=1.39.6'
 
 snapshots:
-
-  '@fontsource/bebas-neue@5.3.0': {}
 
   '@fontsource/oswald@5.3.0': {}
 
