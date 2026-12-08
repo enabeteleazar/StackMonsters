@@ -1,4 +1,4 @@
-import { ArrowRight, BarChart3, LogIn, ScanLine, Trophy, UserPlus } from 'lucide-react'
+import { ArrowRight, LogIn, UserPlus } from 'lucide-react'
 import PiedPublic from './PiedPublic'
 
 type Props = {
