@@ -180,8 +180,25 @@ export default function SiteVitrine() {
       <a href="/app">Accéder à l’application <ChevronRight size={15}/></a>
     </footer>
     <section className="sv-legal" aria-label="Informations légales et contact">
+      <p className="sv-footer-signature"><strong>StackMonsters</strong> — Ta collection Monster, au même endroit.</p>
+      <p className="sv-footer-instagram">
+        Rejoins la communauté sur{' '}
+        {import.meta.env.VITE_INSTAGRAM_URL?.trim()
+          ? <a href={import.meta.env.VITE_INSTAGRAM_URL.trim()} target="_blank" rel="noopener noreferrer">Instagram</a>
+          : <span>Instagram</span>
+        }{' '}
+        pour découvrir les coulisses du projet et ne rien manquer des nouveautés.
+      </p>
       <p>© {new Date().getFullYear()} StackMonsters. Tous droits réservés.</p>
-      <p>Projet indépendant, non affilié à Monster Energy Company. Monster Energy® est une marque de son propriétaire.</p>
+      <p>
+        StackMonsters est un projet indépendant, non affilié à Monster Energy et non édité par la marque.
+        Photo (détourée) :{' '}
+        <a href="https://commons.wikimedia.org/wiki/File:Monster_Energy_Mega_can.jpg" target="_blank" rel="noopener noreferrer">DYVER</a>
+        ,{' '}
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>
+        . Son d'ouverture de canette : Joseph SARDIN –{' '}
+        <a href="https://lasonotheque.org/" target="_blank" rel="noopener noreferrer">LaSonotheque.org</a>.
+      </p>
       <nav className="sv-legal-links" aria-label="Informations complémentaires">
         <a href="/app/#confidentialite"><ShieldCheck size={14}/> Confidentialité &amp; mentions légales</a>
         <a href="mailto:contact@stackmonsters.fr"><Mail size={14}/> contact@stackmonsters.fr</a>
