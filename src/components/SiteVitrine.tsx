@@ -182,7 +182,6 @@ export default function SiteVitrine() {
     <footer className="sv-footer">
       <a className="sv-brand" href="/" onClick={e=>{e.preventDefault();choisirPage('accueil')}}><img className="sv-brand-logo" src="/images/logo-badge.svg" alt="" /><span>STACK<em>MONSTERS</em></span></a>
       <span>La passion des canettes, collectionnée ensemble. <a className="sv-credit" href="https://devstream-solutions.vercel.app" target="_blank" rel="noopener noreferrer">Site réalisé par Devstream Solution <ExternalLink size={12} /></a></span>
-      <a href="/app">Accéder à l’application <ChevronRight size={15}/></a>
     </footer>
     <section className="sv-legal" aria-label="Informations légales et contact">
       <p className="sv-footer-signature"><strong>StackMonsters</strong> — Ta collection Monster, au même endroit.</p>
