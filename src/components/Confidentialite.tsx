@@ -1,11 +1,11 @@
 import { CONTACT, MISE_A_JOUR_CONFIDENTIALITE, RESPONSABLE } from '../config'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, ShieldCheck } from 'lucide-react'
 
 const Bloc = ({ titre, children }: { titre: string; children: React.ReactNode }) => (
-  <div className="confid-bloc">
-    <h2 className="reglages-titre">{titre}</h2>
-    <div className="reglages-carte confid-texte">{children}</div>
-  </div>
+  <section className="confid-bloc">
+    <h2 className="confid-bloc-titre">{titre}</h2>
+    <div className="confid-texte">{children}</div>
+  </section>
 )
 
 const Contact = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
@@ -14,27 +14,22 @@ const Contact = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
 export default function Confidentialite() {
   return (
     <div className="confid">
-      <header className="accueil-public-entete">
-        <div className="logo">
-          <span className="accueil-public-marque">
-            <img src="/favicon.svg" alt="" />
-          </span>
-          <div className="logo-marque">
-            Stack<em>Monsters</em>
-          </div>
-        </div>
+      <header className="confid-header">
+        <a className="confid-brand" href="/" aria-label="StackMonsters, accueil">
+          <img src="/images/logo-badge.svg" alt="" />
+          <span>STACK<em>MONSTERS</em></span>
+        </a>
+        <span className="confid-header-label"><ShieldCheck size={15} /> INFORMATIONS &amp; TRANSPARENCE</span>
       </header>
-      <main>
-        <section className="collec">
-          <span className="lueur-page" aria-hidden="true" />
-          <div className="collec-contenu">
-            <div className="collec-tete">
-              <h1 className="collec-titre">
-                Confidentialité <b>&amp; mentions.</b>
-              </h1>
-            </div>
-            <span className="accueil-public-trait" aria-hidden="true" />
-            <p className="page-note">Dernière mise à jour : {MISE_A_JOUR_CONFIDENTIALITE}.</p>
+      <main className="confid-main">
+        <div className="confid-shell">
+          <section className="confid-hero">
+            <span className="confid-eyebrow"><ShieldCheck size={15} /> TES DONNÉES, TES DROITS</span>
+            <h1>Confidentialité <em>&amp; mentions légales.</em></h1>
+            <p>Comprendre quelles informations sont utilisées, pourquoi elles le sont et comment tu gardes le contrôle.</p>
+            <span className="confid-updated">Dernière mise à jour : {MISE_A_JOUR_CONFIDENTIALITE}</span>
+          </section>
+          <div className="confid-sections">
 
             <Bloc titre="Qui est responsable ?">
               <p>
@@ -209,14 +204,13 @@ export default function Confidentialite() {
               </p>
             </Bloc>
 
-            <div className="reglages-actions confid-retour">
-              <button className="accueil-co-secondaire" onClick={() => { window.location.hash = '' }}>
-                <ArrowLeft size={18} />
-                Retour
-              </button>
-            </div>
           </div>
-        </section>
+          <div className="confid-retour">
+            <button className="confid-back" onClick={() => { window.location.hash = '' }}>
+              <ArrowLeft size={18} /> Retour à l’application
+            </button>
+          </div>
+        </div>
       </main>
     </div>
   )
