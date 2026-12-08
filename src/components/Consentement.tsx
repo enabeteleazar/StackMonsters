@@ -42,7 +42,7 @@ export default function Consentement() {
     <aside ref={bandeau} className="consentement" aria-label="Consentement à la mesure d'audience">
       <p>
         StackMonsters aimerait mesurer son audience (visites, type d’appareil, provenance). Rien n’est envoyé sans ton
-        accord. <a href="#confidentialite">En savoir plus</a>
+        accord. <a href="/confidentialite">En savoir plus</a>
       </p>
       <div>
         <button className="btn btn-fantome" onClick={() => definirConsentement('non')}>Refuser</button>
