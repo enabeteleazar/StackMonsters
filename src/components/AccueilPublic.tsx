@@ -10,7 +10,12 @@ type Props = {
 }
 
 /** Page d'accueil des visiteurs sans session : accroche puis inscription. */
-export default function AccueilPublic({ surConnexion, serviceIndisponible, information = null }: Props) {
+export default function AccueilPublic({
+  surInscription,
+  surConnexion,
+  serviceIndisponible,
+  information = null,
+}: Props) {
   return (
     <div className="accueil-public">
       <header className="accueil-public-entete">
