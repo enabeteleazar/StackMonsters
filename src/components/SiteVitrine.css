@@ -90,3 +90,10 @@
 /* La feuille globale de l'application limite tous les éléments <main> à 640 px.
    La vitrine doit neutraliser cette contrainte : son propre layout gère les largeurs. */
 .sv-site>main{display:block;width:100%;max-width:none;margin:0;padding:0}
+
+
+/* Pied de page : signature, communauté et crédits des médias. */
+.sv-footer-signature{color:#dce7d3;font-size:13px;font-weight:600}
+.sv-footer-instagram{margin-top:10px!important;color:#aab2a4}
+.sv-legal a:not(.sv-legal-links a){color:#a5ef22;text-underline-offset:3px}
+.sv-legal a:hover{text-decoration-thickness:2px}
