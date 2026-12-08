@@ -4,10 +4,10 @@ import { ArrowRight, BookOpen, Check, ChevronRight, Crown, ExternalLink, Info, L
 import './SiteVitrine.css'
 
 type Page = 'accueil' | 'top-des-canettes' | 'tier-list' | 'a-propos'
-type Can = { id: string; name: string; brand: string; color: string; tier: string }
+type Can = { id: string; name: string; brand: string; color: string }
 
 const canettes: Can[] = [
-  { id: 'monster-original', name: 'Original', brand: 'Monster', color: '#8acb21', tier: '' },
+  { id: 'monster-original', name: 'Original', brand: 'Monster', color: '#8acb21' },
   { id: 'ultra-white', name: 'Ultra White', brand: 'Monster', color: '#dce4df', tier: '' },
   { id: 'mango-loco', name: 'Mango Loco', brand: 'Monster', color: '#ef9b27', tier: '' },
   { id: 'pipeline-punch', name: 'Pipeline Punch', brand: 'Monster', color: '#d95b91', tier: '' },
@@ -108,7 +108,7 @@ export default function SiteVitrine() {
             <h1>Ta passion mérite<br />une <em>collection</em><br />à sa hauteur.</h1>
             <p>Découvre, collectionne et retrouve toutes tes canettes au même endroit. StackMonsters accompagne les passionnés, une canette après l’autre.</p>
             <div className="sv-actions"><a className="sv-primary" href="/app">Découvrir l’application <ArrowRight size={18} /></a><button className="sv-secondary" onClick={() => choisirPage('a-propos')}>Découvrir StackMonsters</button></div>
-            <div className="sv-proof"><span><Check size={15}/> Catalogue de canettes</span><span><Check size={15}/> Collection personnelle</span><span><Check size={15}/> Gratuit pour commencer</span></div>
+            <div className="sv-proof"><span><Check size={15}/> Catalogue de canettes</span><span><Check size={15}/> Collection personnelle</span><span><Check size={15}/> Pensé pour les collectionneurs</span></div>
           </div>
           <div className="sv-hero-art" aria-label="Illustration de canettes de collection">
             <div className="sv-glow" />
@@ -126,7 +126,7 @@ export default function SiteVitrine() {
 
       {page === 'top-des-canettes' && <div className="sv-page">
         <section className="sv-page-hero"><span className="sv-eyebrow">À découvrir</span><h1>Le <em>Top des canettes</em></h1><p>Une sélection de canettes pour explorer de nouvelles saveurs, retrouver des classiques et enrichir ta collection.</p></section>
-        <section className="sv-top-list"><div className="sv-list-head"><span>NOTRE SÉLECTION DE DÉPART</span><span className="sv-demo-label">APERÇU MVP</span></div>{topItems.map((item)=><article className="sv-top-item" key={item.rank}><span className="sv-rank">{String(item.rank).padStart(2,'0')}</span><CanVisual color={item.color}/><div className="sv-top-name"><b>{item.name}</b><span>{item.brand}</span><small>{item.note}</small></div><span className="sv-top-tag">{item.rank === 1 ? 'À tester' : item.rank < 4 ? 'Populaire' : 'À découvrir'}</span></article>)}</section>
+        <section className="sv-top-list"><div className="sv-list-head"><span>NOTRE SÉLECTION DE DÉPART</span><span className="sv-demo-label">APERÇU MVP</span></div>{topItems.map((item)=><article className="sv-top-item" key={item.rank}><span className="sv-rank">{String(item.rank).padStart(2,'0')}</span><CanVisual color={item.color}/><div className="sv-top-name"><b>{item.name}</b><span>{item.brand}</span><small>{item.note}</small></div><span className="sv-top-tag">{item.rank === 1 ? 'À tester' : item.rank < 4 ? 'Classique' : 'À découvrir'}</span></article>)}</section>
         <p className="sv-note">Cette première version présente une sélection éditoriale. Un classement basé sur les votes réels des membres pourra être connecté ensuite.</p>
         <div className="sv-centered"><a className="sv-primary" href="/app">Ajouter des canettes à ma collection <ArrowRight size={18}/></a></div>
       </div>}
