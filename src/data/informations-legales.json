@@ -149,26 +149,6 @@
             "prefix": "Si tu estimes que tes droits ne sont pas respectés, tu peux adresser une réclamation à la "
           }
         ]
-      },
-      {
-        "title": "Mentions légales",
-        "items": [
-          {
-            "label": "Éditeur et directeur de la publication",
-            "text": "NABET Eleazar, particulier — contact@stackmonsters.fr."
-          },
-          {
-            "label": "Adresse postale de l’éditeur",
-            "text": "À compléter avant publication."
-          },
-          {
-            "label": "Hébergeur",
-            "text": "Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis."
-          }
-        ],
-        "paragraphs": [
-          "StackMonsters est un projet indépendant, non affilié à Monster Energy. Les marques citées appartiennent à leurs propriétaires."
-        ]
       }
     ]
   },
