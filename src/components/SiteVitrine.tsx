@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, lazy, Suspense } from 'react'
 import { ArrowRight, BookOpen, Check, Crown, ExternalLink, Info, Layers3, Menu, Rocket, Star, Trophy, X, Mail, ShieldCheck } from 'lucide-react'
 import './SiteVitrine.css'
-import Confidentialite from './Confidentialite'
+const Confidentialite = lazy(() => import('./Confidentialite'))
 
 type Page = 'accueil' | 'top-des-canettes' | 'tier-list' | 'a-propos' | 'confidentialite'
 type Can = { id: string; name: string; brand: string; color: string }
@@ -179,7 +179,7 @@ export default function SiteVitrine() {
         <section className="sv-bottom-cta"><div><span className="sv-eyebrow">L’aventure commence ici</span><h2>Bienvenue chez<br /><em>StackMonsters.</em></h2></div><a className="sv-primary" href="/app">Accéder à l’application <ArrowRight size={18}/></a></section>
       </div>}
 
-      {page === 'confidentialite' && <Confidentialite integrated onRetour={() => choisirPage('accueil')} />}
+      {page === 'confidentialite' && <Suspense fallback={<div className="sv-page" role="status">Chargement de la page…</div>}><Confidentialite integrated onRetour={() => choisirPage('accueil')} /></Suspense>}
     </main>
     <footer className="sv-footer">
       <a className="sv-brand" href="/" onClick={e=>{e.preventDefault();choisirPage('accueil')}}><img className="sv-brand-logo" src="/images/logo-badge.svg" alt="" /><span>STACK<em>MONSTERS</em></span></a>
