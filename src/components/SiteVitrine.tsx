@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, lazy, Suspense } from 'react'
 import { ArrowRight, BookOpen, Check, Crown, ExternalLink, Info, Layers3, Menu, Rocket, Star, Trophy, X, Mail, ShieldCheck } from 'lucide-react'
 import './SiteVitrine.css'
+import informations from '../data/informations-legales.json'
 const Confidentialite = lazy(() => import('./Confidentialite'))
 
 type Page = 'accueil' | 'top-des-canettes' | 'tier-list' | 'a-propos' | 'confidentialite'
@@ -72,31 +73,24 @@ export default function SiteVitrine() {
   }, [])
 
   useEffect(() => {
-    const seo: Record<Page, { title: string; description: string }> = {
-      accueil: { title: 'StackMonsters — collectionne les canettes qui te ressemblent', description: 'Découvre StackMonsters, l’espace des collectionneurs de canettes : identifie tes trouvailles, organise ta collection et explore le catalogue.' },
-      'top-des-canettes': { title: 'Sélection de canettes — StackMonsters', description: 'Découvre une sélection éditoriale de canettes à connaître et à ajouter à ta collection StackMonsters.' },
-      'tier-list': { title: 'Crée ta Tier List de canettes — StackMonsters', description: 'Classe tes canettes préférées dans ta propre Tier List et copie ton classement pour le partager.' },
-      'a-propos': { title: 'À propos de StackMonsters — la passion des collectionneurs', description: 'Découvre le projet StackMonsters, conçu pour identifier, organiser et explorer les collections de canettes.' },
-      confidentialite: { title: 'Confidentialité & mentions légales — StackMonsters', description: 'Consulte la politique de confidentialité, les informations sur les données personnelles et les mentions légales de StackMonsters.' },
-    }
-    const current = seo[page]
-    const chemin = window.location.pathname.replace(/\/+$/, '') || '/'
+    const chemin = window.location.pathname.replace(/\\/+$/, '') || '/'
+    const current = informations.seo.pages.find((entry) => entry.path === chemin) ?? informations.seo.pages[0]
     const url = `https://stackmonsters.fr${chemin}`
     document.title = current.title
-    const description = document.querySelector<HTMLMetaElement>('meta[name="description"]')
-    if (description) description.content = current.description
+    const metas: Array<[string, string, string]> = [
+      ['name', 'description', current.description],
+      ['property', 'og:title', current.title],
+      ['property', 'og:description', current.ogDescription],
+      ['property', 'og:url', url],
+      ['name', 'twitter:title', current.title],
+      ['name', 'twitter:description', current.description],
+    ]
+    for (const [attribute, key, value] of metas) {
+      const element = document.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`)
+      if (element) element.content = value
+    }
     const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
     if (canonical) canonical.href = url
-    const ogTitle = document.querySelector<HTMLMetaElement>('meta[property="og:title"]')
-    const ogDescription = document.querySelector<HTMLMetaElement>('meta[property="og:description"]')
-    const ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]')
-    const twitterTitle = document.querySelector<HTMLMetaElement>('meta[name="twitter:title"]')
-    const twitterDescription = document.querySelector<HTMLMetaElement>('meta[name="twitter:description"]')
-    if (ogTitle) ogTitle.content = current.title
-    if (ogDescription) ogDescription.content = current.description
-    if (ogUrl) ogUrl.content = url
-    if (twitterTitle) twitterTitle.content = current.title
-    if (twitterDescription) twitterDescription.content = current.description
   }, [page])
 
   const disponibles = useMemo(() => canettes.filter((c) => !assignations[c.id]), [assignations])
