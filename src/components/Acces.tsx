@@ -38,6 +38,7 @@ function messageIndisponible(err: unknown): string {
 }
 
 type Props = {
+  mode: 'inscription' | 'connexion'
   /** Appelé après connexion : le parent recharge la collection (ou montre l'écran de suppression programmée). */
   surValider: (email: string, suppressionPrevueLe: string | null) => void
   surRetour: () => void
@@ -45,7 +46,7 @@ type Props = {
   refuse: boolean
 }
 
-export default function Acces({ surValider, surRetour, refuse }: Props) {
+export default function Acces({ mode, surValider, surRetour, refuse }: Props) {
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [etape, setEtape] = useState<'email' | 'code'>('email')
@@ -103,7 +104,9 @@ export default function Acces({ surValider, surRetour, refuse }: Props) {
       ? `Code envoyé à ${email}. Il est valable 10 minutes.`
       : refuse
         ? 'Ta session a expiré. Reconnecte-toi avec ton e-mail.'
-        : 'Entre ton e-mail : tu recevras un code à 6 chiffres.')
+        : mode === 'inscription'
+          ? 'Entre ton e-mail. Après validation du code, ton compte sera créé automatiquement si c’est ta première visite.'
+          : 'Entre ton e-mail pour recevoir un code. Si tu n’as pas encore de compte, il sera créé automatiquement.')
 
   return (
     <div className="connexion">
@@ -121,7 +124,7 @@ export default function Acces({ surValider, surRetour, refuse }: Props) {
       <main className="connexion-contenu">
         <span className="connexion-fumee" aria-hidden="true" />
         <h1 className="connexion-titre">
-          Connexion <b>par e-mail.</b>
+          {mode === 'inscription' ? <>Créer ton compte <b>gratuitement.</b></> : <>Connexion <b>par e-mail.</b>}
         </h1>
         <span className="accueil-public-trait" aria-hidden="true" />
 
@@ -177,7 +180,7 @@ export default function Acces({ surValider, surRetour, refuse }: Props) {
           >
             {etapeCode ? <KeyRound size={22} strokeWidth={1.8} /> : <Mail size={22} strokeWidth={1.8} />}
             <span className="accueil-public-cta-separateur" aria-hidden="true" />
-            {occupe ? 'Patiente…' : etapeCode ? 'Se connecter' : 'Recevoir le code'}
+            {occupe ? 'Patiente…' : etapeCode ? 'Valider et continuer' : 'Recevoir le code'}
             <ArrowRight size={22} />
           </button>
 
