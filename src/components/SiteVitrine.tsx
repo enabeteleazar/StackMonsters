@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { ArrowRight, BookOpen, Check, ChevronRight, Crown, ExternalLink, Info, Layers3, Menu, Rocket, Star, Trophy, X } from 'lucide-react'
 import './SiteVitrine.css'
 
@@ -31,7 +32,7 @@ const topItems = [
 ]
 
 function CanVisual({ color, small = false }: { color: string; small?: boolean }) {
-  return <span className={small ? 'sv-can sv-can-small' : 'sv-can'} style={{ '--can-color': color } as React.CSSProperties}><i /></span>
+  return <span className={small ? 'sv-can sv-can-small' : 'sv-can'} style={{ '--can-color': color } as CSSProperties}><i /></span>
 }
 
 function AppButton() {
