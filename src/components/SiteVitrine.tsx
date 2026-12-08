@@ -127,7 +127,7 @@ export default function SiteVitrine() {
       {page === 'top-des-canettes' && <div className="sv-page">
         <section className="sv-page-hero"><span className="sv-eyebrow">À découvrir</span><h1>Le <em>Top des canettes</em></h1><p>Une sélection de canettes pour explorer de nouvelles saveurs, retrouver des classiques et enrichir ta collection.</p></section>
         <section className="sv-top-list"><div className="sv-list-head"><span>NOTRE SÉLECTION DE DÉPART</span><span className="sv-demo-label">APERÇU MVP</span></div>{topItems.map((item)=><article className="sv-top-item" key={item.rank}><span className="sv-rank">{String(item.rank).padStart(2,'0')}</span><CanVisual color={item.color}/><div className="sv-top-name"><b>{item.name}</b><span>{item.brand}</span><small>{item.note}</small></div><span className="sv-top-tag">{item.rank === 1 ? 'À tester' : item.rank < 4 ? 'Classique' : 'À découvrir'}</span></article>)}</section>
-        <p className="sv-note">Cette première version présente une sélection éditoriale. Un classement basé sur les votes réels des membres pourra être connecté ensuite.</p>
+        <p className="sv-note">Cette première version présente une sélection éditoriale. À terme, le classement évoluera automatiquement selon les canettes les plus ajoutées aux collections des membres StackMonsters.</p>
         <div className="sv-centered"><a className="sv-primary" href="/app">Ajouter des canettes à ma collection <ArrowRight size={18}/></a></div>
       </div>}
 
