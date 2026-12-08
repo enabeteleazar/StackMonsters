@@ -60,10 +60,14 @@ export default function SiteVitrine() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  window.onpopstate = () => {
-    const path = window.location.pathname.replace(/\/$/, '') || '/'
-    setPage(path === '/top-des-canettes' ? 'top-des-canettes' : path === '/tier-list' ? 'tier-list' : path === '/a-propos' ? 'a-propos' : 'accueil')
-  }
+  useEffect(() => {
+    const onPopState = () => {
+      const path = window.location.pathname.replace(/\\/$/, '') || '/'
+      setPage(path === '/top-des-canettes' ? 'top-des-canettes' : path === '/tier-list' ? 'tier-list' : path === '/a-propos' ? 'a-propos' : 'accueil')
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
 
   const disponibles = useMemo(() => canettes.filter((c) => !assignations[c.id]), [assignations])
   const partager = async () => {
