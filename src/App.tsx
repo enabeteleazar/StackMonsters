@@ -61,6 +61,7 @@ export default function App() {
   const [etatAcces, setEtatAcces] = useState<EtatAcces>(() =>
     jeton.lire() ? 'verification' : 'accueil',
   )
+  const [modeAcces, setModeAcces] = useState<'inscription' | 'connexion'>('inscription')
   const [refuse, setRefuse] = useState(false)
   // Date de l'effacement définitif d'un compte en attente de suppression (#3), renvoyée par le serveur.
   const [suppressionPrevueLe, setSuppressionPrevueLe] = useState<string | null>(null)
@@ -289,7 +290,8 @@ export default function App() {
     }
   }, [etatAcces, chargerEchanges])
 
-  const ouvrirConnexion = () => {
+  const ouvrirAcces = (mode: 'inscription' | 'connexion') => {
+    setModeAcces(mode)
     setServiceIndisponible(false)
     setInfoAccueil(null)
     setEtatAcces('connexion')
@@ -374,7 +376,8 @@ export default function App() {
   if (etatAcces === 'accueil') {
     return (
       <AccueilPublic
-        surConnexion={ouvrirConnexion}
+        surInscription={() => ouvrirAcces('inscription')}
+        surConnexion={() => ouvrirAcces('connexion')}
         serviceIndisponible={serviceIndisponible}
         information={infoAccueil}
       />
@@ -401,6 +404,7 @@ export default function App() {
   if (etatAcces === 'connexion') {
     return (
       <Acces
+        mode={modeAcces}
         refuse={refuse}
         surValider={apresConnexion}
         surRetour={() => setEtatAcces('accueil')}
