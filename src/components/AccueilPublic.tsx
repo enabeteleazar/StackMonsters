@@ -17,41 +17,30 @@ export default function AccueilPublic({
   information = null,
 }: Props) {
   return (
-    <div className="accueil-public">
-      <header className="accueil-public-entete">
-        <div className="logo">
-          <span className="accueil-public-marque">
-            <img src="/favicon.svg" alt="" />
-          </span>
-          <div className="logo-marque">
-            Stack<em>Monsters</em>
-          </div>
-        </div>
+    <div className="accueil-public app-public">
+      <header className="accueil-public-entete app-public-header">
+        <a className="sv-brand app-brand" href="/" aria-label="StackMonsters, accueil">
+          <img className="sv-brand-logo" src="/images/logo-badge.svg" alt="" />
+          <span>STACK<em>MONSTERS</em></span>
+        </a>
+        <span className="app-header-label">TON ESPACE COLLECTIONNEUR</span>
       </header>
 
-      <main className="accueil-public-contenu">
-        <section className="accueil-public-hero accueil-public-hero-seul">
-          <div className="accueil-public-texte">
-            <h1 className="accueil-public-description">
-              Compte, scanne et explore ta collection <b>Monster.</b>
+      <main className="accueil-public-contenu app-public-content">
+        <section className="accueil-public-hero accueil-public-hero-seul app-public-hero">
+          <div className="accueil-public-texte app-public-copy">
+            <span className="sv-eyebrow"><span /> L’UNIVERS DES COLLECTIONNEURS DE CANETTES</span>
+            <h1 className="accueil-public-description app-public-title">
+              Ta passion mérite<br />une <b>collection</b><br />à sa hauteur.
             </h1>
-            <span className="accueil-public-trait" aria-hidden="true" />
-            <ul className="accueil-public-fonctions">
-              <li>
-                <ScanLine size={30} strokeWidth={1.8} />
-                Scanne tes canettes
-              </li>
-              <li>
-                <BarChart3 size={30} strokeWidth={1.8} />
-                Découvre ta collection
-              </li>
-              <li>
-                <Trophy size={30} strokeWidth={1.8} />
-                Suis tes statistiques
-              </li>
+            <p className="app-public-intro">Découvre, collectionne et retrouve toutes tes canettes au même endroit. StackMonsters t’accompagne, une canette après l’autre.</p>
+            <div className="accueil-public-trait" aria-hidden="true" />
+            <ul className="accueil-public-fonctions app-public-features">
+              <li><ScanLine size={25} strokeWidth={1.8} /><span><b>Répertorie</b><small>tes trouvailles</small></span></li>
+              <li><BarChart3 size={25} strokeWidth={1.8} /><span><b>Organise</b><small>ta collection</small></span></li>
+              <li><Trophy size={25} strokeWidth={1.8} /><span><b>Explore</b><small>tes statistiques</small></span></li>
             </ul>
           </div>
-
         </section>
 
         {information && (
@@ -66,21 +55,21 @@ export default function AccueilPublic({
           </p>
         )}
 
-        <div className="accueil-public-action">
+        <div className="accueil-public-action app-public-action">
           <div className="accueil-public-actions">
-            <button className="accueil-public-cta" onClick={surInscription}>
+            <button className="accueil-public-cta app-public-primary" onClick={surInscription}>
               <UserPlus size={23} strokeWidth={1.8} />
               <span className="accueil-public-cta-separateur" aria-hidden="true" />
               Créer un compte
               <ArrowRight size={22} />
             </button>
-            <button className="accueil-public-cta accueil-public-cta-secondaire" onClick={surConnexion}>
+            <button className="accueil-public-cta accueil-public-cta-secondaire app-public-secondary" onClick={surConnexion}>
               <LogIn size={23} strokeWidth={1.8} />
               <span className="accueil-public-cta-separateur" aria-hidden="true" />
               Se connecter
               <ArrowRight size={22} />
             </button>
-            <p className="accueil-public-acces-note">Un code par e-mail suffit. Aucun mot de passe.</p>
+            <p className="accueil-public-acces-note app-public-note">Un code par e-mail suffit. Aucun mot de passe.</p>
           </div>
         </div>
 
