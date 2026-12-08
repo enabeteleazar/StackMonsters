@@ -80,7 +80,8 @@ export default function SiteVitrine() {
       confidentialite: { title: 'Confidentialité & mentions légales — StackMonsters', description: 'Consulte la politique de confidentialité, les informations sur les données personnelles et les mentions légales de StackMonsters.' },
     }
     const current = seo[page]
-    const chemin = window.location.pathname.replace(/\\/+$/, '') || '/'\n    const url = `https://stackmonsters.fr${chemin}`
+    const chemin = window.location.pathname.replace(/\\/+$/, '') || '/'
+    const url = `https://stackmonsters.fr${chemin}`
     document.title = current.title
     const description = document.querySelector<HTMLMetaElement>('meta[name="description"]')
     if (description) description.content = current.description
@@ -100,9 +101,11 @@ export default function SiteVitrine() {
 
   const disponibles = useMemo(() => canettes.filter((c) => !assignations[c.id]), [assignations])
   const partager = async () => {
-    const texte = tiers.map((t) => `${t.id} — ${canettes.filter((c) => assignations[c.id] === t.id).map((c) => c.brand + ' ' + c.name).join(', ') || '—'}`).join('\n')
+    const texte = tiers.map((t) => `${t.id} — ${canettes.filter((c) => assignations[c.id] === t.id).map((c) => c.brand + ' ' + c.name).join(', ') || '—'}`).join('
+')
     try {
-      await navigator.clipboard.writeText('Ma Tier List StackMonsters\n' + texte)
+      await navigator.clipboard.writeText('Ma Tier List StackMonsters
+' + texte)
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2200)
     } catch {
@@ -113,6 +116,7 @@ export default function SiteVitrine() {
   const navigation: { id: Page; label: string; icon: typeof Trophy }[] = [
     { id: 'accueil', label: 'Accueil', icon: Rocket },
     { id: 'top-des-canettes', label: 'Top des canettes', icon: Trophy },
+    { id: 'tier-list', label: 'Tier List', icon: Layers3 },
     { id: 'a-propos', label: 'À propos', icon: Info },
   ]
 
