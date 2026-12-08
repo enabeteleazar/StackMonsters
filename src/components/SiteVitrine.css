@@ -97,3 +97,10 @@
 .sv-footer-instagram{margin-top:10px!important;color:#aab2a4}
 .sv-legal a:not(.sv-legal-links a){color:#a5ef22;text-underline-offset:3px}
 .sv-legal a:hover{text-decoration-thickness:2px}
+
+
+.sv-social-links{display:flex;align-items:center;gap:14px;margin:12px 0 20px}
+.sv-social-links a,.sv-social-links span{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;color:#a5ef22;border:1px solid rgba(165,239,34,.35);border-radius:50%;transition:background .18s ease,color .18s ease,transform .18s ease}
+.sv-social-links svg{display:block;width:19px;height:19px}
+.sv-social-links a:hover{color:#111;background:#a5ef22;transform:translateY(-2px)}
+.sv-social-links a:focus-visible{outline:2px solid #a5ef22;outline-offset:3px}
