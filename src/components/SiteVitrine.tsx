@@ -84,7 +84,6 @@ export default function SiteVitrine() {
   const navigation: { id: Page; label: string; icon: typeof Trophy }[] = [
     { id: 'accueil', label: 'Accueil', icon: Rocket },
     { id: 'top-des-canettes', label: 'Top des canettes', icon: Trophy },
-    { id: 'tier-list', label: 'Tier List', icon: Layers3 },
     { id: 'a-propos', label: 'À propos', icon: Info },
   ]
 
