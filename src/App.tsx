@@ -359,7 +359,7 @@ export default function App() {
         <header>
           <div className="logo">
             <span className="accueil-public-marque">
-              <img src="/favicon.svg" alt="" />
+              <img src="/images/logo-badge.svg" alt="" />
             </span>
             <div className="logo-marque">
               Stack<em>Monsters</em>
@@ -417,7 +417,7 @@ export default function App() {
       <header>
         <div className="logo">
           <span className="accueil-public-marque">
-            <img src="/favicon.svg" alt="" />
+            <img src="/images/logo-badge.svg" alt="" />
           </span>
           <div className="logo-marque">
             Stack<em>Monsters</em>
