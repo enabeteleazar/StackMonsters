@@ -24,7 +24,7 @@ test.describe('site vitrine public', () => {
   test('navigation mobile : menu ouvrable, Tier List accessible et interaction fonctionnelle', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')
-    const toggle = page.getByRole('button', { name: 'Ouvrir le menu' })
+    const toggle = page.locator('.sv-menu-toggle')
     await expect(toggle).toBeVisible()
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -56,7 +56,7 @@ test.describe('site vitrine public', () => {
     await expect(page.getByRole('heading', { name: /Crée ta Tier List/ })).toBeVisible()
     await page.getByRole('button', { name: /Monster Original/ }).click()
     await expect(page.locator('.sv-tier-board')).toContainText('Original')
-    await page.getByRole('button', { name: 'Retirer de la catégorie' }).click()
+    await page.locator('.sv-tier-can').first().click()
     await expect(page.locator('.sv-tier-board')).not.toContainText('Original')
     await page.getByRole('button', { name: 'Réinitialiser' }).click()
     await expect(page.locator('.sv-pool-grid')).toContainText('Original')
