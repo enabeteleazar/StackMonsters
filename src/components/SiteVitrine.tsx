@@ -1,0 +1,148 @@
+import { useMemo, useState } from 'react'
+import { ArrowRight, BookOpen, Check, ChevronRight, Crown, ExternalLink, Info, Layers3, Menu, Rocket, Star, Trophy, X } from 'lucide-react'
+import './SiteVitrine.css'
+
+type Page = 'accueil' | 'top-des-canettes' | 'tier-list' | 'a-propos'
+type Can = { id: string; name: string; brand: string; color: string; tier: string }
+
+const canettes: Can[] = [
+  { id: 'monster-original', name: 'Original', brand: 'Monster', color: '#8acb21', tier: '' },
+  { id: 'ultra-white', name: 'Ultra White', brand: 'Monster', color: '#dce4df', tier: '' },
+  { id: 'mango-loco', name: 'Mango Loco', brand: 'Monster', color: '#ef9b27', tier: '' },
+  { id: 'pipeline-punch', name: 'Pipeline Punch', brand: 'Monster', color: '#d95b91', tier: '' },
+  { id: 'red-bull', name: 'Energy Drink', brand: 'Red Bull', color: '#1766bd', tier: '' },
+  { id: 'rockstar', name: 'Original', brand: 'Rockstar', color: '#e9b91d', tier: '' },
+  { id: 'ultra-paradise', name: 'Ultra Paradise', brand: 'Monster', color: '#47b77b', tier: '' },
+  { id: 'pacific-punch', name: 'Pacific Punch', brand: 'Monster', color: '#bb334b', tier: '' },
+]
+const tiers = [
+  { id: 'S', name: 'Indispensable', color: '#ef6b70' },
+  { id: 'A', name: 'Excellent', color: '#f3a64c' },
+  { id: 'B', name: 'Très bon', color: '#e6d65c' },
+  { id: 'C', name: 'À découvrir', color: '#91c96a' },
+  { id: 'D', name: 'Moins mon style', color: '#75a9d8' },
+]
+const topItems = [
+  { rank: 1, name: 'Ultra White', brand: 'Monster Ultra', color: '#e1e9e2', note: 'La référence sans sucre' },
+  { rank: 2, name: 'Mango Loco', brand: 'Monster Juice', color: '#ed9d2c', note: 'Un profil fruité et généreux' },
+  { rank: 3, name: 'Original', brand: 'Monster Energy', color: '#8acb21', note: 'Le grand classique' },
+  { rank: 4, name: 'Pipeline Punch', brand: 'Monster Juice', color: '#d95b91', note: 'Une recette aux notes tropicales' },
+  { rank: 5, name: 'Energy Drink', brand: 'Red Bull', color: '#1766bd', note: 'Un incontournable du rayon' },
+]
+
+function CanVisual({ color, small = false }: { color: string; small?: boolean }) {
+  return <span className={small ? 'sv-can sv-can-small' : 'sv-can'} style={{ '--can-color': color } as React.CSSProperties}><i /></span>
+}
+
+function AppButton() {
+  return <a className="sv-app-button" href="/app">Accéder à l’application <ExternalLink size={16} /></a>
+}
+
+export default function SiteVitrine() {
+  const [page, setPage] = useState<Page>(() => {
+    const path = window.location.pathname.replace(/\/$/, '') || '/'
+    if (path === '/top-des-canettes') return 'top-des-canettes'
+    if (path === '/tier-list') return 'tier-list'
+    if (path === '/a-propos') return 'a-propos'
+    return 'accueil'
+  })
+  const [mobileMenu, setMobileMenu] = useState(false)
+  const [assignations, setAssignations] = useState<Record<string, string>>({})
+  const [selectedTier, setSelectedTier] = useState('S')
+  const [copied, setCopied] = useState(false)
+
+  const choisirPage = (next: Page) => {
+    const path = next === 'accueil' ? '/' : `/${next}`
+    window.history.pushState({}, '', path)
+    setPage(next)
+    setMobileMenu(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  window.onpopstate = () => {
+    const path = window.location.pathname.replace(/\/$/, '') || '/'
+    setPage(path === '/top-des-canettes' ? 'top-des-canettes' : path === '/tier-list' ? 'tier-list' : path === '/a-propos' ? 'a-propos' : 'accueil')
+  }
+
+  const disponibles = useMemo(() => canettes.filter((c) => !assignations[c.id]), [assignations])
+  const partager = async () => {
+    const texte = tiers.map((t) => `${t.id} — ${canettes.filter((c) => assignations[c.id] === t.id).map((c) => c.brand + ' ' + c.name).join(', ') || '—'}`).join('\n')
+    try {
+      await navigator.clipboard.writeText('Ma Tier List StackMonsters\n' + texte)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2200)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  const navigation: { id: Page; label: string; icon: typeof Trophy }[] = [
+    { id: 'accueil', label: 'Accueil', icon: Rocket },
+    { id: 'top-des-canettes', label: 'Top des canettes', icon: Trophy },
+    { id: 'tier-list', label: 'Tier List', icon: Layers3 },
+    { id: 'a-propos', label: 'À propos', icon: Info },
+  ]
+
+  return <div className="sv-site">
+    <header className="sv-header">
+      <a className="sv-brand" href="/" onClick={(e) => { e.preventDefault(); choisirPage('accueil') }} aria-label="StackMonsters, accueil">
+        <span className="sv-mark">S</span><span>STACK<em>MONSTERS</em></span>
+      </a>
+      <button className="sv-menu-toggle" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Ouvrir le menu">{mobileMenu ? <X /> : <Menu />}</button>
+      <nav className={mobileMenu ? 'sv-nav sv-nav-open' : 'sv-nav'} aria-label="Navigation principale">
+        {navigation.map((item) => <button key={item.id} className={page === item.id ? 'sv-nav-link active' : 'sv-nav-link'} onClick={() => choisirPage(item.id)}>{item.label}</button>)}
+      </nav>
+      <AppButton />
+    </header>
+
+    <main>
+      {page === 'accueil' && <div className="sv-page sv-home">
+        <section className="sv-hero">
+          <div className="sv-hero-copy">
+            <span className="sv-eyebrow"><span /> L’univers des collectionneurs de canettes</span>
+            <h1>Ta passion mérite<br />une <em>collection</em><br />à sa hauteur.</h1>
+            <p>Découvre, collectionne et retrouve toutes tes canettes au même endroit. StackMonsters accompagne les passionnés, une canette après l’autre.</p>
+            <div className="sv-actions"><a className="sv-primary" href="/app">Découvrir l’application <ArrowRight size={18} /></a><button className="sv-secondary" onClick={() => choisirPage('a-propos')}>Découvrir StackMonsters</button></div>
+            <div className="sv-proof"><span><Check size={15}/> Catalogue de canettes</span><span><Check size={15}/> Collection personnelle</span><span><Check size={15}/> Gratuit pour commencer</span></div>
+          </div>
+          <div className="sv-hero-art" aria-label="Illustration de canettes de collection">
+            <div className="sv-glow" />
+            <div className="sv-can-row">{['#8acb21','#e5e9e4','#d95b91','#1766bd','#e9b91d'].map((c,i) => <CanVisual key={i} color={c}/>)}</div>
+            <div className="sv-art-caption"><span>COLLECT.</span><b>DISCOVER.</b><span>REPEAT.</span></div>
+          </div>
+        </section>
+        <section className="sv-feature-strip"><div><ScanLineIcon/><b>Répertorie</b><span>tes trouvailles</span></div><div><Layers3/><b>Organise</b><span>ta collection</span></div><div><BookOpen/><b>Explore</b><span>le Wiki</span></div><div><Trophy/><b>Partage</b><span>ta passion</span></div></section>
+        <section className="sv-section sv-showcase">
+          <div className="sv-section-heading"><span className="sv-eyebrow">L’application StackMonsters</span><h2>Tout ton univers<br /><em>dans ta poche.</em></h2><p>Un espace conçu pour retrouver tes canettes, suivre ta collection et découvrir celles qu’il te reste à dénicher.</p><a className="sv-text-link" href="/app">Accéder à l’application <ArrowRight size={17}/></a></div>
+          <div className="sv-phone-grid"><div className="sv-phone"><div className="sv-phone-top">STACK<em>MONSTERS</em></div><div className="sv-phone-title">Ma collection</div><div className="sv-phone-cans">{canettes.slice(0,6).map(c=><CanVisual key={c.id} color={c.color} small/>)}</div><span className="sv-phone-label">Mes canettes</span></div><div className="sv-phone sv-phone-back"><div className="sv-phone-top">STACK<em>MONSTERS</em></div><div className="sv-phone-title">Le Wiki</div><div className="sv-phone-cans">{canettes.slice(2,8).map(c=><CanVisual key={c.id} color={c.color} small/>)}</div><span className="sv-phone-label">À découvrir</span></div></div>
+        </section>
+        <section className="sv-bottom-cta"><div><span className="sv-eyebrow">Prêt à commencer ?</span><h2>La prochaine trouvaille<br />sera peut-être <em>la tienne.</em></h2></div><a className="sv-primary" href="/app">Rejoindre StackMonsters <ArrowRight size={18}/></a></section>
+      </div>}
+
+      {page === 'top-des-canettes' && <div className="sv-page">
+        <section className="sv-page-hero"><span className="sv-eyebrow">À découvrir</span><h1>Le <em>Top des canettes</em></h1><p>Une sélection de canettes pour explorer de nouvelles saveurs, retrouver des classiques et enrichir ta collection.</p></section>
+        <section className="sv-top-list"><div className="sv-list-head"><span>NOTRE SÉLECTION DE DÉPART</span><span className="sv-demo-label">APERÇU MVP</span></div>{topItems.map((item)=><article className="sv-top-item" key={item.rank}><span className="sv-rank">{String(item.rank).padStart(2,'0')}</span><CanVisual color={item.color}/><div className="sv-top-name"><b>{item.name}</b><span>{item.brand}</span><small>{item.note}</small></div><span className="sv-top-tag">{item.rank === 1 ? 'À tester' : item.rank < 4 ? 'Populaire' : 'À découvrir'}</span></article>)}</section>
+        <p className="sv-note">Cette première version présente une sélection éditoriale. Un classement basé sur les votes réels des membres pourra être connecté ensuite.</p>
+        <div className="sv-centered"><a className="sv-primary" href="/app">Ajouter des canettes à ma collection <ArrowRight size={18}/></a></div>
+      </div>}
+
+      {page === 'tier-list' && <div className="sv-page">
+        <section className="sv-page-hero"><span className="sv-eyebrow">À toi de classer</span><h1>Crée ta <em>Tier List</em></h1><p>Place les canettes dans tes catégories, compose ton classement et partage tes préférences avec les autres collectionneurs.</p></section>
+        <section className="sv-tier-workspace"><div className="sv-tier-board">{tiers.map(t=><div className="sv-tier-row" key={t.id}><button className={selectedTier===t.id?'sv-tier-label selected':'sv-tier-label'} style={{'--tier-color':t.color} as React.CSSProperties} onClick={()=>setSelectedTier(t.id)}><b>{t.id}</b><span>{t.name}</span></button><div className="sv-tier-drop" onDragOver={e=>e.preventDefault()} onDrop={e=>{const id=e.dataTransfer.getData('text/plain');if(id)setAssignations(a=>({...a,[id]:t.id}))}}>{canettes.filter(c=>assignations[c.id]===t.id).map(c=><button className="sv-tier-can" key={c.id} onClick={()=>setAssignations(a=>({...a,[c.id]:''}))} title="Retirer de la catégorie"><CanVisual color={c.color} small/><span>{c.name}</span></button>)}</div></div>)}</div>
+          <aside className="sv-tier-pool"><h3>Canettes à classer</h3><p>Sélectionne une catégorie puis touche une canette, ou glisse-la dans une ligne.</p><div className="sv-pool-grid">{disponibles.map(c=><button key={c.id} className="sv-pool-can" draggable onDragStart={e=>e.dataTransfer.setData('text/plain',c.id)} onClick={()=>setAssignations(a=>({...a,[c.id]:selectedTier}))}><CanVisual color={c.color} small/><span>{c.brand}<b>{c.name}</b></span></button>)}</div></aside>
+        </section>
+        <div className="sv-tier-actions"><button className="sv-secondary" onClick={()=>setAssignations({})}>Réinitialiser</button><button className="sv-primary" onClick={partager}>{copied?<><Check size={17}/> Copié !</>:<>Copier ma Tier List <ArrowRight size={17}/></>}</button></div>
+        <p className="sv-note">La Tier List MVP fonctionne dans ton navigateur. La sauvegarde de compte et le partage public seront ajoutés dans une prochaine étape.</p>
+      </div>}
+
+      {page === 'a-propos' && <div className="sv-page sv-about">
+        <section className="sv-page-hero"><span className="sv-eyebrow">Notre histoire</span><h1>Une passion.<br /><em>Des milliers de canettes.</em></h1><p>StackMonsters est un espace imaginé pour celles et ceux qui aiment découvrir, collectionner et conserver la trace de leurs canettes.</p></section>
+        <section className="sv-about-grid"><article className="sv-about-card sv-about-main"><Crown size={30}/><h2>Pourquoi StackMonsters ?</h2><p>Parce qu’une collection mérite mieux que des photos éparpillées et des listes oubliées. Nous construisons un outil simple pour cataloguer ses trouvailles, suivre sa collection et explorer un catalogue commun.</p></article><article className="sv-about-card"><Layers3 size={28}/><h2>Collectionner</h2><p>Garde une trace de tes canettes et retrouve facilement celles que tu possèdes.</p></article><article className="sv-about-card"><BookOpen size={28}/><h2>Découvrir</h2><p>Explore le Wiki et repère les canettes que tu aimerais ajouter à ta collection.</p></article><article className="sv-about-card"><Star size={28}/><h2>Partager</h2><p>Fais vivre ta passion et participe à une communauté de collectionneurs.</p></article></section>
+        <section className="sv-bottom-cta"><div><span className="sv-eyebrow">L’aventure commence ici</span><h2>Bienvenue chez<br /><em>StackMonsters.</em></h2></div><a className="sv-primary" href="/app">Accéder à l’application <ArrowRight size={18}/></a></section>
+      </div>}
+    </main>
+    <footer className="sv-footer"><a className="sv-brand" href="/" onClick={e=>{e.preventDefault();choisirPage('accueil')}}><span className="sv-mark">S</span><span>STACK<em>MONSTERS</em></span></a><span>La passion des canettes, collectionnée ensemble.</span><a href="/app">Accéder à l’application <ChevronRight size={15}/></a></footer>
+  </div>
+}
+
+function ScanLineIcon() { return <span className="sv-scan-icon">⌗</span> }
