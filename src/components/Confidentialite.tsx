@@ -13,7 +13,8 @@ type Section = {
 const email = informations.site.contactEmail
 
 function Texte({ value }: { value: string }) {
-  const parts = value.split(email)
+  const texte = value.replaceAll('{{responsable}}', informations.legalNotice.publisher.name)
+  const parts = texte.split(email)
   return <>{parts.map((part, index) => <span key={index}>{part}{index < parts.length - 1 && <a href={`mailto:${email}`}>{email}</a>}</span>)}</>
 }
 
@@ -63,7 +64,7 @@ export default function Confidentialite({ integrated = false, onRetour }: { inte
               <h2 className="confid-bloc-titre">Informations de l’éditeur</h2>
               <div className="confid-texte">
                 <ul>
-                  <li><b>Éditeur et directeur de la publication</b> — {legalNotice.publisher.name}, {legalNotice.publisher.capacity}.</li>
+                  <li><b>Éditeur et directeur de la publication</b> — {legalNotice.publisher.name}, {legalNotice.publisher.capacity} — directeur de la publication : {legalNotice.publisher.publicationDirector}.</li>
                   <li><b>Adresse postale de l’éditeur</b> — {adresseEditeur || 'À renseigner par l’éditeur.'}</li>
                   <li><b>Contact</b> — <a href={`mailto:${legalNotice.publisher.email}`}>{legalNotice.publisher.email}</a>.</li>
                   <li><b>Hébergeur</b> — {legalNotice.hosting.name}, {legalNotice.hosting.postalAddress}.</li>
