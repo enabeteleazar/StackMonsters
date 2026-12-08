@@ -12,7 +12,8 @@ vercel.env
 # Tests, outillage et documentation
 /e2e/
 /tests/
-/scripts/
+/scripts/*
+!/scripts/generate-seo-pages.mjs
 /docs/
 /.github/
 /.githooks/
