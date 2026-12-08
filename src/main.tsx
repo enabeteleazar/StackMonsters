@@ -16,6 +16,9 @@ const estPwaInstallee = window.matchMedia('(display-mode: standalone)').matches 
 const afficherApplication = window.location.pathname === '/app' || window.location.pathname === '/app/' ||
   (window.location.pathname === '/' && estPwaInstallee)
 
+// Cette classe ne concerne que l'application : la vitrine publique reste affichée sur ordinateur.
+document.documentElement.classList.toggle('application-mobile', afficherApplication)
+
 createRoot(document.getElementById('racine')!).render(
   <StrictMode>
     {afficherApplication ? <App /> : <SiteVitrine />}
@@ -26,13 +29,6 @@ createRoot(document.getElementById('racine')!).render(
 // Écran réservé aux ordinateurs (index.html), dans l'univers de l'accueil public.
 const ordinateur = document.getElementById('seulement-mobile')
 if (ordinateur && afficherApplication) createRoot(ordinateur).render(<SeulementMobile />)
-
-// Sur ordinateur, la politique de confidentialité (lien du pied de page) reste lisible : elle seule
-// remplace l'écran « Site développé pour mobile » (voir styles.css).
-const suivreConfidentialite = () =>
-  document.documentElement.classList.toggle('voir-confidentialite', window.location.hash === '#confidentialite')
-suivreConfidentialite()
-window.addEventListener('hashchange', suivreConfidentialite)
 
 initSuivi()
 
