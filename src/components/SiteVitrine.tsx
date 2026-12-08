@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, BookOpen, Check, ChevronRight, Crown, ExternalLink, Info, Layers3, Menu, Rocket, Star, Trophy, X, Mail, ShieldCheck } from 'lucide-react'
+import { ArrowRight, BookOpen, Check, Crown, ExternalLink, Info, Layers3, Menu, Rocket, Star, Trophy, X, Mail, ShieldCheck } from 'lucide-react'
 import './SiteVitrine.css'
 import Confidentialite from './Confidentialite'
 
