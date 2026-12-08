@@ -1336,7 +1336,7 @@ a.accueil-co-secondaire{text-decoration:none}
 .confid-shell{width:100%;max-width:940px;margin:0 auto}
 .confid-hero{position:relative;margin:0 0 34px;padding:34px 0 28px;border-bottom:1px solid rgba(158,232,24,.2)}
 .confid-eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--acide);font:600 11px var(--display);letter-spacing:.15em}
-.confid-hero h1{max-width:800px;margin:16px 0 12px;font:700 clamp(38px,6vw,66px)/1.02 var(--display);letter-spacing:-.025em;text-transform:uppercase}
+.confid-hero h1{max-width:800px;margin:14px 0 10px;font:700 clamp(28px,3.8vw,40px)/1.12 var(--display);letter-spacing:-.02em;text-transform:uppercase}
 .confid-hero h1 em{color:var(--acide);font-style:normal}
 .confid-hero>p{max-width:680px;margin:0;color:var(--alu);font:400 clamp(15px,2vw,18px)/1.65 var(--corps)}
 .confid-updated{display:inline-flex;margin-top:22px;padding:8px 12px;border:1px solid rgba(158,232,24,.24);border-radius:999px;
@@ -1371,7 +1371,7 @@ a.accueil-co-secondaire{text-decoration:none}
   .confid-header-label svg{width:20px;height:20px}
   .confid-main{padding:10px 16px 54px}
   .confid-hero{margin-bottom:22px;padding:28px 0 22px}
-  .confid-hero h1{font-size:clamp(34px,10vw,48px)}
+  .confid-hero h1{font-size:clamp(25px,7vw,32px);line-height:1.16}
   .confid-bloc{padding:18px 17px 20px;border-radius:16px}
   .confid-texte{font-size:13.5px;line-height:1.68}
 }
