@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, lazy, Suspense } from 'react'
-import { ArrowRight, BookOpen, Check, Crown, ExternalLink, Info, Layers3, Menu, Rocket, Star, Trophy, X, Mail, ShieldCheck } from 'lucide-react'
+import { ArrowRight, BookOpen, Check, Crown, ExternalLink, Info, Layers3, Menu, Rocket, Star, Trophy, X, Mail, ShieldCheck, Search, ChevronDown } from 'lucide-react'
 import './SiteVitrine.css'
 import informations from '../data/informations-legales.json'
 const Confidentialite = lazy(() => import('./Confidentialite'))
@@ -53,6 +53,8 @@ export default function SiteVitrine() {
   const [assignations, setAssignations] = useState<Record<string, string>>({})
   const [selectedTier, setSelectedTier] = useState('S')
   const [copied, setCopied] = useState(false)
+  const [rechercheWiki, setRechercheWiki] = useState('')
+  const [filtreWiki, setFiltreWiki] = useState('Toutes')
 
   const choisirPage = (next: Page) => {
     const path = next === 'accueil' ? '/' : `/${next}`
@@ -126,29 +128,66 @@ export default function SiteVitrine() {
 
     <main>
       {page === 'accueil' && <div className="sv-page sv-home">
-        <section className="sv-hero">
-          <div className="sv-hero-copy">
-            <span className="sv-eyebrow"><span /> L’univers des collectionneurs de canettes</span>
-            <h1>Ta passion mérite<br />une <em>collection</em><br />à sa hauteur.</h1>
-            <p>Découvre, collectionne et retrouve toutes tes canettes au même endroit. StackMonsters accompagne les passionnés, une canette après l’autre.</p>
-            <div className="sv-actions"><a className="sv-primary" href="/app">Découvrir l’application <ArrowRight size={18} /></a><button className="sv-secondary" onClick={() => choisirPage('a-propos')}>Découvrir StackMonsters</button></div>
-            <div className="sv-proof"><span><Check size={15}/> Catalogue de canettes</span><span><Check size={15}/> Collection personnelle</span><span><Check size={15}/> Pensé pour les collectionneurs</span></div>
+        <section className="sv-wiki-intro">
+          <div className="sv-wiki-banner">
+            <div className="sv-wiki-banner-copy">
+              <span className="sv-eyebrow"><span /> LE CATALOGUE DES COLLECTIONNEURS</span>
+              <h1>Wiki <em>Monster</em></h1>
+              <p>Découvre les canettes de la communauté et explore un univers qui ne tient qu’en 473 ml.</p>
+            </div>
+            <img src="/images/monster-mega-detouree.webp" alt="Canette Monster Energy" />
           </div>
-          <div className="sv-hero-art" aria-label="Emplacement réservé à une vraie photo de canettes StackMonsters">
-            <div className="sv-glow" />
-            <div className="sv-photo-placeholder sv-photo-placeholder-hero" role="img" aria-label="Photo réelle de canettes à ajouter ultérieurement"><span>PHOTO À AJOUTER</span><small>Une vraie photo issue de l’application</small></div>
-            <div className="sv-art-caption"><span>COLLECT.</span><b>DISCOVER.</b><span>REPEAT.</span></div>
-          </div>
-        </section>
-        <section className="sv-feature-strip"><div><ScanLineIcon/><b>Répertorie</b><span>tes trouvailles</span></div><div><Layers3/><b>Organise</b><span>ta collection</span></div><div><BookOpen/><b>Explore</b><span>le Wiki</span></div><div><Trophy/><b>Échange</b><span>tes doubles</span></div></section>
-        <section className="sv-section sv-showcase">
-          <div className="sv-section-heading"><span className="sv-eyebrow">L’application StackMonsters</span><h2>Tout ton univers<br /><em>dans ta poche.</em></h2><p>Un espace conçu pour retrouver tes canettes, suivre ta collection et découvrir celles qu’il te reste à dénicher.</p><a className="sv-text-link" href="/app">Accéder à l’application <ArrowRight size={17}/></a></div>
-          <div className="sv-screen-grid">
-            <figure className="sv-screen-slot"><div className="sv-screen-placeholder" role="img" aria-label="Emplacement pour une capture réelle de la collection"><span>CAPTURE À AJOUTER</span><small>Écran réel — Collection</small></div><figcaption>Ta collection personnelle</figcaption></figure>
-            <figure className="sv-screen-slot"><div className="sv-screen-placeholder" role="img" aria-label="Emplacement pour une capture réelle du catalogue"><span>CAPTURE À AJOUTER</span><small>Écran réel — Catalogue</small></div><figcaption>Le catalogue à explorer</figcaption></figure>
+          <label className="sv-wiki-search">
+            <Search size={21} aria-hidden="true" />
+            <input value={rechercheWiki} onChange={e => setRechercheWiki(e.target.value)} placeholder="Rechercher une canette..." aria-label="Rechercher une canette" />
+            {rechercheWiki && <button type="button" onClick={() => setRechercheWiki('')} aria-label="Effacer la recherche"><X size={17}/></button>}
+          </label>
+          <div className="sv-wiki-filters" aria-label="Filtrer les canettes">
+            {['Toutes', 'Monster', 'Java', 'Ultra', 'Juiced'].map(filter => <button key={filter} type="button" className={filtreWiki===filter?'active':''} onClick={() => setFiltreWiki(filter)}>{filter}<ChevronDown size={14}/></button>)}
           </div>
         </section>
-        <section className="sv-bottom-cta"><div><span className="sv-eyebrow">Prêt à commencer ?</span><h2>La prochaine trouvaille<br />sera peut-être <em>la tienne.</em></h2></div><a className="sv-primary" href="/app">Rejoindre StackMonsters <ArrowRight size={18}/></a></section>
+
+        <section className="sv-wiki-content">
+          <div className="sv-wiki-catalog">
+            <div className="sv-wiki-section-head"><div><span className="sv-eyebrow">LE WIKI COMMUNAUTAIRE</span><h2>À explorer</h2></div><span className="sv-wiki-count">CATALOGUE</span></div>
+            <div className="sv-wiki-cards">
+              {[
+                {name:'Monster Energy',sub:'Original',category:'Monster',badge:'Monster',color:'#8acb21',variants:'8 variantes',kind:'monster'},
+                {name:'Monster Ultra',sub:'Ultra White',category:'Ultra',badge:'Ultra',color:'#dce4df',variants:'6 variantes',kind:'ultra'},
+                {name:'Java Monster',sub:'Mean Bean',category:'Java',badge:'Java',color:'#d5a13c',variants:'4 variantes',kind:'java'},
+                {name:'Juiced Monster',sub:'Mango Loco',category:'Juiced',badge:'Juiced',color:'#27a9c5',variants:'5 variantes',kind:'juiced'}
+              ].filter(item => (filtreWiki==='Toutes'||item.category===filtreWiki) && (item.name+' '+item.sub).toLowerCase().includes(rechercheWiki.toLowerCase())).map(item =>
+                <button className="sv-wiki-card" type="button" key={item.category} onClick={() => {setRechercheWiki(item.name);setFiltreWiki(item.category)}}>
+                  <span className="sv-wiki-card-art" style={{'--can-color':item.color} as React.CSSProperties}>
+                    <span className="sv-wiki-can"><i>M</i><small>{item.category==='Java'?'COFFEE':item.category==='Juiced'?'JUICE':'ENERGY'}</small></span>
+                    <span className="sv-wiki-badge">{item.badge}</span>
+                  </span>
+                  <span className="sv-wiki-card-info"><b>{item.name}</b><span>{item.sub}</span><small>{item.variants}</small></span><ArrowRight size={19}/>
+                </button>
+              )}
+              {[
+                {name:'Monster Energy',sub:'Original',category:'Monster',badge:'Monster',color:'#8acb21',variants:'8 variantes'},
+                {name:'Monster Ultra',sub:'Ultra White',category:'Ultra',badge:'Ultra',color:'#dce4df',variants:'6 variantes'},
+                {name:'Java Monster',sub:'Mean Bean',category:'Java',badge:'Java',color:'#d5a13c',variants:'4 variantes'},
+                {name:'Juiced Monster',sub:'Mango Loco',category:'Juiced',badge:'Juiced',color:'#27a9c5',variants:'5 variantes'}
+              ].filter(item => (filtreWiki==='Toutes'||item.category===filtreWiki) && (item.name+' '+item.sub).toLowerCase().includes(rechercheWiki.toLowerCase())).length===0 && <p className="sv-wiki-empty">Aucune canette ne correspond à ta recherche.</p>}
+            </div>
+            <a className="sv-wiki-more" href="/app">Explorer tout le Wiki <ArrowRight size={17}/></a>
+          </div>
+
+          <aside className="sv-wiki-detail">
+            <div className="sv-wiki-detail-top"><button type="button" onClick={() => {setRechercheWiki('');setFiltreWiki('Toutes')}}><ArrowRight size={16}/> Retour</button><span>MONSTER</span></div>
+            <div className="sv-wiki-product">
+              <div className="sv-wiki-product-can"><img src="/images/monster-mega-detouree.webp" alt="Monster Energy Original" /></div>
+              <div className="sv-wiki-product-copy"><h2>Monster<br/>Energy</h2><div className="sv-wiki-rating"><Star size={18} fill="currentColor"/> <b>Fiche communautaire</b></div><p>La canette iconique. Retrouve ses informations, ses variantes et les exemplaires à ajouter à ta collection.</p></div>
+            </div>
+            <div className="sv-wiki-specs"><div><span>◉</span><small>Origine</small><b>États-Unis</b></div><div><span>▣</span><small>Contenance</small><b>473 ml</b></div><div><span>◇</span><small>Gamme</small><b>Energy</b></div></div>
+            <div className="sv-wiki-variants-head"><b>Variantes</b><a href="/app">Voir tout <ArrowRight size={15}/></a></div>
+            <div className="sv-wiki-variants">{['Original','Zero Sugar','Ultra','Juiced'].map((name,i)=><div key={name}><span className={'sv-wiki-variant-can v'+i}><i>M</i></span><small>{name}</small></div>)}</div>
+            <a className="sv-wiki-detail-cta" href="/app">Voir la fiche dans l’application <ArrowRight size={16}/></a>
+          </aside>
+        </section>
+        <section className="sv-wiki-bottom"><div><span className="sv-eyebrow">TA COLLECTION COMMENCE ICI</span><h2>Chaque canette a<br/><em>son histoire.</em></h2></div><a className="sv-primary" href="/app">Rejoindre StackMonsters <ArrowRight size={18}/></a></section>
       </div>}
 
       {page === 'top-des-canettes' && <div className="sv-page">
