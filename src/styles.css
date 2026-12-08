@@ -1311,3 +1311,68 @@ a.accueil-co-secondaire{text-decoration:none}
 .nv-repli .nv-rubrique:first-of-type .reglages-titre{margin-top:6px}
 .nv-note{margin:0 0 10px;padding:14px 16px;font-size:13.5px;line-height:1.5;color:var(--alu);border-style:dashed}
 @media (prefers-reduced-motion:reduce){.nv-repli summary svg{transition:none}}
+
+
+/* ============ Politique de confidentialité — identité de la nouvelle vitrine ============ */
+.confid{
+  min-height:100vh;min-height:100dvh;overflow-x:clip;color:var(--blanc);
+  background:
+    radial-gradient(900px 520px at 88% 0%,rgba(158,232,24,.10),transparent 68%),
+    radial-gradient(760px 480px at 0% 38%,rgba(158,232,24,.045),transparent 72%),
+    var(--abysse)
+}
+.confid-header{
+  position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px;
+  width:100%;max-width:1180px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 28px 16px;
+  background:transparent
+}
+.confid-brand{display:inline-flex;align-items:center;gap:11px;text-decoration:none}
+.confid-brand img{display:block;width:42px;height:42px;filter:drop-shadow(0 0 14px rgba(158,232,24,.25))}
+.confid-brand span{font:700 19px/1 var(--display);letter-spacing:.13em;color:var(--blanc)}
+.confid-brand em{font-style:normal;color:var(--acide)}
+.confid-header-label{display:inline-flex;align-items:center;gap:8px;color:var(--alu);font:600 10px var(--display);letter-spacing:.13em}
+.confid-header-label svg{color:var(--acide)}
+.confid-main{width:100%;max-width:none;margin:0;padding:24px 28px 80px}
+.confid-shell{width:100%;max-width:940px;margin:0 auto}
+.confid-hero{position:relative;margin:0 0 34px;padding:34px 0 28px;border-bottom:1px solid rgba(158,232,24,.2)}
+.confid-eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--acide);font:600 11px var(--display);letter-spacing:.15em}
+.confid-hero h1{max-width:800px;margin:16px 0 12px;font:700 clamp(38px,6vw,66px)/1.02 var(--display);letter-spacing:-.025em;text-transform:uppercase}
+.confid-hero h1 em{color:var(--acide);font-style:normal}
+.confid-hero>p{max-width:680px;margin:0;color:var(--alu);font:400 clamp(15px,2vw,18px)/1.65 var(--corps)}
+.confid-updated{display:inline-flex;margin-top:22px;padding:8px 12px;border:1px solid rgba(158,232,24,.24);border-radius:999px;
+  color:var(--alu);background:rgba(158,232,24,.045);font:600 11px var(--display);letter-spacing:.04em}
+.confid-sections{display:grid;gap:14px}
+.confid-bloc{min-width:0;padding:22px 24px 24px;border:1px solid rgba(158,232,24,.17);border-radius:18px;
+  background:linear-gradient(155deg,rgba(23,26,20,.92),rgba(8,9,6,.94));box-shadow:0 14px 32px -24px rgba(0,0,0,.9)}
+.confid-bloc-titre{display:flex;align-items:center;gap:12px;margin:0 0 15px;color:var(--blanc);
+  font:700 clamp(17px,2vw,21px)/1.2 var(--display);letter-spacing:.015em}
+.confid-bloc-titre:before{content:"";display:block;flex:0 0 4px;height:25px;border-radius:4px;
+  background:var(--acide);box-shadow:0 0 12px rgba(158,232,24,.42)}
+.confid-texte{padding:0;color:var(--alu);font-size:14px;line-height:1.72;overflow-wrap:anywhere}
+.confid-texte p{margin:0 0 13px}
+.confid-texte p:last-child,.confid-texte ul:last-child{margin-bottom:0}
+.confid-texte ul{margin:0 0 14px;padding-left:21px;display:grid;gap:10px}
+.confid-texte li{padding-left:3px}
+.confid-texte li::marker{color:var(--acide)}
+.confid-texte b{color:var(--blanc);font-weight:700}
+.confid-texte a{color:var(--acide);text-decoration:underline;text-decoration-color:rgba(158,232,24,.45);text-underline-offset:3px}
+.confid-texte a:hover{color:var(--acide-vif)}
+.confid-retour{display:flex;justify-content:flex-start;margin-top:28px}
+.confid-back{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:0 18px;
+  border:1px solid rgba(158,232,24,.35);border-radius:999px;background:rgba(158,232,24,.07);color:var(--blanc);
+  font:600 12px var(--display);letter-spacing:.07em;text-transform:uppercase;transition:background .18s ease,border-color .18s ease}
+.confid-back svg{color:var(--acide)}
+.confid-back:hover{border-color:var(--acide);background:rgba(158,232,24,.13)}
+@media (max-width:640px){
+  .confid-header{padding:calc(14px + env(safe-area-inset-top)) 18px 12px}
+  .confid-brand img{width:36px;height:36px}
+  .confid-brand span{font-size:16px}
+  .confid-header-label{font-size:0;gap:0}
+  .confid-header-label svg{width:20px;height:20px}
+  .confid-main{padding:10px 16px 54px}
+  .confid-hero{margin-bottom:22px;padding:28px 0 22px}
+  .confid-hero h1{font-size:clamp(34px,10vw,48px)}
+  .confid-bloc{padding:18px 17px 20px;border-radius:16px}
+  .confid-texte{font-size:13.5px;line-height:1.68}
+}
+@media (prefers-reduced-motion:reduce){.confid-back{transition:none}}
