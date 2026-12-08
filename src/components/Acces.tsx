@@ -124,7 +124,7 @@ export default function Acces({ mode, surValider, surRetour, refuse }: Props) {
       <main className="connexion-contenu">
         <span className="connexion-fumee" aria-hidden="true" />
         <h1 className="connexion-titre">
-          {mode === 'inscription' ? <>Créer ton compte <b>gratuitement.</b></> : <>Connexion <b>par e-mail.</b>}
+          {mode === 'inscription' ? <>Créer ton compte <b>gratuitement.</b></> : <>Connexion <b>par e-mail.</b></>}
         </h1>
         <span className="accueil-public-trait" aria-hidden="true" />
 
