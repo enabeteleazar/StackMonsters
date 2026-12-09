@@ -20,13 +20,14 @@ type Props = {
   version: string | null
   taille?: number
   legende?: string
+  publique?: boolean
 }
 
 /**
  * Photo d'une fiche du Wiki. L'image n'est demandée que lorsque la vignette approche de l'écran :
  * le catalogue peut compter beaucoup de fiches, et la liste, elle, ne transporte aucune photo.
  */
-export default function PhotoWiki({ source = 'wiki', ean, version, taille = 26, legende }: Props) {
+export default function PhotoWiki({ source = 'wiki', ean, version, taille = 26, legende, publique = false }: Props) {
   const cle = `${source}:${ean}:${version}`
   const [url, setUrl] = useState<string | null>(() => (version ? (photos.lire(cle) ?? null) : null))
   const racine = useRef<HTMLDivElement>(null)
@@ -48,7 +49,7 @@ export default function PhotoWiki({ source = 'wiki', ean, version, taille = 26, 
     let actif = true
     let retenue = false
     const charger = () =>
-      (source === 'collection' ? api.photo(ean, version) : api.wikiPhoto(ean, version))
+      (source === 'collection' ? api.photo(ean, version) : publique ? api.wikiPhotoPublique(ean, version) : api.wikiPhoto(ean, version))
         .then((u) => {
           const affichee = photos.ranger(cle, u, actif)
           if (actif) {
