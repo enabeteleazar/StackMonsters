@@ -378,11 +378,12 @@ export default function App() {
         </header>
         <main className="large">
           {vue === 'accueil' && <Communaute surNonAutorise={() => setVisiteur(false)} />}
-          {(vue === 'collec' || vue === 'wiki') && <Wiki surNonAutorise={() => setVisiteur(false)} visiteur />}
+          {vue === 'collec' && <Collection canettes={[]} surOuvrir={() => {}} surNonAutorise={() => {}} />}
+          {vue === 'wiki' && <Wiki surNonAutorise={() => setVisiteur(false)} visiteur />}
         </main>
         <nav className="nav-bas">
           <button aria-current={vue === "accueil"} onClick={() => setVue("accueil")}><Home size={19} />Communauté</button>
-          <button aria-current={vue === "collec"} onClick={() => setVue("collec")}><LayoutGrid size={19} />Catalogue</button>
+          <button aria-current={vue === "collec"} onClick={() => setVue("collec")}><LayoutGrid size={19} />Collection</button>
           <button className="nav-scan" onClick={() => ouvrirAcces('inscription')} aria-label="Scanner une canette">
             <span className="nav-scan-rond"><ScanLine size={22} strokeWidth={2.4} /></span>
           </button>
