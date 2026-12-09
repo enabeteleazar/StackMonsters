@@ -2828,6 +2828,34 @@ def cron_purge_comptes(authorization: str | None = Header(default=None)) -> dict
 
 app = FastAPI(title="StackMonsters", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
 
+@app.get("/public/communaute")
+@app.get("/api/public/communaute")
+def communaute_publique(cx: psycopg.Connection = Depends(connexion)) -> list[dict]:
+    """Fil des photos explicitement partagées, accessible sans compte."""
+    with cx.transaction():
+        return cx.execute(
+            "SELECT c.user_id, c.ean, COALESCE(NULLIF(w.nom, ''), c.nom) AS nom, c.ajout, "
+            "u.nom_public, c.maj AS photo_version FROM collection c "
+            "JOIN users u ON u.id = c.user_id LEFT JOIN wiki w ON w.ean = c.ean "
+            "WHERE u.partage_photos = true AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL "
+            "AND c.photo IS NOT NULL ORDER BY c.ajout DESC, c.maj DESC LIMIT 100"
+        ).fetchall()
+
+
+@app.get("/public/communaute/{user_id}/{ean}/photo")
+@app.get("/api/public/communaute/{user_id}/{ean}/photo")
+def communaute_photo_publique(user_id: int, ean: str, cx: psycopg.Connection = Depends(connexion)) -> Response:
+    """Photo de communauté uniquement si le partage du compte est actif."""
+    with cx.transaction():
+        r = cx.execute(
+            "SELECT c.photo FROM collection c JOIN users m ON m.id = c.user_id "
+            "WHERE c.user_id = %s AND c.ean = %s AND m.partage_photos = true "
+            "AND m.suppression_prevue_le IS NULL AND m.bloque IS NULL",
+            (user_id, ean),
+        ).fetchone()
+    return _reponse_photo(r["photo"] if r else None)
+
+
 @app.get("/public/wiki/recherche")
 @app.get("/api/public/wiki/recherche")
 def wiki_recherche_publique(
