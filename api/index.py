@@ -2828,6 +2828,67 @@ def cron_purge_comptes(authorization: str | None = Header(default=None)) -> dict
 
 app = FastAPI(title="StackMonsters", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
 
+@app.get("/public/wiki/recherche")
+@app.get("/api/public/wiki/recherche")
+def wiki_recherche_publique(
+    q: str = Query(default="", max_length=120),
+    categorie: str = Query(default="", max_length=80),
+    region: str = Query(default="", max_length=80),
+    variante: str = Query(default="", max_length=40),
+    tri: Literal["pertinence", "nom", "recent"] = "pertinence",
+    page: int = Query(default=1, ge=1, le=10_000),
+    par_page: int = Query(default=24, ge=1, le=PAR_PAGE_MAX),
+    cx: psycopg.Connection = Depends(connexion),
+) -> dict:
+    """Catalogue public en lecture seule : aucune donnée de collection ou de recherche personnelle."""
+    q = " ".join(q.split())
+    conditions, params = ["moderation <> 'refusee'"], []
+    for mot in (q.split() if q else []):
+        conditions.append(f"({DOC_RECHERCHE} LIKE sm_texte(%s) OR EXISTS (SELECT 1 FROM wiki_codes k WHERE k.fiche = wiki.ean AND k.ean = %s))")
+        params.extend([_motif_like(mot), mot])
+    if categorie:
+        conditions.append("COALESCE(NULLIF(categorie, ''), gamme) = %s")
+        params.append(categorie)
+    if region:
+        conditions.append("region = %s")
+        params.append(region)
+    if variante:
+        conditions.append("variante = %s")
+        params.append(variante)
+    ordre = "cree DESC, ean" if tri == "recent" else "(nom = ''), lower(nom), ean"
+    where = " WHERE " + " AND ".join(conditions)
+    with cx.transaction():
+        lignes = cx.execute(
+            f"SELECT {_colonnes_fiche(False)}, COUNT(*) OVER () AS total_filtre FROM wiki{where} ORDER BY {ordre} LIMIT %s OFFSET %s",
+            (*params, par_page, (page - 1) * par_page),
+        ).fetchall()
+        total = lignes[0]["total_filtre"] if lignes else (
+            cx.execute(f"SELECT COUNT(*) AS n FROM wiki{where}", params).fetchone()["n"] if page > 1 else 0
+        )
+        total_catalogue = cx.execute("SELECT COUNT(*) AS n FROM wiki WHERE moderation <> 'refusee'").fetchone()["n"]
+    return {
+        "peut_editer": False,
+        "fiches": [_fiche(r, False) for r in lignes],
+        "je_cherche": 0,
+        "total": total,
+        "total_catalogue": total_catalogue,
+        "page": page,
+        "pages": max(1, -(-total // par_page)),
+        "suggestions": [],
+        "signalees": 0,
+        "a_verifier": 0,
+    }
+
+
+@app.get("/public/wiki/{ean}/photo")
+@app.get("/api/public/wiki/{ean}/photo")
+def wiki_photo_publique(ean: str, cx: psycopg.Connection = Depends(connexion)) -> Response:
+    """Photo publique uniquement si la fiche est visible dans le catalogue."""
+    with cx.transaction():
+        r = cx.execute("SELECT photo FROM wiki WHERE ean = %s AND moderation <> 'refusee'", (ean,)).fetchone()
+    return _reponse_photo(r["photo"] if r else None)
+
+
 
 @app.middleware("http")
 async def _cache_prive(request: Request, call_next):
