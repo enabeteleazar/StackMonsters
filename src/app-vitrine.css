@@ -166,3 +166,15 @@ body{font-family:var(--sm-font);background:radial-gradient(ellipse at 50% -18%,r
 }
 #root input::placeholder,
 #root textarea::placeholder { color: #899184 !important; opacity: 1; }
+/* Aperçu du fil visiteur : deux publications de démonstration. */
+#root .communaute-fil-demo .communaute-publication-photo{aspect-ratio:4/4.5;padding:18px;background:radial-gradient(ellipse at 50% 70%,rgba(165,239,34,.12),transparent 62%),linear-gradient(145deg,#171d20,#0b0f0d)}
+#root .communaute-fil-demo .communaute-publication-photo img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 16px 18px rgba(0,0,0,.55))}
+#root .communaute-fil-demo .communaute-publication-photo img.communaute-demo-photo-white{filter:grayscale(.82) brightness(1.42) contrast(.9) drop-shadow(0 16px 18px rgba(0,0,0,.55))}
+#root .communaute-fil-demo .communaute-publication-meta{gap:9px}
+#root .communaute-fil-demo .communaute-publication-meta strong{font:700 19px/1.2 var(--sm-font)}
+#root .communaute-fil-demo .communaute-publication-meta time{order:3}
+#root .communaute-fil-demo .communaute-auteur b{font-weight:700}
+#root .communaute-fil-demo .communaute-avatar{width:36px;height:36px;font-weight:800;font-size:15px}
+#root .communaute-fil-demo .communaute-avatar-l{background:linear-gradient(135deg,#a5ef22,#477d18);color:#10150a;border:0}
+#root .communaute-fil-demo .communaute-avatar-m{background:linear-gradient(135deg,#313c4b,#151b23);color:#d8f7c5;border:1px solid rgba(165,239,34,.35)}
+@media(max-width:600px){#root .communaute-fil-demo .communaute-publication-photo{aspect-ratio:4/4.2;padding:14px}}
