@@ -41,7 +41,6 @@ type EtatAcces = 'verification' | 'accueil' | 'connexion' | 'prive' | 'suppressi
 
 export default function App() {
   const [canettes, setCanettes] = useState<Canette[]>([])
-  const [nomUtilisateur, setNomUtilisateur] = useState('')
   const [emailUtilisateur, setEmailUtilisateur] = useState('')
   const [vue, setVue] = useState<Vue>('accueil')
   // Page Nouveautés : statut d'administrateur connu des réglages (réponse du serveur), pour la rubrique Coulisses.
@@ -99,7 +98,6 @@ export default function App() {
     if (sessionExistante) jeton.effacer()
     viderPhotos()
     setRefuse(sessionExistante)
-    setNomUtilisateur('')
     setEmailUtilisateur('')
     setSuppressionPrevueLe(null)
     setEtatAcces('accueil')
@@ -166,7 +164,6 @@ export default function App() {
 
   const apresConnexion = useCallback((email: string, prevueLe: string | null = null) => {
     setEmailUtilisateur(email)
-    setNomUtilisateur(email.split('@', 1)[0])
     setRefuse(false)
     setServiceIndisponible(false)
     if (prevueLe) {
@@ -334,10 +331,6 @@ export default function App() {
     }
   }
 
-  const ajouterSansCode = useCallback(() => {
-    setDepuisScan(false)
-    setEan('LOCAL-' + Date.now().toString(36).toUpperCase())
-  }, [])
   const ouvrirScan = (code: string) => {
     setDepuisScan(true)
     setEan(code)
