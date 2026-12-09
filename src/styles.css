@@ -1098,6 +1098,42 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
   box-shadow:0 0 12px rgba(158,232,24,.4)}
 .filtres-bascules button[aria-pressed="true"] svg{color:#0A0C07}
 
+
+
+/* Collection — panneau de filtres repensé, sans modifier le panneau du Wiki. */
+.collection-alt .filtres-fond{align-items:flex-end;padding:0 10px; background:rgba(0,0,0,.68);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+.collection-alt .filtres-panneau{position:relative;width:100%;max-width:560px;max-height:min(88dvh,820px);border:1px solid rgba(165,239,34,.2);border-bottom:0;border-radius:26px 26px 0 0;
+  background:radial-gradient(ellipse at 85% 0,rgba(165,239,34,.10),transparent 42%),linear-gradient(180deg,#171c16 0%,#090c09 42%);
+  box-shadow:0 -22px 70px rgba(0,0,0,.62);padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+.collection-alt .filtres-panneau:before{content:"";display:block;width:42px;height:4px;margin:10px auto 2px;border-radius:99px;background:rgba(255,255,255,.22)}
+.collection-alt .filtres-tete{padding:12px 20px 14px;border-bottom:1px solid rgba(255,255,255,.07)}
+.collection-alt .filtres-tete h2{font:700 27px/1.1 "Oswald",sans-serif;letter-spacing:.01em;color:#f5f7f0}
+.collection-alt .filtres-fermer{width:40px;height:40px;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:rgba(255,255,255,.045);color:#c4cbbd}
+.collection-alt .filtres-corps{padding:18px 20px 12px;overscroll-behavior:contain}
+.collection-alt .filtres-groupe{margin:0 0 22px;padding:0 0 19px;border-bottom:1px solid rgba(255,255,255,.07)}
+.collection-alt .filtres-groupe:last-child{margin-bottom:4px;padding-bottom:4px;border-bottom:0}
+.collection-alt .filtres-groupe legend{margin:0 0 11px;padding:0;color:#a5ef22;font:700 12px "Oswald",sans-serif;letter-spacing:.13em;text-transform:uppercase}
+.collection-alt .filtres-groupe [role="radiogroup"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.collection-alt .filtres-groupe button{min-width:0;min-height:44px;padding:8px 12px;border:1px solid rgba(255,255,255,.10);border-radius:11px;background:rgba(255,255,255,.035);
+  color:#c8cec2;font:500 13px "Oswald",sans-serif;letter-spacing:.02em;text-transform:none;text-align:left;box-shadow:none;transition:background .16s,border-color .16s,color .16s}
+.collection-alt .filtres-groupe button[aria-checked="true"]{border-color:rgba(165,239,34,.75);background:rgba(165,239,34,.13);color:#c7ff83;box-shadow:inset 3px 0 0 #a5ef22}
+.collection-alt .filtres-bascules{gap:9px}
+.collection-alt .filtres-bascules button{min-height:48px;border-radius:11px;border-color:rgba(255,255,255,.10);background:rgba(255,255,255,.035);color:#dce2d5;font:600 12px "Oswald",sans-serif;letter-spacing:.025em}
+.collection-alt .filtres-bascules button[aria-pressed="true"]{border-color:rgba(165,239,34,.75);background:rgba(165,239,34,.13);color:#c7ff83;box-shadow:inset 3px 0 0 #a5ef22}
+.collection-alt .filtres-actions{grid-template-columns:.8fr 1.5fr;gap:10px;padding:14px 20px 4px;border-top:1px solid rgba(255,255,255,.08);background:linear-gradient(180deg,rgba(9,12,9,.65),#090c09)}
+.collection-alt .filtres-actions .accueil-co-secondaire{min-height:50px;border:1px solid rgba(255,255,255,.14);border-radius:12px;color:#c5ccbf;font:600 12px "Oswald",sans-serif;letter-spacing:.04em}
+.collection-alt .filtres-voir{min-height:50px;border-radius:12px;background:#a5ef22;color:#10160b;font:800 14px "Oswald",sans-serif;letter-spacing:.04em;box-shadow:0 5px 18px rgba(165,239,34,.16)}
+@media(max-width:520px){
+  .collection-alt .filtres-fond{padding:0}
+  .collection-alt .filtres-panneau{max-height:88dvh;border-radius:24px 24px 0 0}
+  .collection-alt .filtres-tete{padding:10px 18px 12px}
+  .collection-alt .filtres-corps{padding:16px 18px 10px}
+  .collection-alt .filtres-groupe{margin-bottom:19px;padding-bottom:17px}
+  .collection-alt .filtres-groupe [role="radiogroup"]{gap:7px}
+  .collection-alt .filtres-groupe button{min-height:42px;padding:7px 10px;font-size:12px}
+  .collection-alt .filtres-actions{padding:12px 18px 2px}
+}
+
 /* ============ échanges : bouton de l'en-tête, notifications, messagerie ============ */
 .entete-echanges{position:relative;margin-left:auto;display:grid;place-items:center;width:46px;height:46px;border-radius:999px;
   border:1.5px solid rgba(158,232,24,.35);background:#0b0d08;color:var(--blanc);cursor:pointer}
