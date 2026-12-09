@@ -185,4 +185,5 @@ export type PublicationCommunaute = {
   ajout: string
   nom_public: string
   photo_version: string
+  aime_count: number
 }
