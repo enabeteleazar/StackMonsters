@@ -263,9 +263,7 @@ const photoEnDataUrl = async (espace: 'wiki' | 'cans', ean: string, version: str
 
 
 async function photoCommunauteLocale(userId: number, ean: string, version: string): Promise<string> {
-  const r = await fetch(`${API_URL}/communaute/${userId}/${encodeURIComponent(ean)}/photo?v=${encodeURIComponent(version)}`, {
-    headers: { Authorization: `Bearer ${jeton.lire()}` },
-  })
+  const r = await fetch(`${API_URL}/communaute/${userId}/${encodeURIComponent(ean)}/photo?v=${encodeURIComponent(version)}`)
   if (r.status === 401) throw new NonAutorise()
   if (!r.ok) throw new ErreurAPI(r.status, 'photo indisponible')
   return URL.createObjectURL(await r.blob())
