@@ -102,7 +102,7 @@ export default function Settings({
   // Partage des doubles (réglage du compte) : null tant que le serveur n'a pas répondu.
   const [partage, setPartage] = useState<boolean | null>(null)
   const [partageOccupe, setPartageOccupe] = useState(false)
-  const [partagePhotos, setPartagePhotos] = useState(false)
+  const [partagePhotos, setPartagePhotos] = useState(true)
   const [nomPublic, setNomPublic] = useState('')
   const [communauteOccupe, setCommunauteOccupe] = useState(false)
   // Une seule requête (P-F-02) : /auth/moi donne le partage des doubles, le statut de propriétaire, la version du
@@ -113,7 +113,7 @@ export default function Settings({
       .moi()
       .then((m) => {
         setPartage(m.partage_doubles ?? true)
-        setPartagePhotos(m.partage_photos ?? false)
+        setPartagePhotos(m.partage_photos ?? true)
         setNomPublic(m.nom_public ?? '')
         setProprietaire(m.proprietaire ?? null)
         setSante(m.version !== undefined && m.references !== undefined
@@ -306,7 +306,7 @@ export default function Settings({
               Partager mes photos dans le fil
               <span className="reglages-bascule-etat">{partagePhotos ? 'Activé' : 'Désactivé'}</span>
             </button>
-            <p className="reglages-aide">Désactivé par défaut. Si tu l’actives, les photos prises dans ta collection, ton pseudonyme et leur date d’ajout seront visibles par les membres connectés. Tu peux arrêter le partage à tout moment.</p>
+            <p className="reglages-aide">Activé par défaut pour tous les comptes. Les photos personnelles de ta collection, ton pseudonyme et leur date d’ajout sont visibles par les membres connectés. Tu peux désactiver le partage à tout moment.</p>
             <button className="accueil-co-secondaire reglages-enregistrer" disabled={communauteOccupe} onClick={() => void enregistrerPreferencesCommunaute()}>
               {communauteOccupe ? 'Enregistrement…' : 'Enregistrer les préférences'}
             </button>
