@@ -150,6 +150,8 @@ export const api = {
     requete<{
       email: string
       partage_doubles?: boolean
+      partage_photos?: boolean
+      nom_public?: string
       suppression_prevue_le?: string | null
       /** P-F-02 : ce que les Réglages affichent, sans /health ni /stats. */
       proprietaire?: boolean
@@ -159,6 +161,8 @@ export const api = {
   /** Réglage du compte : partager ou non ses doubles (interrupteur général). */
   reglerPartageDoubles: (actif: boolean) =>
     requete<{ partage_doubles: boolean }>('/auth/partage-doubles', { method: 'PATCH', body: JSON.stringify({ echange: actif }) }),
+  reglerCommunaute: (partage_photos: boolean, nom_public: string) =>
+    requete<{ partage_photos: boolean; nom_public: string }>('/auth/communaute', { method: 'PATCH', body: JSON.stringify({ partage_photos, nom_public }) }),
   deconnexion: () => requete<void>('/auth/deconnexion', { method: 'POST' }),
   /** Révoque toutes les sessions du compte (tous les appareils), celle-ci comprise. */
   deconnexionPartout: () => requete<void>('/auth/deconnexion-partout', { method: 'POST' }),
