@@ -79,3 +79,43 @@
 .fiche-lecture-seule select {
   display: none !important;
 }
+
+
+/* En-tête collection — inspiration Wiki Monster */
+.collection-alt-hero{min-height:218px;padding:30px clamp(20px,4vw,42px);border-radius:20px;background:radial-gradient(ellipse at 82% 55%,rgba(125,243,59,.22),transparent 38%),linear-gradient(112deg,#151923 0%,#10151a 58%,#14200f 100%)}
+.collection-alt-hero-copy{max-width:72%}
+.collection-alt-hero h1{font-size:clamp(38px,5vw,58px);letter-spacing:-.8px}
+.collection-alt-hero h1 em{color:#a5ef22}
+.collection-alt-hero p{max-width:430px;color:#d4d8d1;font-size:15px}
+.collection-alt-total{gap:12px;margin-top:18px}
+.collection-alt-total strong{font-size:32px;color:#a5ef22}
+.collection-alt-total span{max-width:150px;line-height:1.35}
+.collection-alt-hero-mark{right:7%;width:155px;height:155px;opacity:.16}
+.collection-alt-actions{position:absolute;z-index:2;right:18px;top:16px;gap:7px}
+.collection-alt-actions button{width:39px;height:39px;background:rgba(9,13,16,.72);backdrop-filter:blur(8px)}
+.collection-alt-quick-filters{display:flex;gap:9px;overflow-x:auto;overscroll-behavior-x:contain;margin:16px 0 18px;padding:2px 1px 5px;scrollbar-width:none}
+.collection-alt-quick-filters::-webkit-scrollbar{display:none}
+.collection-alt-quick-filters button{flex:0 0 auto;min-height:40px;padding:8px 17px;border:1px solid rgba(255,255,255,.08);border-radius:999px;background:#1b1e27;color:#e5e8ed;font:600 13px "Oswald",sans-serif;white-space:nowrap}
+.collection-alt-quick-filters button.is-active{border-color:#a5ef22;background:#a5ef22;color:#10150a;box-shadow:0 0 20px rgba(165,239,34,.16)}
+.collection-alt-results-head h2{font-size:27px}
+@media(max-width:700px){
+  .collection-alt-hero{min-height:204px;padding:27px 20px;border-radius:17px}
+  .collection-alt-hero-copy{max-width:78%}
+  .collection-alt-hero h1{font-size:43px}
+  .collection-alt-hero p{font-size:13px;max-width:280px}
+  .collection-alt-hero-mark{right:2%;width:125px;height:125px}
+  .collection-alt-actions{right:12px;top:12px}
+  .collection-alt-actions button{width:35px;height:35px}
+  .collection-alt-quick-filters{gap:7px;margin:13px 0 16px}
+  .collection-alt-quick-filters button{min-height:38px;padding:7px 14px;font-size:12px}
+}
+@media(max-width:520px){
+  .collection-alt-hero{min-height:190px;padding:25px 16px}
+  .collection-alt-hero-copy{max-width:82%}
+  .collection-alt-hero h1{font-size:39px}
+  .collection-alt-total{margin-top:14px}
+  .collection-alt-total strong{font-size:28px}
+  .collection-alt-hero-mark{right:-2%;width:110px;height:110px;opacity:.13}
+  .collection-alt-actions{right:9px;top:9px;gap:5px}
+  .collection-alt-actions button{width:32px;height:32px}
+}
