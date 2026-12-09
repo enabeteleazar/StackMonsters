@@ -1,8 +1,8 @@
 /* Communauté : bloc photo encadré, même traitement visuel que les cartes Collection. */
 #root .communaute-publication-photo{
-  width:calc(100% - 32px);
+  width:100%;
   aspect-ratio:1/1;
-  margin:0 16px 16px;
+  margin:0 0 16px;
   padding:12px;
   display:grid;
   place-items:center;
@@ -50,6 +50,6 @@
   background:transparent;
 }
 @media(max-width:600px){
-  #root .communaute-publication-photo{width:calc(100% - 24px);margin:0 12px 12px;padding:10px;border-radius:14px}
+  #root .communaute-publication-photo{width:100%;margin:0 0 12px;padding:10px;border-radius:14px}
   #root .communaute-fil-demo .communaute-publication-photo{padding:10px}
 }
