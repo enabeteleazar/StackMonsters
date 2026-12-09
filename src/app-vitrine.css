@@ -1,29 +1,55 @@
-/* Communauté : publications immersives, photo bord à bord. */
-#root .communaute-page{max-width:none;width:100%;margin:0 auto;padding:10px 0 34px}
-#root .communaute-fil{display:grid;grid-template-columns:minmax(0,1fr);gap:30px}
-#root .communaute-publication{width:100%;min-width:0;overflow:hidden;border:0;border-bottom:1px solid var(--sm-line);border-radius:0;background:#090b0e}
-#root .communaute-publication-meta{padding:14px 20px 16px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 12px}
-#root .communaute-publication-meta .communaute-auteur{grid-column:1;grid-row:1;gap:11px;font-size:17px}
-#root .communaute-publication-meta time{grid-column:2;grid-row:1;color:#9da39a;font-size:13px;text-align:right}
-#root .communaute-publication-meta strong{grid-column:1/-1;grid-row:2;font-size:21px;font-weight:600;margin-top:8px}
-#root .communaute-avatar{width:42px;height:42px;flex:0 0 42px;font-size:16px}
-#root .communaute-publication-photo{width:100%;aspect-ratio:1/1;padding:0;margin:0;background:#090b0e;display:block;overflow:hidden}
-#root .communaute-publication-photo img{width:100%;height:100%;display:block;object-fit:cover}
-#root .communaute-photo-attente{width:100%;height:100%;min-height:260px;display:grid;place-items:center}
-#root .communaute-fil-demo .communaute-publication-photo{aspect-ratio:1/1;padding:0;background:#0d1113}
-#root .communaute-fil-demo .communaute-publication-photo img{width:100%;height:100%;object-fit:cover}
-#root .communaute-fil-demo .communaute-publication-meta{gap:7px 12px}
-#root .communaute-fil-demo .communaute-publication-meta strong{font:600 21px/1.2 var(--sm-font);margin-top:8px}
-#root .communaute-fil-demo .communaute-auteur b{font-weight:700}
-#root .communaute-fil-demo .communaute-avatar{width:42px;height:42px;font-weight:800;font-size:16px}
-#root .communaute-fil-demo .communaute-publication-photo-vide .photo-wiki{width:100%;height:100%;display:grid;place-items:center;padding:0}
-#root .communaute-fil-demo .communaute-publication-photo-vide .ph-vide{width:100%;height:100%;min-height:0;display:flex;align-items:center;justify-content:center;background:transparent;color:#89918a}
+/* Communauté : bloc photo encadré, même traitement visuel que les cartes Collection. */
+#root .communaute-publication-photo{
+  width:calc(100% - 32px);
+  aspect-ratio:1/1;
+  margin:0 16px 16px;
+  padding:12px;
+  display:grid;
+  place-items:center;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:16px;
+  background:radial-gradient(ellipse at 50% 70%,rgba(125,243,59,.12),transparent 60%),linear-gradient(150deg,#292c37,#171922);
+  box-sizing:border-box;
+}
+#root .communaute-publication-photo img{
+  width:100%;
+  height:100%;
+  display:block;
+  object-fit:cover;
+  border-radius:10px;
+}
+#root .communaute-photo-attente{
+  width:100%;
+  height:100%;
+  min-height:0;
+  display:grid;
+  place-items:center;
+  color:#8e949f;
+}
+#root .communaute-fil-demo .communaute-publication-photo{
+  aspect-ratio:1/1;
+  padding:12px;
+  background:radial-gradient(ellipse at 50% 70%,rgba(125,243,59,.12),transparent 60%),linear-gradient(150deg,#292c37,#171922);
+}
+#root .communaute-fil-demo .communaute-publication-photo-vide .photo-wiki{
+  width:100%;
+  height:100%;
+  display:grid;
+  place-items:center;
+  padding:0;
+}
+#root .communaute-fil-demo .communaute-publication-photo-vide .ph-vide{
+  width:100%;
+  height:100%;
+  min-height:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color:#8e949f;
+  background:transparent;
+}
 @media(max-width:600px){
- #root main:not(.app-public-content){padding-left:0;padding-right:0}
- #root .communaute-page{padding-top:0}
- #root .communaute-entete{padding:16px 16px 20px;margin:0 0 10px}
- #root .communaute-fil{gap:24px}
- #root .communaute-publication-meta{padding:14px 16px 15px}
- #root .communaute-publication-photo{aspect-ratio:1/1}
- #root .communaute-fil-demo .communaute-publication-photo{aspect-ratio:1/1;padding:0}
+  #root .communaute-publication-photo{width:calc(100% - 24px);margin:0 12px 12px;padding:10px;border-radius:14px}
+  #root .communaute-fil-demo .communaute-publication-photo{padding:10px}
 }
