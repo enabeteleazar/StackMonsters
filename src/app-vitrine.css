@@ -53,3 +53,31 @@
   #root .communaute-publication-photo{width:100%;margin:0 0 12px;padding:10px;border-radius:14px}
   #root .communaute-fil-demo .communaute-publication-photo{padding:10px}
 }
+
+/* Correctif mobile : empêcher le fil et ses photos de dépasser la largeur visible. */
+#root .communaute-page,
+#root .communaute-fil,
+#root .communaute-publication{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+#root .communaute-page{
+  overflow-x:clip;
+}
+#root .communaute-publication-photo{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  margin-left:0;
+  margin-right:0;
+  box-sizing:border-box;
+}
+#root .communaute-publication-photo img{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  object-fit:cover;
+  box-sizing:border-box;
+}
