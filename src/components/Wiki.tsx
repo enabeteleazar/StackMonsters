@@ -11,6 +11,7 @@ import PropositionWiki from './PropositionWiki'
 
 type Props = {
   surNonAutorise: () => void
+  visiteur?: boolean
 }
 
 type TypeCode = 'reel' | 'genere' | 'autre'
@@ -31,7 +32,7 @@ function typeCode(ean: string): TypeCode {
  * Catalogue global : toutes les canettes répertoriées, tous comptes confondus. La recherche, les filtres,
  * le tri et la pagination se font côté serveur (le catalogue peut compter beaucoup de fiches).
  */
-function Wiki({ surNonAutorise }: Props) {
+function Wiki({ surNonAutorise, visiteur = false }: Props) {
   const [resultat, setResultat] = useState<ResultatRechercheWiki | null>(null)
   const [fiches, setFiches] = useState<Fiche[]>([])
   const [erreur, setErreur] = useState(false)
@@ -105,7 +106,7 @@ function Wiki({ surNonAutorise }: Props) {
         if (numero === requeteEnCours.current) setChargement(false)
       }
     },
-    [qEnvoyee, gamme, region, variante, tri, signaleesSeules, aVerifierSeules, jeChercheSeules, doublesSeules, surNonAutorise],
+    [qEnvoyee, gamme, region, variante, tri, signaleesSeules, aVerifierSeules, jeChercheSeules, doublesSeules, surNonAutorise, visiteur],
   )
 
   useEffect(() => {
@@ -232,7 +233,7 @@ function Wiki({ surNonAutorise }: Props) {
                 {fiches.map((f) => (
                   <button key={f.ean} className="carte-wiki wiki-carte" onClick={() => setOuverte(f.ean)}>
                     <span className="wiki-photo">
-                      <PhotoWiki ean={f.ean} version={f.photo} />
+                      <PhotoWiki ean={f.ean} version={f.photo} publique={visiteur} />
                       {f.status === 'Nouveauté' && <span className="bandeau-nouveaute">Nouveauté</span>}
                       {peutEditer && f.moderation === 'en_attente' && <span className="badge-moderation">À vérifier</span>}
                       {peutEditer && f.moderation === 'refusee' && <span className="badge-moderation refusee">Refusée</span>}
@@ -306,9 +307,9 @@ function Wiki({ surNonAutorise }: Props) {
       </div>
 
       {/* Proposer une canette : bouton rond flottant, au-dessus de la barre de navigation. */}
-      <button className="wiki-fab" aria-label="Proposer une canette" title="Proposer une canette" onClick={() => setPropositionOuverte(true)}>
+      {!visiteur && <button className="wiki-fab" aria-label="Proposer une canette" title="Proposer une canette" onClick={() => setPropositionOuverte(true)}>
         <Plus size={26} />
-      </button>
+      </button>}
 
       {filtresOuverts && (
         <FiltresWiki
@@ -343,7 +344,7 @@ function Wiki({ surNonAutorise }: Props) {
         />
       )}
 
-      {fiche && (
+      {fiche && !visiteur && (
         <FicheWiki
           fiche={fiche}
           peutEditer={peutEditer}
