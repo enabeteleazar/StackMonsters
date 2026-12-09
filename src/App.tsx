@@ -378,7 +378,7 @@ export default function App() {
         </header>
         <main className="large">
           {vue === 'accueil' && <Communaute surNonAutorise={() => setVisiteur(false)} />}
-          {vue === 'collec' && <Collection canettes={[]} surOuvrir={() => {}} surNonAutorise={() => {}} />}
+          {vue === 'collec' && <Collection canettes={[]} surOuvrir={() => {}} surNonAutorise={() => {}} visiteur />}
           {vue === 'wiki' && <Wiki surNonAutorise={() => setVisiteur(false)} visiteur />}
         </main>
         <nav className="nav-bas">
