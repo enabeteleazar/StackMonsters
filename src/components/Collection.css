@@ -68,7 +68,7 @@
 .collection-alt-actions button.is-active svg{fill:currentColor}
 @media(hover:hover){.collection-alt-actions button:hover:not(.is-active){color:#a5ef22}}
 .collection-alt-actions button>i{position:absolute;right:-4px;top:-5px;min-width:16px;height:16px;padding:0 4px;display:grid;place-items:center;border-radius:20px;background:#7df33b;color:#10150c;font:700 9px "Oswald",sans-serif}
-.collection-alt-tools{margin:0 0 20px;animation:collection-search-in .16s ease-out}
+.collection-alt-tools{margin:12px 0 20px;animation:collection-search-in .16s ease-out}
 @keyframes collection-search-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
 .collection-alt-results-head{margin-top:0}
 @media(max-width:520px){.collection-alt-heading{margin:0 0 18px}.collection-alt-heading h1{font-size:34px}.collection-alt-heading p{font-size:11px}.collection-alt-actions{gap:6px}.collection-alt-actions button{width:38px;height:38px}.collection-alt-tools{margin-bottom:17px}}
