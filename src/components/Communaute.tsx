@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ImageOff, RefreshCw, Users } from 'lucide-react'
+import { RefreshCw, Users } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import type { PublicationCommunaute } from '../types'
+import PhotoWiki from './PhotoWiki'
 
 function PhotoPublication({ publication }: { publication: PublicationCommunaute }) {
   const [url, setUrl] = useState<string | null>(null)
@@ -21,15 +22,15 @@ function PhotoPublication({ publication }: { publication: PublicationCommunaute 
     }
   }, [publication.user_id, publication.ean, publication.photo_version])
   return url ? <img src={url} alt={publication.nom ? `Photo de ${publication.nom}` : 'Photo partagée'} loading="lazy" /> : (
-    <div className="communaute-photo-attente"><ImageOff size={28} /></div>
+    <div className="communaute-photo-attente" />
   )
 }
 
 type Props = { surNonAutorise: () => void; visiteur?: boolean }
 
 const PUBLICATIONS_DEMO = [
-  { id: 'demo-1', avatar: 'L', pseudo: 'LimeCollector', nom: 'Monster Ultra White', date: '2026-12-08T18:42:00.000Z' },
-  { id: 'demo-2', avatar: 'M', pseudo: 'MonsterAddict', nom: 'Monster Original', date: '2026-12-07T14:16:00.000Z' },
+  { id: 'demo-1', avatar: 'L', pseudo: 'LimeCollector', nom: 'Monster Ultra White', ean: '5060166690512', date: '2026-12-08T18:42:00.000Z' },
+  { id: 'demo-2', avatar: 'M', pseudo: 'MonsterAddict', nom: 'Monster Original', ean: '5060166690000', date: '2026-12-07T14:16:00.000Z' },
 ]
 
 function EntetePublication({ avatar, pseudo, date, nom, demo = false }: { avatar: string; pseudo: string; date: string; nom: string; demo?: boolean }) {
@@ -91,7 +92,9 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
         {visiteur && PUBLICATIONS_DEMO.map((p) => (
           <article className="communaute-publication" key={p.id}>
             <EntetePublication avatar={p.avatar} pseudo={p.pseudo} date={p.date} nom={p.nom} demo />
-            <div className="communaute-publication-photo communaute-publication-photo-vide" aria-label="Aperçu de la photo de publication" />
+            <div className="communaute-publication-photo communaute-publication-photo-vide">
+              <PhotoWiki source="collection" ean={p.ean} version={null} taille={28} />
+            </div>
           </article>
         ))}
         {!visiteur && publications.map((p) => (
