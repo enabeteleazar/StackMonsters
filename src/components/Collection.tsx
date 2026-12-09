@@ -109,11 +109,6 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
   }
   const filtresActifs = !!(mots.length || gamme || region || variante || tri !== 'recent')
   const affichees = onglet === 'possedees' ? vues : rechercheesVues
-  const gammesDisponibles = useMemo(() => {
-    const source = onglet === 'possedees' ? canettesAffichees : (cherchees ?? [])
-    return [...new Set(source.map((c) => c.categorie).filter(Boolean))].sort((a, b) => libelleGamme(a).localeCompare(libelleGamme(b)))
-  }, [canettesAffichees, cherchees, onglet])
-
   return (
     <section className="collec collection-alt">
       <div className="collection-alt-inner">
@@ -142,13 +137,6 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
             </button>
           </div>
         </section>
-
-        <div className="collection-alt-quick-filters" aria-label="Filtres rapides par gamme">
-          <button type="button" className={!gamme ? 'is-active' : ''} aria-pressed={!gamme} onClick={() => setGamme('')}>Toutes</button>
-          {gammesDisponibles.map((g) => (
-            <button type="button" key={g} className={gamme === g ? 'is-active' : ''} aria-pressed={gamme === g} onClick={() => setGamme(gamme === g ? '' : g)}>{libelleGamme(g)}</button>
-          ))}
-        </div>
 
         {rechercheOuverte && (
           <div className="collection-alt-tools">
