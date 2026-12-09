@@ -897,7 +897,9 @@ def verification(v: Verification, request: Request) -> dict:
         # Nouveau compte : le message d'accueil (#34) lui reste à montrer.
         u = cx.execute("INSERT INTO users (email, cree, accueil_vu) VALUES (%s, %s, false) "
                        "ON CONFLICT (email) DO NOTHING RETURNING id", (email, now)).fetchone()
-        if u:  # premier passage : le propriétaire récupère la collection historique
+        if u:
+            # Pseudonyme neutre généré automatiquement : aucune adresse e-mail n'est exposée dans la communauté.
+            cx.execute("UPDATE users SET nom_public = 'Collectionneur ' || id::text WHERE id = %s", (u["id"],))
             if _est_proprietaire(email):
                 cx.execute(
                     f"INSERT INTO collection (user_id, {COLONNES}, maj) SELECT %s, {COLONNES}, maj FROM canettes ON CONFLICT DO NOTHING",
