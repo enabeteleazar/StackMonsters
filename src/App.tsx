@@ -377,9 +377,9 @@ export default function App() {
           </div>
         </header>
         <main className="large">
-          {vue === 'accueil' && <Communaute surNonAutorise={() => setVisiteur(false)} visiteur />}
-          {vue === 'collec' && <Collection canettes={[]} surOuvrir={() => {}} surNonAutorise={() => {}} visiteur />}
-          {vue === 'wiki' && <Wiki surNonAutorise={() => setVisiteur(false)} visiteur />}
+          {vue === 'accueil' && <Communaute surNonAutorise={() => ouvrirAcces('inscription')} visiteur />}
+          {vue === 'collec' && <Collection canettes={[]} surOuvrir={() => ouvrirAcces('inscription')} surNonAutorise={() => ouvrirAcces('inscription')} visiteur />}
+          {vue === 'wiki' && <Wiki surNonAutorise={() => ouvrirAcces('inscription')} visiteur />}
         </main>
         <nav className="nav-bas">
           <button aria-current={vue === "accueil"} onClick={() => setVue("accueil")}><Home size={19} />Communauté</button>
