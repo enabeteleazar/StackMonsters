@@ -88,3 +88,81 @@ body{font-family:var(--sm-font);background:radial-gradient(ellipse at 50% -18%,r
 #root .reglages-enregistrer{justify-content:center;border:1px solid rgba(165,239,34,.35);color:var(--sm-green)}
 #root .reglages-succes{font-size:12px;color:var(--sm-green)}
 @media(max-width:600px){#root .communaute-fil{grid-template-columns:1fr;gap:14px}#root .communaute-publication-photo{aspect-ratio:4/4.2}#root .communaute-entete{align-items:center}}
+
+/* Harmonisation globale des contrôles — mêmes codes visuels que la vitrine. */
+#root button:not(.nav-bas button):not(.collection-alt-card):not(.collection-alt-actions button):not(.collection-alt-quick-filters button):not(.collection-alt-active-filters button):not(.collection-alt-filter):not(.communaute-refresh):not(.entete-echanges):not(.nav-scan-rond) {
+  min-height: 40px;
+  padding: 9px 16px;
+  border: 1px solid #444c3f;
+  border-radius: 8px;
+  background: #111510;
+  color: #edf0e9;
+  font-family: var(--sm-font);
+  font-weight: 600;
+  transition: transform .18s ease, border-color .18s ease, background .18s ease, color .18s ease;
+}
+#root button:not(.nav-bas button):not(.collection-alt-card):not(.collection-alt-actions button):not(.collection-alt-quick-filters button):not(.collection-alt-active-filters button):not(.collection-alt-filter):not(.communaute-refresh):not(.entete-echanges):not(.nav-scan-rond):hover {
+  border-color: var(--sm-green);
+  color: var(--sm-green);
+}
+#root button.btn-primaire,
+#root button.app-public-primary,
+#root button.accueil-public-cta,
+#root a.sv-primary,
+#root a.sv-app-button {
+  border: 1px solid var(--sm-green);
+  border-radius: 8px;
+  background: var(--sm-green);
+  color: #11170b;
+  font-weight: 800;
+}
+#root button.btn-primaire:hover,
+#root button.app-public-primary:hover,
+#root button.accueil-public-cta:hover,
+#root a.sv-primary:hover,
+#root a.sv-app-button:hover {
+  background: #b9f94a;
+  border-color: #b9f94a;
+  color: #11170b;
+  filter: none;
+  transform: translateY(-1px);
+}
+#root button.btn-fantome,
+#root button.app-public-secondary,
+#root button.accueil-public-cta-secondaire,
+#root a.sv-secondary {
+  border: 1px solid #444c3f;
+  border-radius: 8px;
+  background: transparent;
+  color: #edf0e9;
+}
+#root button.btn-fantome:hover,
+#root button.app-public-secondary:hover,
+#root button.accueil-public-cta-secondaire:hover,
+#root a.sv-secondary:hover {
+  border-color: var(--sm-green);
+  background: rgba(165,239,34,.06);
+  color: var(--sm-green);
+}
+#root input:not(.collection-alt-search input),
+#root select,
+#root textarea {
+  min-height: 44px;
+  padding: 11px 13px;
+  border: 1px solid #444c3f !important;
+  border-radius: 8px !important;
+  background: #111510 !important;
+  color: #f5f7f0 !important;
+  font-family: var(--sm-font);
+  box-shadow: none;
+}
+#root input:not(.collection-alt-search input):focus,
+#root select:focus,
+#root textarea:focus {
+  border-color: var(--sm-green) !important;
+  outline: 2px solid rgba(165,239,34,.16);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px rgba(165,239,34,.10);
+}
+#root input::placeholder,
+#root textarea::placeholder { color: #899184 !important; opacity: 1; }
