@@ -1,0 +1,53 @@
+/* Collection personnelle — déclinaison de l'univers Wiki Monster */
+.collection-alt{position:relative;isolation:isolate;color:#f5f6fa;padding:8px 0 34px}
+.collection-alt:before{content:"";position:absolute;z-index:-1;inset:-20px -18px 0;background:radial-gradient(ellipse at 75% 0,rgba(102,184,48,.13),transparent 38%),linear-gradient(180deg,#0b0d12 0%,#090a0f 65%);pointer-events:none}
+.collection-alt-inner{width:100%;max-width:1160px;margin:0 auto}
+.collection-alt-hero{position:relative;min-height:210px;overflow:hidden;display:flex;align-items:center;justify-content:space-between;padding:28px clamp(22px,4vw,48px);border:1px solid rgba(255,255,255,.08);border-radius:20px;background:radial-gradient(ellipse at 82% 45%,rgba(88,166,45,.26),transparent 42%),linear-gradient(110deg,#151923 0%,#111710 70%,#111b0e 100%)}
+.collection-alt-hero-copy{position:relative;z-index:1;max-width:660px}
+.collection-alt-eyebrow{display:block;color:#a0a5b0;font-size:10px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase}
+.collection-alt-hero h1{margin:12px 0 7px;font:800 clamp(38px,5vw,62px)/.98 "Oswald",sans-serif;letter-spacing:-.7px}
+.collection-alt-hero h1 em{font-style:normal;color:#7df33b}
+.collection-alt-hero p{margin:0;color:#d0d2d7;font:500 15px/1.5 "Oswald",sans-serif}
+.collection-alt-total{display:flex;align-items:center;gap:11px;margin-top:20px}
+.collection-alt-total strong{font:800 30px/1 "Oswald",sans-serif;color:#7df33b}
+.collection-alt-total span{color:#c4c7ce;font-size:10px;font-weight:700;letter-spacing:1.2px}
+.collection-alt-hero-mark{position:absolute;right:7%;top:50%;width:145px;height:145px;transform:translateY(-50%);display:grid;place-items:center;opacity:.22;filter:drop-shadow(0 0 28px rgba(125,243,59,.55))}
+.collection-alt-hero-mark img{width:100%;height:100%;object-fit:contain}
+.collection-alt-tabs{display:flex;gap:8px;margin:18px 0 14px;padding:5px;border:1px solid rgba(255,255,255,.07);border-radius:999px;background:#171922}
+.collection-alt-tabs button{min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:1;padding:8px 14px;border:1px solid transparent;border-radius:999px;color:#c7c9d1;font:600 13px "Oswald",sans-serif}
+.collection-alt-tabs button[aria-selected="true"]{background:#7df33b;color:#0b1008;font-weight:800;box-shadow:0 0 22px rgba(125,243,59,.14)}
+.collection-alt-tabs button b{min-width:21px;padding:2px 6px;border-radius:999px;background:rgba(0,0,0,.15);font-size:11px}
+.collection-alt-tools{display:flex;gap:10px;align-items:center;margin:0 0 24px}
+.collection-alt-search{min-width:0;min-height:54px;display:flex;align-items:center;gap:12px;flex:1;margin:0;padding:0 16px;border:1px solid #444751;border-radius:999px;background:#242630;color:#e6e8ed;box-shadow:inset 0 1px 3px rgba(255,255,255,.04)}
+.collection-alt-search>svg{flex:0 0 auto;color:#e6e8ed}
+.collection-alt-search input{width:100%;min-width:0;padding:0;border:0;border-radius:0;background:transparent;color:#fff;font:500 15px "Oswald",sans-serif;box-shadow:none}
+.collection-alt-search input:focus{border:0;outline:0}
+.collection-alt-search input::placeholder{color:#a7aab4}
+.collection-alt-search button{display:grid;place-items:center;color:#c7c9d0}
+.collection-alt-filter{min-height:52px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 18px;border:1px solid rgba(255,255,255,.08);border-radius:999px;background:#20222c;color:#e5e6eb;font:600 13px "Oswald",sans-serif;white-space:nowrap}
+.collection-alt-filter.is-active{border-color:rgba(125,243,59,.55);color:#9af66b}
+.collection-alt-filter i{width:7px;height:7px;border-radius:50%;background:#7df33b}
+.collection-alt-results-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:0 0 14px}
+.collection-alt-results-head h2{margin:5px 0 0;font:700 27px "Oswald",sans-serif}
+.collection-alt-results-head>span{padding-bottom:4px;color:#9da1ad;font-size:11px}
+.collection-alt-active-filters{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:-3px 0 15px}
+.collection-alt-active-filters>span{color:#999eaa;font-size:10px;text-transform:uppercase;letter-spacing:1px}
+.collection-alt-active-filters button{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid rgba(125,243,59,.25);border-radius:999px;background:rgba(125,243,59,.07);color:#b4f78e;font-size:11px}
+.collection-alt-active-filters button.collection-alt-clear{border-color:transparent;background:transparent;color:#a7aab4;text-decoration:underline}
+.collection-alt-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.collection-alt-card{min-width:0;overflow:hidden;position:relative;display:flex;flex-direction:column;text-align:left;padding:0;border:1px solid rgba(255,255,255,.07);border-radius:16px;background:linear-gradient(145deg,#22242e,#151720);color:#fff;cursor:pointer;transition:transform .2s,border-color .2s,box-shadow .2s}
+.collection-alt-card:hover{transform:translateY(-3px);border-color:rgba(125,243,59,.58);box-shadow:0 12px 30px rgba(0,0,0,.24)}
+.collection-alt-card-art{height:190px;position:relative;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 70%,rgba(125,243,59,.12),transparent 60%),linear-gradient(150deg,#292c37,#171922)}
+.collection-alt-card-art>img,.collection-alt-card-art picture,.collection-alt-card-art .photo-wiki{max-width:100%;max-height:100%;object-fit:contain}
+.collection-alt-card-art .collection-alt-badge{position:absolute;right:10px;top:10px;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 9px;border:1px solid rgba(125,243,59,.65);border-radius:999px;background:rgba(13,20,12,.88);color:#9af66b;font:700 10px "Oswald",sans-serif}
+.collection-alt-card-arrow{position:absolute;right:10px;bottom:10px;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:rgba(8,10,14,.72);color:#f3f5f8}
+.collection-alt-card-info{min-height:88px;display:flex;flex-direction:column;gap:4px;padding:11px 13px 13px}
+.collection-alt-card-info strong{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;font:700 16px/1.18 "Oswald",sans-serif}
+.collection-alt-card-info>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#c5c7ce;font:400 12px "Oswald",sans-serif}
+.collection-alt-card-info small{margin-top:3px;color:#9da1ad;font-size:10px}
+.collection-alt-empty{min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;margin:0;padding:26px 18px;border:1px dashed #414451;border-radius:16px;background:#171922;color:#b9bdc7;text-align:center;font-size:13px}
+.collection-alt-empty svg{color:#7df33b}
+@media(max-width:1000px){.collection-alt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.collection-alt-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.collection-alt-card-art{height:165px}.collection-alt-hero{min-height:190px}.collection-alt-hero-mark{right:3%;width:112px;height:112px}}
+@media(max-width:520px){.collection-alt{padding-top:2px}.collection-alt:before{inset:-12px -18px 0}.collection-alt-hero{min-height:175px;padding:22px 18px;border-radius:15px}.collection-alt-hero-copy{max-width:76%}.collection-alt-hero h1{font-size:42px}.collection-alt-hero p{font-size:12px}.collection-alt-hero-mark{right:-2%;width:105px;height:105px;opacity:.16}.collection-alt-total{margin-top:15px}.collection-alt-total strong{font-size:26px}.collection-alt-tabs{margin:13px 0 11px}.collection-alt-tabs button{min-height:39px;padding:7px 8px;font-size:11px}.collection-alt-tools{gap:7px;margin-bottom:20px}.collection-alt-search{min-height:49px;gap:9px;padding:0 12px}.collection-alt-search input{font-size:13px}.collection-alt-filter{min-height:48px;padding:0 13px;font-size:12px}.collection-alt-results-head h2{font-size:23px}.collection-alt-card{border-radius:13px}.collection-alt-card-art{height:145px}.collection-alt-card-info{min-height:78px;padding:9px 10px 11px}.collection-alt-card-info strong{font-size:14px}.collection-alt-card-info>span{font-size:10px}.collection-alt-card-info small{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.collection-alt-card{transition:none}}
