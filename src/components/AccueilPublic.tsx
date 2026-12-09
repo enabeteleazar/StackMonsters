@@ -54,28 +54,32 @@ export default function AccueilPublic({
 
         <div className="accueil-public-action app-public-action">
           <div className="accueil-public-actions">
-{!serviceIndisponible && (
-            <>
-              <button className="accueil-public-cta app-public-primary" onClick={surInscription}>
-                <UserPlus size={23} strokeWidth={1.8} />
-                <span className="accueil-public-cta-separateur" aria-hidden="true" />
-                Créer un compte
-                <ArrowRight size={22} />
-              </button>
-              <button className="accueil-public-cta accueil-public-cta-secondaire app-public-secondary" onClick={surConnexion}>
-                <LogIn size={23} strokeWidth={1.8} />
-                <span className="accueil-public-cta-separateur" aria-hidden="true" />
-                Se connecter
-                <ArrowRight size={22} />
-              </button>
-            </>
+            {!serviceIndisponible && (
+              <>
+                <button className="accueil-public-cta app-public-primary" onClick={surInscription}>
+                  <UserPlus size={23} strokeWidth={1.8} />
+                  <span className="accueil-public-cta-separateur" aria-hidden="true" />
+                  Créer un compte
+                  <ArrowRight size={22} />
+                </button>
+                <button className="accueil-public-cta accueil-public-cta-secondaire app-public-secondary" onClick={surConnexion}>
+                  <LogIn size={23} strokeWidth={1.8} />
+                  <span className="accueil-public-cta-separateur" aria-hidden="true" />
+                  Se connecter
+                  <ArrowRight size={22} />
+                </button>
+              </>
             )}
             <button className="accueil-public-cta accueil-public-cta-secondaire app-public-secondary" onClick={surVisite}>
               <span className="accueil-public-cta-separateur" aria-hidden="true" />
               Continuer en visiteur
               <ArrowRight size={22} />
             </button>
-            <p className="accueil-public-acces-note app-public-note">Découvre StackMonsters sans créer de compte.</p>
+            <p className="accueil-public-acces-note app-public-note">
+              {serviceIndisponible
+                ? 'La visite reste accessible pendant cette interruption.'
+                : 'Découvre StackMonsters sans créer de compte.'}
+            </p>
           </div>
         </div>
 
