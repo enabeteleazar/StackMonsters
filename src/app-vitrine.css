@@ -1,29 +1,3 @@
-/* Communauté : publications immersives, photo bord à bord. */
-#root .communaute-page{max-width:none;width:100%;margin:0 auto;padding:10px 0 34px}
-#root .communaute-fil{display:grid;grid-template-columns:minmax(0,1fr);gap:30px}
-#root .communaute-publication{width:100%;min-width:0;overflow:hidden;border:0;border-bottom:1px solid var(--sm-line);border-radius:0;background:#090b0e}
-#root .communaute-publication-meta{padding:14px 20px 16px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 12px}
-#root .communaute-publication-meta .communaute-auteur{grid-column:1;grid-row:1;gap:11px;font-size:17px}
-#root .communaute-publication-meta time{grid-column:2;grid-row:1;color:#9da39a;font-size:13px;text-align:right}
-#root .communaute-publication-meta strong{grid-column:1/-1;grid-row:2;font-size:21px;font-weight:600;margin-top:8px}
-#root .communaute-avatar{width:42px;height:42px;flex:0 0 42px;font-size:16px}
-#root .communaute-publication-photo{width:100%;aspect-ratio:1/1;padding:0;margin:0;background:#090b0e;display:block;overflow:hidden}
-#root .communaute-publication-photo img{width:100%;height:100%;display:block;object-fit:cover}
-#root .communaute-photo-attente{width:100%;height:100%;min-height:260px;display:grid;place-items:center}
-#root .communaute-fil-demo .communaute-publication-photo{aspect-ratio:1/1;padding:0;background:#090b0e}
-#root .communaute-fil-demo .communaute-publication-photo img{width:100%;height:100%;object-fit:cover;filter:none}
-#root .communaute-fil-demo .communaute-publication-photo img.communaute-demo-photo-white{filter:grayscale(.82) brightness(1.2) contrast(.9)}
-#root .communaute-fil-demo .communaute-publication-meta{gap:7px 12px}
-#root .communaute-fil-demo .communaute-publication-meta strong{font:600 21px/1.2 var(--sm-font);margin-top:8px}
-#root .communaute-fil-demo .communaute-publication-meta time{order:initial}
-#root .communaute-fil-demo .communaute-auteur b{font-weight:700}
-#root .communaute-fil-demo .communaute-avatar{width:42px;height:42px;font-weight:800;font-size:16px}
-@media(max-width:600px){
- #root main:not(.app-public-content){padding-left:0;padding-right:0}
- #root .communaute-page{padding-top:0}
- #root .communaute-entete{padding:16px 16px 20px;margin:0 0 10px}
- #root .communaute-fil{gap:24px}
- #root .communaute-publication-meta{padding:14px 16px 15px}
- #root .communaute-publication-photo{aspect-ratio:1/1}
- #root .communaute-fil-demo .communaute-publication-photo{aspect-ratio:1/1;padding:0}
-}
+/* Publications de démonstration : emplacement photo vide, sans canette fictive. */
+#root .communaute-fil-demo .communaute-publication-photo-vide{aspect-ratio:1/1;padding:0;background:#0d1113}
+#root .communaute-fil-demo .communaute-publication-photo-vide::before{content:none}
