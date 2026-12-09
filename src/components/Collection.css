@@ -64,7 +64,9 @@
 .collection-alt-heading p{margin:6px 0 0;color:#aeb2bc;font:400 12px "Oswald",sans-serif}
 .collection-alt-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .collection-alt-actions button{position:relative;width:42px;height:42px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.1);border-radius:50%;background:#1b1e27;color:#e5e8ed;transition:background .15s,border-color .15s,color .15s}
-.collection-alt-actions button:hover,.collection-alt-actions button.is-active{border-color:rgba(125,243,59,.55);background:rgba(125,243,59,.12);color:#8cf34f}
+.collection-alt-actions button.is-active{border-color:rgba(125,243,59,.55);background:rgba(125,243,59,.12);color:#8cf34f}
+.collection-alt-actions button.is-active svg{fill:currentColor}
+@media(hover:hover){.collection-alt-actions button:hover:not(.is-active){border-color:rgba(255,255,255,.2);background:#252a32;color:#fff}}
 .collection-alt-actions button>i{position:absolute;right:-4px;top:-5px;min-width:16px;height:16px;padding:0 4px;display:grid;place-items:center;border-radius:20px;background:#7df33b;color:#10150c;font:700 9px "Oswald",sans-serif}
 .collection-alt-tools{margin:0 0 20px;animation:collection-search-in .16s ease-out}
 @keyframes collection-search-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
