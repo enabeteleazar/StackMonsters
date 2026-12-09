@@ -101,6 +101,7 @@ export const api = {
   basculerLikeCommunaute: (userId: number, ean: string) =>
     requete<{ aime: boolean; aime_count: number }>(`/communaute/${userId}/${encodeURIComponent(ean)}/like`, { method: 'POST' }),
   communautePhoto: (userId: number, ean: string, version: string) => photoCommunauteLocale(userId, ean, version),
+  communautePhotoBlob: (userId: number, ean: string, version: string) => photoCommunauteBlob(userId, ean, version),
   /** Échanges : notifications de mise en relation et conversations ouvertes (repère aussi les nouvelles paires). */
   echanges: () => requete<EtatEchanges>('/echanges'),
   /** « Échange » : demande (chercheur) ou acceptation (possesseur). */
@@ -270,11 +271,15 @@ const photoEnDataUrl = async (espace: 'wiki' | 'cans', ean: string, version: str
   blobEnDataUrl(await photoBlob(espace, ean, version))
 
 
-async function photoCommunauteLocale(userId: number, ean: string, version: string): Promise<string> {
+async function photoCommunauteBlob(userId: number, ean: string, version: string): Promise<Blob> {
   const r = await fetch(`${API_URL}/public/communaute/${userId}/${encodeURIComponent(ean)}/photo?v=${encodeURIComponent(version)}`)
   if (r.status === 401) throw new NonAutorise()
   if (!r.ok) throw new ErreurAPI(r.status, 'photo indisponible')
-  return URL.createObjectURL(await r.blob())
+  return r.blob()
+}
+
+async function photoCommunauteLocale(userId: number, ean: string, version: string): Promise<string> {
+  return URL.createObjectURL(await photoCommunauteBlob(userId, ean, version))
 }
 
 async function photoPubliqueLocale(ean: string, version: string): Promise<string> {
