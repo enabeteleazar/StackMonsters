@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronRight, Heart, PackageSearch, Search, SlidersHorizontal, X } from 'lucide-react'
+import { ChevronRight, Heart, PackageSearch, Search, SearchCheck, SlidersHorizontal, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import type { Canette, FicheWiki as Fiche } from '../types'
 import { sansAccents } from '../categories'
@@ -92,7 +92,6 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   }
   const filtresActifs = !!(mots.length || gamme || region || variante || tri !== 'recent')
   const affichees = onglet === 'possedees' ? vues : rechercheesVues
-  const nombre = onglet === 'possedees' ? canettes.length : (cherchees?.length ?? 0)
 
   return (
     <section className="collec collection-alt">
