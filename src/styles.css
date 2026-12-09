@@ -1558,3 +1558,10 @@ body:has(.attente-session) header .accueil-public-marque{width:34px;height:34px;
 }
 
 .communaute-partage-erreur{margin:8px 4px 2px;color:#ffb4a8;font-size:12px;line-height:1.45}
+
+
+/* Accessibilité du panneau de filtres : focus visible et commandes clavier. */
+.filtres-panneau :focus-visible{outline:2px solid var(--acide);outline-offset:3px}
+.filtres-panneau button[role="radio"]:focus-visible,.filtres-panneau button:focus-visible{border-radius:8px}
+.filtres-panneau:focus{outline:none}
+.collection-alt-actions button:focus-visible{outline:2px solid #7df33b;outline-offset:4px}
