@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, Heart, PackageSearch, Search, SearchCheck, SlidersHorizontal, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import type { Canette, FicheWiki as Fiche } from '../types'
@@ -59,6 +59,7 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
   const [rechercheOuverte, setRechercheOuverte] = useState(false)
   const [onglet, setOnglet] = useState<Onglet>('possedees')
   const [recherchees, setRecherchees] = useState<Fiche[] | null>(null)
+  const chargementRechercheesLance = useRef(false)
   const [erreurRecherchees, setErreurRecherchees] = useState(false)
   const [ouverte, setOuverte] = useState<string | null>(null)
 
@@ -79,8 +80,10 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
   }, [surNonAutorise])
 
   useEffect(() => {
-    if (!visiteur) void chargerRecherchees()
-  }, [chargerRecherchees, canettes.length, visiteur])
+    if (visiteur || chargementRechercheesLance.current) return
+    chargementRechercheesLance.current = true
+    void chargerRecherchees()
+  }, [chargerRecherchees, visiteur])
 
   const fermer = useCallback(() => setOuverte(null), [])
   const ficheOuverte = ouverte ? (recherchees?.find((f) => f.ean === ouverte) ?? null) : null
@@ -108,6 +111,7 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
     setQ('')
   }
   const filtresActifs = !!(mots.length || gamme || region || variante || tri !== 'recent')
+  const filtresSelectionnes = !!(gamme || region || variante || tri !== 'recent')
   const affichees = onglet === 'possedees' ? vues : rechercheesVues
   return (
     <section className="collec collection-alt">
@@ -131,9 +135,9 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
             <button type="button" className={rechercheOuverte ? 'is-active' : ''} aria-label="Ouvrir la recherche" title="Recherche" onClick={() => setRechercheOuverte(!rechercheOuverte)}>
               <Search size={20} />
             </button>
-            <button type="button" className={filtresOuverts ? 'is-active' : ''} aria-label="Ouvrir les filtres" title="Filtres" onClick={() => setFiltresOuverts(true)}>
+            <button type="button" className={filtresOuverts ? 'is-active' : ''} aria-label="Ouvrir les filtres" aria-pressed={filtresOuverts} title="Filtres" onClick={() => setFiltresOuverts(true)}>
               <SlidersHorizontal size={20} />
-              {(gamme || region || variante) && <i />}
+              {filtresSelectionnes && <i aria-label="Filtres sélectionnés" />}
             </button>
           </div>
         </section>
