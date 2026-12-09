@@ -24,6 +24,7 @@ type Props = {
   surEnregistree: (eanOriginal: string, f: Fiche) => void
   surSupprimee: (ean: string) => void
   surNonAutorise: () => void
+  lectureSeule?: boolean
 }
 
 export default function FicheWiki({
@@ -33,6 +34,7 @@ export default function FicheWiki({
   surEnregistree,
   surSupprimee,
   surNonAutorise,
+  lectureSeule = false,
 }: Props) {
   const [edition, setEdition] = useState(false)
   const [suppressionOccupe, setSuppressionOccupe] = useState(false)
@@ -195,9 +197,9 @@ export default function FicheWiki({
   }, [surFermeture])
 
   return (
-    <div ref={zoneFiche} className="verdict fiche-wiki" role="dialog" aria-modal="true" aria-label={fiche.nom || 'Fiche de canette'}>
+    <div ref={zoneFiche} className={`verdict fiche-wiki${lectureSeule ? " fiche-lecture-seule" : ""}`} role="dialog" aria-modal="true" aria-label={fiche.nom || 'Fiche de canette'}>
       <div ref={cadrePhoto} className="photo-hero photo-hero-plein photo-etirable">
-        <PhotoWiki ean={fiche.ean} version={fiche.photo} taille={34} legende="Pas de photo" />
+        <PhotoWiki ean={fiche.ean} version={fiche.photo} taille={34} legende="Pas de photo" publique={lectureSeule} />
         {fiche.status === 'Nouveauté' && <span className="bandeau-nouveaute">Nouveauté</span>}
         {/* Même badge que la fiche de collection : la canette est dans la collection du compte. */}
         {fiche.je_possede && !edition && (
@@ -284,7 +286,7 @@ export default function FicheWiki({
 
             {/* Bloc Échanges : seulement « Je la cherche », sans aucun compteur. Absent quand la canette est déjà
                 dans la collection, ou quand le partage des doubles est désactivé dans les Réglages. */}
-            {fiche.partage_doubles !== false && !fiche.je_possede && (
+            {!lectureSeule && fiche.partage_doubles !== false && !fiche.je_possede && (
               <div className="fiche-echanges" role="region" aria-label="Échanges">
                 <span className="etiquette">Échanges</span>
                 <button
