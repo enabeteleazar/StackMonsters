@@ -28,8 +28,8 @@ function PhotoPublication({ publication }: { publication: PublicationCommunaute 
 type Props = { surNonAutorise: () => void; visiteur?: boolean }
 
 const PUBLICATIONS_DEMO = [
-  { id: 'demo-1', avatar: 'L', pseudo: 'LimeCollector', nom: 'Original', date: '2026-12-08T18:42:00.000Z', photo: '/images/community-original.jpg' },
-  { id: 'demo-2', avatar: 'M', pseudo: 'MonsterAddict', nom: 'Java Monster Irish Cream', date: '2026-12-07T14:16:00.000Z', photo: '/images/community-java-monster.jpg' },
+  { id: 'demo-1', avatar: 'L', pseudo: 'LimeCollector', nom: 'Original', date: '2026-12-08T18:42:00.000Z', photo: '/images/original.jpeg' },
+  { id: 'demo-2', avatar: 'M', pseudo: 'MonsterAddict', nom: 'Mango Loco', date: '2026-12-07T14:16:00.000Z', photo: '/images/mango_loco.jpeg' },
 ]
 
 function EntetePublication({ avatar, pseudo, date, nom, demo = false }: { avatar: string; pseudo: string; date: string; nom: string; demo?: boolean }) {
