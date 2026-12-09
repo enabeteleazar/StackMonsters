@@ -68,6 +68,7 @@ export default function App() {
   // Invitation à installer l'appli : une seule fois par appareil, juste après la première connexion.
   const [invitation, setInvitation] = useState(false)
   const [serviceIndisponible, setServiceIndisponible] = useState(false)
+  const [visiteur, setVisiteur] = useState(false)
   const [confidentialite, setConfidentialite] = useState(() => window.location.hash === '#confidentialite')
 
   useEffect(() => {
@@ -371,9 +372,36 @@ export default function App() {
       <AccueilPublic
         surInscription={() => ouvrirAcces('inscription')}
         surConnexion={() => ouvrirAcces('connexion')}
+        surVisite={() => setVisiteur(true)}
         serviceIndisponible={serviceIndisponible}
         information={infoAccueil}
       />
+    )
+  }
+
+  if (visiteur && etatAcces === 'accueil') {
+    return (
+      <>
+        <header>
+          <div className="logo">
+            <span className="accueil-public-marque"><img src="/images/logo-badge.svg" alt="" /></span>
+            <div className="logo-marque">Stack<em>Monsters</em></div>
+          </div>
+          <button className="entete-echanges" onClick={() => ouvrirAcces('connexion')}>Se connecter</button>
+        </header>
+        <main>
+          <Communaute surNonAutorise={() => setVisiteur(false)} />
+        </main>
+        <nav className="nav-bas">
+          <button aria-current="page"><Home size={19} />Communauté</button>
+          <button onClick={() => ouvrirAcces('inscription')}><LayoutGrid size={19} />Collection</button>
+          <button className="nav-scan" onClick={() => ouvrirAcces('inscription')} aria-label="Scanner une canette">
+            <span className="nav-scan-rond"><ScanLine size={22} strokeWidth={2.4} /></span>
+          </button>
+          <button onClick={() => ouvrirAcces('inscription')}><BookOpen size={19} />Wiki</button>
+          <button onClick={() => ouvrirAcces('inscription')}><Settings2 size={19} />Réglages</button>
+        </nav>
+      </>
     )
   }
 
