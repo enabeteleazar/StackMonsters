@@ -117,3 +117,11 @@
   font-size:15px;
   font-weight:700;
 }
+
+
+/* Espacement régulier entre les publications du fil Communauté. */
+#racine .communaute-fil{
+  display:flex;
+  flex-direction:column;
+  gap:24px;
+}
