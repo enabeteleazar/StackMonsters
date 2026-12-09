@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Bell, Cpu, Database, Eraser, Lock, Radio, Repeat2, ShieldCheck, Sparkles, UserCog, Trash2, UserRound } from 'lucide-react'
+import { Bell, Cpu, Database, Eraser, Lock, Radio, Repeat2, ShieldCheck, Sparkles, UserCog, Trash2, UserRound, Users } from 'lucide-react'
 import { api, ErreurAPI, jeton, NonAutorise } from '../api'
 import { CONTACT, URL_ADMINISTRATION } from '../config'
 import { consentement, definirConsentement, EVENEMENT_CONSENTEMENT } from '../suivi'
@@ -102,6 +102,9 @@ export default function Settings({
   // Partage des doubles (réglage du compte) : null tant que le serveur n'a pas répondu.
   const [partage, setPartage] = useState<boolean | null>(null)
   const [partageOccupe, setPartageOccupe] = useState(false)
+  const [partagePhotos, setPartagePhotos] = useState(false)
+  const [nomPublic, setNomPublic] = useState('')
+  const [communauteOccupe, setCommunauteOccupe] = useState(false)
   // Une seule requête (P-F-02) : /auth/moi donne le partage des doubles, le statut de propriétaire, la version du
   // service et le nombre de canettes (avant : /auth/moi, /health et /stats). Sans réponse (hors ligne…) : on ne
   // sait pas, rien n'est affiché.
@@ -110,6 +113,8 @@ export default function Settings({
       .moi()
       .then((m) => {
         setPartage(m.partage_doubles ?? true)
+        setPartagePhotos(m.partage_photos ?? false)
+        setNomPublic(m.nom_public ?? '')
         setProprietaire(m.proprietaire ?? null)
         setSante(m.version !== undefined && m.references !== undefined
           ? { status: 'ok', version: m.version, references: m.references }
@@ -134,6 +139,24 @@ export default function Settings({
       else setErreurCompte('Réglage non modifié, réessaie avec le réseau.')
     } finally {
       setPartageOccupe(false)
+    }
+  }
+
+  const [communauteEnregistre, setCommunauteEnregistre] = useState(false)
+  const enregistrerPreferencesCommunaute = async () => {
+    setErreurCompte(null)
+    setCommunauteOccupe(true)
+    setCommunauteEnregistre(false)
+    try {
+      const r = await api.reglerCommunaute(partagePhotos, nomPublic.trim())
+      setPartagePhotos(r.partage_photos)
+      setNomPublic(r.nom_public)
+      setCommunauteEnregistre(true)
+    } catch (e) {
+      if (e instanceof NonAutorise) surVerrouiller()
+      else setErreurCompte('Préférences de communauté non enregistrées. Réessaie.')
+    } finally {
+      setCommunauteOccupe(false)
     }
   }
 
@@ -264,6 +287,31 @@ export default function Settings({
               <span className="reglages-bascule-etat">{notifs === null ? '…' : notifs ? 'Activées' : 'Désactivées'}</span>
             </button>
           )}
+          <div className="reglages-communaute">
+            <div className="reglages-communaute-titre">
+              <Users size={18} />
+              <b>Communauté</b>
+            </div>
+            <label className="reglages-champ">
+              Pseudonyme affiché
+              <input value={nomPublic} maxLength={40} placeholder="Ton pseudo (40 caractères max)" onChange={(e) => { setNomPublic(e.target.value); setCommunauteEnregistre(false) }} />
+            </label>
+            <button
+              className={`accueil-co-secondaire reglages-bascule${partagePhotos ? ' actif' : ''}`}
+              role="switch"
+              aria-checked={partagePhotos}
+              disabled={communauteOccupe}
+              onClick={() => { setPartagePhotos((v) => !v); setCommunauteEnregistre(false) }}
+            >
+              Partager mes photos dans le fil
+              <span className="reglages-bascule-etat">{partagePhotos ? 'Activé' : 'Désactivé'}</span>
+            </button>
+            <p className="reglages-aide">Désactivé par défaut. Si tu l’actives, les photos prises dans ta collection, ton pseudonyme et leur date d’ajout seront visibles par les membres connectés. Tu peux arrêter le partage à tout moment.</p>
+            <button className="accueil-co-secondaire reglages-enregistrer" disabled={communauteOccupe} onClick={() => void enregistrerPreferencesCommunaute()}>
+              {communauteOccupe ? 'Enregistrement…' : 'Enregistrer les préférences'}
+            </button>
+            {communauteEnregistre && <span className="reglages-succes">Préférences enregistrées.</span>}
+          </div>
           <button className="accueil-co-secondaire" onClick={() => { window.location.hash = 'confidentialite' }}>
             <ShieldCheck size={18} />
             Confidentialité
