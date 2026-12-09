@@ -56,3 +56,17 @@
 .collection-alt-card-art .photo-wiki{width:100%;height:100%;display:grid;place-items:center;padding:12px}
 .collection-alt-card-art .photo-wiki img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 14px 12px rgba(0,0,0,.5))}
 .collection-alt-card-art .photo-wiki .ph-vide{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#8e949f}
+
+/* En-tête minimal : souhaits, recherche et filtres */
+.collection-alt-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:2px 0 22px;padding:4px 2px}
+.collection-alt-heading h1{margin:5px 0 3px;font:700 clamp(30px,4vw,42px)/1 "Oswald",sans-serif;letter-spacing:-.4px}
+.collection-alt-heading h1 em{font-style:normal;color:#7df33b}
+.collection-alt-heading p{margin:6px 0 0;color:#aeb2bc;font:400 12px "Oswald",sans-serif}
+.collection-alt-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.collection-alt-actions button{position:relative;width:42px;height:42px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.1);border-radius:50%;background:#1b1e27;color:#e5e8ed;transition:background .15s,border-color .15s,color .15s}
+.collection-alt-actions button:hover,.collection-alt-actions button.is-active{border-color:rgba(125,243,59,.55);background:rgba(125,243,59,.12);color:#8cf34f}
+.collection-alt-actions button>i{position:absolute;right:-4px;top:-5px;min-width:16px;height:16px;padding:0 4px;display:grid;place-items:center;border-radius:20px;background:#7df33b;color:#10150c;font:700 9px "Oswald",sans-serif}
+.collection-alt-tools{margin:0 0 20px;animation:collection-search-in .16s ease-out}
+@keyframes collection-search-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+.collection-alt-results-head{margin-top:0}
+@media(max-width:520px){.collection-alt-heading{margin:0 0 18px}.collection-alt-heading h1{font-size:34px}.collection-alt-heading p{font-size:11px}.collection-alt-actions{gap:6px}.collection-alt-actions button{width:38px;height:38px}.collection-alt-tools{margin-bottom:17px}}
