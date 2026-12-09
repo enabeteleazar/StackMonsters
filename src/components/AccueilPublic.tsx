@@ -4,6 +4,7 @@ import PiedPublic from './PiedPublic'
 type Props = {
   surInscription: () => void
   surConnexion: () => void
+  surVisite: () => void
   serviceIndisponible: boolean
   /** Information à montrer en arrivant (m2 : confirmation de la demande de suppression). */
   information?: string | null
@@ -13,6 +14,7 @@ type Props = {
 export default function AccueilPublic({
   surInscription,
   surConnexion,
+  surVisite,
   serviceIndisponible,
   information = null,
 }: Props) {
@@ -64,7 +66,12 @@ export default function AccueilPublic({
               Se connecter
               <ArrowRight size={22} />
             </button>
-            <p className="accueil-public-acces-note app-public-note">Un code par e-mail suffit. Aucun mot de passe.</p>
+            <button className="accueil-public-cta accueil-public-cta-secondaire app-public-secondary" onClick={surVisite}>
+              <span className="accueil-public-cta-separateur" aria-hidden="true" />
+              Continuer en visiteur
+              <ArrowRight size={22} />
+            </button>
+            <p className="accueil-public-acces-note app-public-note">Découvre StackMonsters sans créer de compte.</p>
           </div>
         </div>
 
