@@ -63,10 +63,10 @@
 .collection-alt-heading h1 em{font-style:normal;color:#7df33b}
 .collection-alt-heading p{margin:6px 0 0;color:#aeb2bc;font:400 12px "Oswald",sans-serif}
 .collection-alt-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
-.collection-alt-actions button{position:relative;width:42px;height:42px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.1);border-radius:50%;background:#1b1e27;color:#e5e8ed;transition:background .15s,border-color .15s,color .15s}
-.collection-alt-actions button.is-active{border-color:rgba(125,243,59,.55);background:rgba(125,243,59,.12);color:#8cf34f}
+.collection-alt-actions button{position:relative;width:42px;height:42px;display:grid;place-items:center;border:0;border-radius:0;background:transparent;color:#e5e8ed;transition:color .15s}
+.collection-alt-actions button.is-active{color:#a5ef22}
 .collection-alt-actions button.is-active svg{fill:currentColor}
-@media(hover:hover){.collection-alt-actions button:hover:not(.is-active){border-color:rgba(255,255,255,.2);background:#252a32;color:#fff}}
+@media(hover:hover){.collection-alt-actions button:hover:not(.is-active){color:#a5ef22}}
 .collection-alt-actions button>i{position:absolute;right:-4px;top:-5px;min-width:16px;height:16px;padding:0 4px;display:grid;place-items:center;border-radius:20px;background:#7df33b;color:#10150c;font:700 9px "Oswald",sans-serif}
 .collection-alt-tools{margin:0 0 20px;animation:collection-search-in .16s ease-out}
 @keyframes collection-search-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
@@ -94,7 +94,7 @@
 .collection-alt-total span{max-width:150px;line-height:1.35}
 .collection-alt-hero-mark{right:7%;width:155px;height:155px;opacity:.16}
 .collection-alt-actions{position:absolute;z-index:2;right:18px;top:16px;gap:7px}
-.collection-alt-actions button{width:39px;height:39px;background:rgba(9,13,16,.72);backdrop-filter:blur(8px)}
+.collection-alt-actions button{width:39px;height:39px;background:transparent;backdrop-filter:none}
 .collection-alt-quick-filters{display:flex;gap:9px;overflow-x:auto;overscroll-behavior-x:contain;margin:16px 0 18px;padding:2px 1px 5px;scrollbar-width:none}
 .collection-alt-quick-filters::-webkit-scrollbar{display:none}
 .collection-alt-quick-filters button{flex:0 0 auto;min-height:40px;padding:8px 17px;border:1px solid rgba(255,255,255,.08);border-radius:999px;background:#1b1e27;color:#e5e8ed;font:600 13px "Oswald",sans-serif;white-space:nowrap}
