@@ -192,3 +192,6 @@
   min-height:30px;
   padding:4px;
 }
+
+#racine .communaute-actions{flex-wrap:wrap}
+#racine .communaute-actions .communaute-like-invitation{flex:1 0 100%}
