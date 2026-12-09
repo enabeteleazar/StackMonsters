@@ -20,7 +20,7 @@ function PhotoPublication({ publication }: { publication: PublicationCommunaute 
       if (creee) URL.revokeObjectURL(creee)
     }
   }, [publication.user_id, publication.ean, publication.photo_version])
-  return url ? <img src={url} alt={publication.nom ? `Canette ${publication.nom}` : 'Canette ajoutée'} loading="lazy" /> : (
+  return url ? <img src={url} alt={publication.nom ? `Photo de ${publication.nom}` : 'Photo partagée'} loading="lazy" /> : (
     <div className="communaute-photo-attente"><ImageOff size={28} /></div>
   )
 }
@@ -28,8 +28,8 @@ function PhotoPublication({ publication }: { publication: PublicationCommunaute 
 type Props = { surNonAutorise: () => void; visiteur?: boolean }
 
 const PUBLICATIONS_DEMO = [
-  { id: 'demo-1', avatar: 'L', pseudo: 'LimeCollector', nom: 'Monster Ultra White', date: '2026-12-08T18:42:00.000Z', photo: '/images/monster-mega-detouree.webp', variante: 'communaute-demo-photo-white' },
-  { id: 'demo-2', avatar: 'M', pseudo: 'MonsterAddict', nom: 'Monster Original', date: '2026-12-07T14:16:00.000Z', photo: '/images/monster-mega-detouree.webp', variante: 'communaute-demo-photo-original' },
+  { id: 'demo-1', avatar: 'L', pseudo: 'LimeCollector', nom: 'Monster Ultra White', date: '2026-12-08T18:42:00.000Z' },
+  { id: 'demo-2', avatar: 'M', pseudo: 'MonsterAddict', nom: 'Monster Original', date: '2026-12-07T14:16:00.000Z' },
 ]
 
 function EntetePublication({ avatar, pseudo, date, nom, demo = false }: { avatar: string; pseudo: string; date: string; nom: string; demo?: boolean }) {
@@ -91,9 +91,7 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
         {visiteur && PUBLICATIONS_DEMO.map((p) => (
           <article className="communaute-publication" key={p.id}>
             <EntetePublication avatar={p.avatar} pseudo={p.pseudo} date={p.date} nom={p.nom} demo />
-            <div className="communaute-publication-photo">
-              <img className={p.variante} src={p.photo} alt={'Canette ' + p.nom} loading="lazy" />
-            </div>
+            <div className="communaute-publication-photo communaute-publication-photo-vide" aria-label="Aperçu de la photo de publication" />
           </article>
         ))}
         {!visiteur && publications.map((p) => (
