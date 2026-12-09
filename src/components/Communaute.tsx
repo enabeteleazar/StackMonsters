@@ -64,7 +64,7 @@ export default function Communaute({ surNonAutorise }: Props) {
         <div className="communaute-vide">
           <span><Users size={30} /></span>
           <h2>Le fil commence ici.</h2>
-          <p>Aucune photo n’a encore été partagée. Active le partage de tes photos dans Réglages pour participer à la communauté.</p>
+          <p>Aucune photo n’a encore été partagée. Ajoute une photo à une canette de ta collection pour alimenter le fil.</p>
         </div>
       )}
       <div className="communaute-fil">
