@@ -344,10 +344,11 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
         />
       )}
 
-      {fiche && !visiteur && (
+      {fiche && (
         <FicheWiki
           fiche={fiche}
           peutEditer={peutEditer}
+          lectureSeule={visiteur}
           surFermeture={fermer}
           surNonAutorise={surNonAutorise}
           surEnregistree={(eanOriginal, maj) => {
