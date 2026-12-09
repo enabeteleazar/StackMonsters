@@ -35,13 +35,13 @@ function correspond(c: Filtrable, mots: string[], gamme: string, region: string,
 
 const CANETTES_DEMO: Canette[] = [
   {
-    ean: '5060166690000', nom: 'Monster *', volume: '500 ml',
+    ean: '5060166690000', nom: 'Original', volume: '500 ml',
     categorie: 'Energy', flavor: 'Original', status: '', region: 'Europe',
     etat: 'Exemple', nb: 1, notes: '', photo: null, photo_version: null,
     ajout: '2026-01-01T00:00:00.000Z',
   },
   {
-    ean: '5060166690512', nom: 'Monster Energy Ultra White', volume: '500 ml',
+    ean: '5060166690512', nom: 'Monster Ultra White', volume: '500 ml',
     categorie: 'Ultra', flavor: 'White', status: '', region: 'Europe',
     etat: 'Exemple', nb: 1, notes: '', photo: null, photo_version: null,
     ajout: '2026-01-02T00:00:00.000Z',
