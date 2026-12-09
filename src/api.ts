@@ -95,6 +95,8 @@ async function requete<T>(chemin: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   liste: () => requete<Canette[]>('/cans'),
+  communaute: () => requete<PublicationCommunaute[]>('/communaute'),
+  communautePhoto: (userId: number, ean: string, version: string) => photoCommunauteLocale(userId, ean, version),
   /** Échanges : notifications de mise en relation et conversations ouvertes (repère aussi les nouvelles paires). */
   echanges: () => requete<EtatEchanges>('/echanges'),
   /** « Échange » : demande (chercheur) ou acceptation (possesseur). */
@@ -254,3 +256,13 @@ const photoLocale = async (espace: 'wiki' | 'cans', ean: string, version: string
 
 const photoEnDataUrl = async (espace: 'wiki' | 'cans', ean: string, version: string): Promise<string> =>
   blobEnDataUrl(await photoBlob(espace, ean, version))
+
+
+async function photoCommunauteLocale(userId: number, ean: string, version: string): Promise<string> {
+  const r = await fetch(`${API_URL}/communaute/${userId}/${encodeURIComponent(ean)}/photo?v=${encodeURIComponent(version)}`, {
+    headers: { Authorization: `Bearer ${jeton.lire()}` },
+  })
+  if (r.status === 401) throw new NonAutorise()
+  if (!r.ok) throw new ErreurAPI(r.status, 'photo indisponible')
+  return URL.createObjectURL(await r.blob())
+}
