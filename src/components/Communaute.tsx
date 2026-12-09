@@ -118,7 +118,7 @@ function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, surNonA
           <section className="communaute-partage-menu" role="dialog" aria-modal="true" aria-label="Partager cette publication" onClick={(e) => e.stopPropagation()}>
             <div className="communaute-partage-entete">
               <div><span>PARTAGER</span><strong>{nom}</strong></div>
-              <button type="button" aria-label="Fermer" onClick={() => { setMenuPartage(false); setCopie(false) }}><X size={20} /></button>
+              <button type="button" className="communaute-partage-fermer" aria-label="Fermer" onClick={() => { setMenuPartage(false); setCopie(false) }}><X size={20} /></button>
             </div>
             <button type="button" onClick={() => void copierLien()}><Link2 size={19} /><span>Copier le lien</span>{copie ? <Check size={18} /> : <Copy size={17} />}</button>
             <a href={'https://wa.me/?text=' + encodeURIComponent(texte + ' ' + url)} target="_blank" rel="noreferrer"><MessageCircle size={19} /><span>WhatsApp</span></a>
