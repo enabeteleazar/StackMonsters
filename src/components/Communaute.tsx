@@ -139,7 +139,6 @@ function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, obtenir
             <button type="button" onClick={() => void partagerPhoto('Instagram')}><Instagram size={19} /><span>Partager la photo sur Instagram</span></button>
             <button type="button" onClick={() => void copierLien()}><Link2 size={19} /><span>Copier le lien</span>{copie ? <Check size={18} /> : <Copy size={17} />}</button>
             <a href={'https://wa.me/?text=' + encodeURIComponent(texte + ' ' + url)} target="_blank" rel="noreferrer"><MessageCircle size={19} /><span>WhatsApp</span></a>
-            <a href={'mailto:?subject=' + encodeURIComponent(titre) + '&body=' + encodeURIComponent(texte + ' ' + url)}><Mail size={19} /><span>E-mail</span></a>
             {partageErreur && <p className="communaute-partage-erreur" role="status">{partageErreur}</p>}
           </section>
         </div>
