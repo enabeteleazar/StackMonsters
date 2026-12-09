@@ -32,6 +32,19 @@ const PUBLICATIONS_DEMO = [
   { id: 'demo-2', avatar: 'M', pseudo: 'MonsterAddict', nom: 'Monster Original', date: '2026-12-07T14:16:00.000Z', photo: '/images/monster-mega-detouree.webp', variante: 'communaute-demo-photo-original' },
 ]
 
+function EntetePublication({ avatar, pseudo, date, nom, demo = false }: { avatar: string; pseudo: string; date: string; nom: string; demo?: boolean }) {
+  return (
+    <div className="communaute-publication-meta">
+      <div className="communaute-auteur">
+        <span className={`communaute-avatar${demo ? ' communaute-avatar-' + avatar.toLowerCase() : ''}`} aria-hidden="true">{avatar}</span>
+        <b>{pseudo}</b>
+      </div>
+      <time dateTime={date}>{new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', ...(demo ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit' }).format(new Date(date))}</time>
+      <strong>{nom}</strong>
+    </div>
+  )
+}
+
 export default function Communaute({ surNonAutorise, visiteur = false }: Props) {
   const [publications, setPublications] = useState<PublicationCommunaute[]>([])
   const [chargement, setChargement] = useState(true)
@@ -74,34 +87,19 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
           <p>Aucune photo n’a encore été partagée. Ajoute une photo à une canette de ta collection pour alimenter le fil.</p>
         </div>
       )}
-      {visiteur && (
-        <div className="communaute-fil communaute-fil-demo">
-          {PUBLICATIONS_DEMO.map((p) => (
-            <article className="communaute-publication" key={p.id}>
-              <div className="communaute-publication-photo">
-                <img className={p.variante} src={p.photo} alt={'Canette ' + p.nom} loading="lazy" />
-              </div>
-              <div className="communaute-publication-meta">
-                <div className="communaute-auteur">
-                  <span className={'communaute-avatar communaute-avatar-' + p.avatar.toLowerCase()} aria-hidden="true">{p.avatar}</span>
-                  <b>{p.pseudo}</b>
-                </div>
-                <strong>{p.nom}</strong>
-                <time dateTime={p.date}>{new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(p.date))}</time>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
-      <div className="communaute-fil">
+      <div className={`communaute-fil${visiteur ? ' communaute-fil-demo' : ''}`}>
+        {visiteur && PUBLICATIONS_DEMO.map((p) => (
+          <article className="communaute-publication" key={p.id}>
+            <EntetePublication avatar={p.avatar} pseudo={p.pseudo} date={p.date} nom={p.nom} demo />
+            <div className="communaute-publication-photo">
+              <img className={p.variante} src={p.photo} alt={'Canette ' + p.nom} loading="lazy" />
+            </div>
+          </article>
+        ))}
         {!visiteur && publications.map((p) => (
           <article className="communaute-publication" key={`${p.user_id}-${p.ean}-${p.ajout}`}>
+            <EntetePublication avatar={(p.nom_public || 'C').slice(0,1).toUpperCase()} pseudo={p.nom_public || 'Collectionneur'} date={p.ajout} nom={p.nom || 'Canette Monster'} />
             <div className="communaute-publication-photo"><PhotoPublication publication={p} /></div>
-            <div className="communaute-publication-meta">
-              <div className="communaute-auteur"><span className="communaute-avatar">{(p.nom_public || 'C').slice(0,1).toUpperCase()}</span><b>{p.nom_public || 'Collectionneur'}</b></div>
-              <time dateTime={p.ajout}>{new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(p.ajout))}</time>
-              <strong>{p.nom || 'Canette Monster'}</strong>
-            </div>
           </article>
         ))}
       </div>
