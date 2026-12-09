@@ -328,4 +328,11 @@ CREATE TABLE IF NOT EXISTS wiki_fusions (
     annulee TEXT);
 CREATE INDEX IF NOT EXISTS wiki_fusions_absorbee ON wiki_fusions (absorbee) WHERE annulee IS NULL;
 """),
+    # Communauté : publication explicite des photos personnelles et pseudonyme public. Désactivé par défaut.
+    (27, """
+ALTER TABLE users ADD COLUMN IF NOT EXISTS partage_photos BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS nom_public TEXT NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS collection_communaute ON collection (ajout DESC)
+    WHERE photo IS NOT NULL;
+"""),
 ]
