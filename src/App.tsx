@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import './app-vitrine.css'
 import { BookOpen, Home, LayoutGrid, MessagesSquare, ScanLine, Settings2 } from 'lucide-react'
 import { avecDelai, reessayer } from './delai'
 import { api, ErreurAPI, jeton, NonAutorise, renouvelerJeton } from './api'
