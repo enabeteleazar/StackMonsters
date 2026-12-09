@@ -32,15 +32,14 @@ const PUBLICATIONS_DEMO = [
   { id: 'demo-2', avatar: 'M', pseudo: 'MonsterAddict', nom: 'Mango Loco', date: '2026-12-07T14:16:00.000Z', photo: '/images/mango_loco.jpeg' },
 ]
 
-function EntetePublication({ avatar, pseudo, date, nom, demo = false }: { avatar: string; pseudo: string; date: string; nom: string; demo?: boolean }) {
+function EntetePublication({ pseudo, date, nom, demo = false }: { pseudo: string; date: string; nom: string; demo?: boolean }) {
   return (
     <div className="communaute-publication-meta">
-      <div className="communaute-auteur">
-        <span className={`communaute-avatar${demo ? ' communaute-avatar-' + avatar.toLowerCase() : ''}`} aria-hidden="true">{avatar}</span>
-        <b>{pseudo}</b>
+      <div className="communaute-publication-ligne">
+        <b className="communaute-auteur">{pseudo}</b>
+        <time dateTime={date}>{new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', ...(demo ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit' }).format(new Date(date))}</time>
       </div>
-      <time dateTime={date}>{new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', ...(demo ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit' }).format(new Date(date))}</time>
-      <strong>{nom}</strong>
+      <strong className="communaute-publication-nom">{nom}</strong>
     </div>
   )
 }
@@ -90,7 +89,7 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
       <div className={`communaute-fil${visiteur ? ' communaute-fil-demo' : ''}`}>
         {visiteur && PUBLICATIONS_DEMO.map((p) => (
           <article className="communaute-publication" key={p.id}>
-            <EntetePublication avatar={p.avatar} pseudo={p.pseudo} date={p.date} nom={p.nom} demo />
+            <EntetePublication pseudo={p.pseudo} date={p.date} nom={p.nom} demo />
             <div className="communaute-publication-photo">
               <img src={p.photo} alt={`Photo de ${p.nom}`} loading="lazy" />
             </div>
@@ -98,7 +97,7 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
         ))}
         {!visiteur && publications.map((p) => (
           <article className="communaute-publication" key={`${p.user_id}-${p.ean}-${p.ajout}`}>
-            <EntetePublication avatar={(p.nom_public || 'C').slice(0,1).toUpperCase()} pseudo={p.nom_public || 'Collectionneur'} date={p.ajout} nom={p.nom || 'Canette Monster'} />
+            <EntetePublication pseudo={p.nom_public || 'Collectionneur'} date={p.ajout} nom={p.nom || 'Canette Monster'} />
             <div className="communaute-publication-photo"><PhotoPublication publication={p} /></div>
           </article>
         ))}
