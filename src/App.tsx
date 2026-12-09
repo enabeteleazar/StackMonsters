@@ -193,7 +193,6 @@ export default function App() {
         if (!active) return
         void renouvelerJeton()
         setEmailUtilisateur(utilisateur.email)
-        setNomUtilisateur(utilisateur.email.split('@', 1)[0])
         if (utilisateur.suppression_prevue_le) {
           setSuppressionPrevueLe(utilisateur.suppression_prevue_le)
           setEtatAcces('suppression')
