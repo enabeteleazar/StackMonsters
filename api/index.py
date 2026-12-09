@@ -409,6 +409,19 @@ class Echange(BaseModel):
     echange: bool
 
 
+class PreferencesCommunaute(BaseModel):
+    partage_photos: bool
+    nom_public: str = Field(default="", max_length=40)
+
+    @field_validator("nom_public")
+    @classmethod
+    def pseudo_normalise(cls, valeur: str) -> str:
+        valeur = " ".join(valeur.split()).strip()
+        if valeur and not re.fullmatch(r"[\\wÀ-ÿ .'-]{2,40}", valeur):
+            raise ValueError("pseudo invalide (2 à 40 caractères)")
+        return valeur
+
+
 class Message(BaseModel):
     texte: str = Field(min_length=1, max_length=1000)
 
@@ -914,10 +927,10 @@ def moi(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexi
     service et nombre de canettes du compte, en une seule requête (avant : /health et /stats en plus)."""
     with cx.transaction():
         r = cx.execute(
-            "SELECT partage_doubles, (SELECT COUNT(*) FROM collection WHERE user_id = %s) AS nb_canettes "
+            "SELECT partage_doubles, partage_photos, nom_public, (SELECT COUNT(*) FROM collection WHERE user_id = %s) AS nb_canettes "
             "FROM users WHERE id = %s", (u["id"], u["id"]),
         ).fetchone()
-    return {"email": u["email"], "partage_doubles": r["partage_doubles"],
+    return {"email": u["email"], "partage_doubles": r["partage_doubles"],\n            "partage_photos": r["partage_photos"], "nom_public": r["nom_public"],
             "suppression_prevue_le": _date_iso(u["suppression_prevue_le"]),
             "proprietaire": u["proprietaire"], "version": VERSION, "references": r["nb_canettes"]}
 
@@ -928,6 +941,16 @@ def regler_partage_doubles(e: Echange, u: dict = Depends(utilisateur), cx: psyco
     with cx.transaction():
         cx.execute("UPDATE users SET partage_doubles = %s WHERE id = %s", (e.echange, u["id"]))
     return {"partage_doubles": e.echange}
+
+
+@router.patch("/auth/communaute")
+def regler_communaute(p: PreferencesCommunaute, u: dict = Depends(utilisateur),
+                      cx: psycopg.Connection = Depends(connexion)) -> dict:
+    """Contrôle le partage public des photos de collection et le pseudonyme affiché dans le fil."""
+    with cx.transaction():
+        cx.execute("UPDATE users SET partage_photos = %s, nom_public = %s WHERE id = %s",
+                   (p.partage_photos, p.nom_public, u["id"]))
+    return {"partage_photos": p.partage_photos, "nom_public": p.nom_public}
 
 
 @router.post("/auth/renouveler")
@@ -1107,6 +1130,35 @@ def liste(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(conne
             "WHERE c.user_id = %s ORDER BY c.ajout DESC",
             (u["id"],),
         ).fetchall()
+
+
+@router.get("/communaute")
+def fil_communaute(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> list[dict]:
+    """Photos personnelles publiées volontairement par les membres, les plus récentes d'abord."""
+    with cx.transaction():
+        return cx.execute(
+            "SELECT c.user_id, c.ean, COALESCE(NULLIF(w.nom, ''), c.nom) AS nom, c.ajout, "
+            "u.nom_public, c.maj AS photo_version "
+            "FROM collection c JOIN users u ON u.id = c.user_id "
+            "LEFT JOIN wiki w ON w.ean = c.ean "
+            "WHERE u.partage_photos = true AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL "
+            "AND c.photo IS NOT NULL "
+            "ORDER BY c.ajout DESC, c.maj DESC LIMIT 100"
+        ).fetchall()
+
+
+@router.get("/communaute/{user_id}/{ean}/photo")
+def photo_communaute(user_id: int, ean: str, u: dict = Depends(utilisateur),
+                     cx: psycopg.Connection = Depends(connexion)) -> Response:
+    """Photo prise par un membre : servie seulement tant que son partage est activé."""
+    with cx.transaction():
+        r = cx.execute(
+            "SELECT c.photo FROM collection c JOIN users m ON m.id = c.user_id "
+            "WHERE c.user_id = %s AND c.ean = %s AND m.partage_photos = true "
+            "AND m.suppression_prevue_le IS NULL AND m.bloque IS NULL",
+            (user_id, ean),
+        ).fetchone()
+    return _reponse_photo(r["photo"] if r else None)
 
 
 @router.get("/cans/{ean}")
