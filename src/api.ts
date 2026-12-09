@@ -3,7 +3,7 @@ import * as stockage from './stockage'
 import { API_URL, CLE_JETON } from './config'
 import type {
   Canette, EtatEchanges, FicheWiki, MessageEchange, MiseEnRelation, ModifFicheWiki, PropositionWiki, ReponseWiki,
-  ResultatRechercheWiki, TriWiki,
+  ResultatRechercheWiki, TriWiki, PublicationCommunaute,
 } from './types'
 
 /** Levée quand le service répond 401 : jeton absent ou refusé. */
