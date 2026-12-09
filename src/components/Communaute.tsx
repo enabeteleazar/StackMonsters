@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, Copy, Facebook, Heart, Instagram, Link2, Mail, MessageCircle, RefreshCw, Share2, Users, X } from 'lucide-react'
+import { Check, Copy, Facebook, Heart, Instagram, Link2, MessageCircle, RefreshCw, Share2, Users, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import type { PublicationCommunaute } from '../types'
 
