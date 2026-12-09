@@ -417,7 +417,7 @@ class PreferencesCommunaute(BaseModel):
     @classmethod
     def pseudo_normalise(cls, valeur: str) -> str:
         valeur = " ".join(valeur.split()).strip()
-        if valeur and not re.fullmatch(r"[\\wÀ-ÿ .'-]{2,40}", valeur):
+        if valeur and not re.fullmatch(r"[\wÀ-ÿ .'-]{2,40}", valeur):
             raise ValueError("pseudo invalide (2 à 40 caractères)")
         return valeur
 
@@ -930,7 +930,8 @@ def moi(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexi
             "SELECT partage_doubles, partage_photos, nom_public, (SELECT COUNT(*) FROM collection WHERE user_id = %s) AS nb_canettes "
             "FROM users WHERE id = %s", (u["id"], u["id"]),
         ).fetchone()
-    return {"email": u["email"], "partage_doubles": r["partage_doubles"],\n            "partage_photos": r["partage_photos"], "nom_public": r["nom_public"],
+    return {"email": u["email"], "partage_doubles": r["partage_doubles"],
+            "partage_photos": r["partage_photos"], "nom_public": r["nom_public"],
             "suppression_prevue_le": _date_iso(u["suppression_prevue_le"]),
             "proprietaire": u["proprietaire"], "version": VERSION, "references": r["nb_canettes"]}
 
