@@ -144,7 +144,6 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
               <Search size={19} aria-hidden="true" />
               <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une canette..." aria-label="Rechercher une canette" />
               {q && <button type="button" aria-label="Effacer la recherche" onClick={() => setQ('')}><X size={17} /></button>}
-              <button type="button" aria-label="Fermer la recherche" onClick={() => { setRechercheOuverte(false); setQ('') }}><X size={17} /></button>
             </label>
           </div>
         )}
