@@ -377,7 +377,7 @@ export default function App() {
           </div>
         </header>
         <main className="large">
-          {vue === 'accueil' && <Communaute surNonAutorise={() => ouvrirAcces('inscription')} visiteur />}
+          {vue === 'accueil' && <Communaute surNonAutorise={() => ouvrirAcces('connexion')} visiteur />}
           {vue === 'collec' && <Collection canettes={[]} surOuvrir={() => ouvrirAcces('inscription')} surNonAutorise={() => ouvrirAcces('inscription')} visiteur />}
           {vue === 'wiki' && <Wiki surNonAutorise={() => ouvrirAcces('inscription')} visiteur />}
         </main>
