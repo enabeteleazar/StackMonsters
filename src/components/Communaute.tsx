@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Heart, RefreshCw, Share2, Users } from 'lucide-react'
+import { Check, Copy, Facebook, Heart, Link2, Mail, MessageCircle, RefreshCw, Share2, Users, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import type { PublicationCommunaute } from '../types'
 
@@ -32,6 +32,8 @@ function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, surNonA
   const [aime, setAime] = useState(false)
   const [compte, setCompte] = useState(aimeInitial)
   const [envoi, setEnvoi] = useState(false)
+  const [menuPartage, setMenuPartage] = useState(false)
+  const [copie, setCopie] = useState(false)
 
   useEffect(() => {
     if (visiteur) return
@@ -45,26 +47,53 @@ function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, surNonA
   const basculer = async () => {
     if (visiteur) { surNonAutorise(); return }
     if (envoi) return
+    const aimeAvant = aime
+    const compteAvant = compte
+    const aimeApres = !aimeAvant
+    setAime(aimeApres)
+    setCompte(Math.max(0, compteAvant + (aimeApres ? 1 : -1)))
     setEnvoi(true)
     try {
       const r = await api.basculerLikeCommunaute(userId, ean)
       setAime(r.aime)
       setCompte(r.aime_count)
     } catch (e) {
+      setAime(aimeAvant)
+      setCompte(compteAvant)
       if (e instanceof NonAutorise) surNonAutorise()
     } finally {
       setEnvoi(false)
     }
   }
 
+  const url = window.location.href
+  const titre = nom + ' — StackMonsters'
+  const texte = pseudo + ' a partagé ' + nom + ' sur StackMonsters.'
   const partager = async () => {
-    const url = window.location.href
-    const titre = `${nom} — StackMonsters`
-    const texte = `${pseudo} a partagé ${nom} sur StackMonsters.`
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: titre, text: texte, url })
+        return
+      } catch (erreur) {
+        if (erreur instanceof DOMException && erreur.name === 'AbortError') return
+      }
+    }
+    setMenuPartage(true)
+  }
+  const copierLien = async () => {
     try {
-      if (navigator.share) await navigator.share({ title: titre, text: texte, url })
-      else if (navigator.clipboard) await navigator.clipboard.writeText(`${texte} ${url}`)
-    } catch { /* Partage annulé par l'utilisateur ou indisponible. */ }
+      await navigator.clipboard.writeText(url)
+    } catch {
+      const champ = document.createElement('textarea')
+      champ.value = url
+      champ.style.position = 'fixed'
+      champ.style.opacity = '0'
+      document.body.appendChild(champ)
+      champ.select()
+      document.execCommand('copy')
+      champ.remove()
+    }
+    setCopie(true)
   }
 
   return (
@@ -76,6 +105,20 @@ function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, surNonA
       <button type="button" className="communaute-action-partage" onClick={() => void partager()} aria-label="Partager cette photo">
         <Share2 size={20} />
       </button>
+      {menuPartage && (
+        <div className="communaute-partage-fond" role="presentation" onClick={() => { setMenuPartage(false); setCopie(false) }}>
+          <section className="communaute-partage-menu" role="dialog" aria-modal="true" aria-label="Partager cette publication" onClick={(e) => e.stopPropagation()}>
+            <div className="communaute-partage-entete">
+              <div><span>PARTAGER</span><strong>{nom}</strong></div>
+              <button type="button" aria-label="Fermer" onClick={() => { setMenuPartage(false); setCopie(false) }}><X size={20} /></button>
+            </div>
+            <button type="button" onClick={() => void copierLien()}><Link2 size={19} /><span>Copier le lien</span>{copie ? <Check size={18} /> : <Copy size={17} />}</button>
+            <a href={'https://wa.me/?text=' + encodeURIComponent(texte + ' ' + url)} target="_blank" rel="noreferrer"><MessageCircle size={19} /><span>WhatsApp</span></a>
+            <a href={'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url)} target="_blank" rel="noreferrer"><Facebook size={19} /><span>Facebook</span></a>
+            <a href={'mailto:?subject=' + encodeURIComponent(titre) + '&body=' + encodeURIComponent(texte + ' ' + url)}><Mail size={19} /><span>E-mail</span></a>
+          </section>
+        </div>
+      )}
     </div>
   )
 }
