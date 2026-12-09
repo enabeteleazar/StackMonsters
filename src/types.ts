@@ -175,3 +175,14 @@ export type EtatEchanges = {
 
 export type MessageEchange = { id: number; de_moi: boolean; texte: string; cree: string }
 
+
+
+/** Publication photo volontaire dans le fil Communauté. */
+export type PublicationCommunaute = {
+  user_id: number
+  ean: string
+  nom: string
+  ajout: string
+  nom_public: string
+  photo_version: string
+}
