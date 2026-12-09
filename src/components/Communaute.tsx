@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, Copy, Facebook, Heart, Link2, Mail, MessageCircle, RefreshCw, Share2, Users, X } from 'lucide-react'
+import { Check, Copy, Facebook, Heart, Instagram, Link2, Mail, MessageCircle, RefreshCw, Share2, Users, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import type { PublicationCommunaute } from '../types'
 
@@ -25,15 +25,16 @@ function PhotoPublication({ publication }: { publication: PublicationCommunaute 
   )
 }
 
-function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, surNonAutorise, visiteur = false }: {
+function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, obtenirPhoto, surNonAutorise, visiteur = false }: {
   userId: number; ean: string; nom: string; pseudo: string; aimeInitial?: number;
-  surNonAutorise: () => void; visiteur?: boolean
+  obtenirPhoto: () => Promise<Blob>; surNonAutorise: () => void; visiteur?: boolean
 }) {
   const [aime, setAime] = useState(false)
   const [compte, setCompte] = useState(aimeInitial)
   const [envoi, setEnvoi] = useState(false)
   const [menuPartage, setMenuPartage] = useState(false)
   const [copie, setCopie] = useState(false)
+  const [partageErreur, setPartageErreur] = useState('')
   const [invitationConnexion, setInvitationConnexion] = useState(false)
 
   useEffect(() => {
@@ -70,16 +71,30 @@ function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, surNonA
   const url = window.location.href
   const titre = nom + ' — StackMonsters'
   const texte = pseudo + ' a partagé ' + nom + ' sur StackMonsters.'
-  const partager = async () => {
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ title: titre, text: texte, url })
-        return
-      } catch (erreur) {
-        if (erreur instanceof DOMException && erreur.name === 'AbortError') return
-      }
-    }
+  const partager = () => {
+    setPartageErreur('')
     setMenuPartage(true)
+  }
+  const partagerPhoto = async (reseau: 'Facebook' | 'Instagram') => {
+    setPartageErreur('')
+    try {
+      if (typeof navigator.share !== 'function') {
+        setPartageErreur('Le partage de photo nécessite un navigateur compatible sur mobile.')
+        return
+      }
+      const blob = await obtenirPhoto()
+      const extension = blob.type.includes('png') ? 'png' : 'jpg'
+      const fichier = new File([blob], 'stackmonsters-' + ean + '.' + extension, { type: blob.type || 'image/jpeg' })
+      if (typeof navigator.canShare === 'function' && !navigator.canShare({ files: [fichier] })) {
+        setPartageErreur('Ton appareil ne permet pas de partager directement cette photo.')
+        return
+      }
+      await navigator.share({ files: [fichier], title: titre, text: texte })
+      setMenuPartage(false)
+    } catch (erreur) {
+      if (erreur instanceof DOMException && erreur.name === 'AbortError') return
+      setPartageErreur('Impossible de préparer la photo. Réessaie.')
+    }
   }
   const copierLien = async () => {
     try {
@@ -120,10 +135,12 @@ function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, surNonA
               <div><span>PARTAGER</span><strong>{nom}</strong></div>
               <button type="button" className="communaute-partage-fermer" aria-label="Fermer" onClick={() => { setMenuPartage(false); setCopie(false) }}><X size={20} /></button>
             </div>
+            <button type="button" onClick={() => void partagerPhoto('Facebook')}><Facebook size={19} /><span>Partager la photo sur Facebook</span></button>
+            <button type="button" onClick={() => void partagerPhoto('Instagram')}><Instagram size={19} /><span>Partager la photo sur Instagram</span></button>
             <button type="button" onClick={() => void copierLien()}><Link2 size={19} /><span>Copier le lien</span>{copie ? <Check size={18} /> : <Copy size={17} />}</button>
             <a href={'https://wa.me/?text=' + encodeURIComponent(texte + ' ' + url)} target="_blank" rel="noreferrer"><MessageCircle size={19} /><span>WhatsApp</span></a>
-            <a href={'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url)} target="_blank" rel="noreferrer"><Facebook size={19} /><span>Facebook</span></a>
             <a href={'mailto:?subject=' + encodeURIComponent(titre) + '&body=' + encodeURIComponent(texte + ' ' + url)}><Mail size={19} /><span>E-mail</span></a>
+            {partageErreur && <p className="communaute-partage-erreur" role="status">{partageErreur}</p>}
           </section>
         </div>
       )}
@@ -198,14 +215,18 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
             <div className="communaute-publication-photo">
               <img src={p.photo} alt={`Photo de ${p.nom}`} loading="lazy" />
             </div>
-            <ActionsPublication userId={0} ean={p.id} nom={p.nom} pseudo={p.pseudo} surNonAutorise={surNonAutorise} visiteur />
+            <ActionsPublication userId={0} ean={p.id} nom={p.nom} pseudo={p.pseudo} obtenirPhoto={async () => {
+              const reponse = await fetch(p.photo)
+              if (!reponse.ok) throw new Error('Photo indisponible')
+              return reponse.blob()
+            }} surNonAutorise={surNonAutorise} visiteur />
           </article>
         ))}
         {!visiteur && publications.map((p) => (
           <article className="communaute-publication" key={`${p.user_id}-${p.ean}-${p.ajout}`}>
             <EntetePublication pseudo={p.nom_public || 'Collectionneur'} date={p.ajout} nom={p.nom || 'Canette Monster'} />
             <div className="communaute-publication-photo"><PhotoPublication publication={p} /></div>
-            <ActionsPublication userId={p.user_id} ean={p.ean} nom={p.nom || 'Canette Monster'} pseudo={p.nom_public || 'Collectionneur'} aimeInitial={p.aime_count || 0} surNonAutorise={surNonAutorise} />
+            <ActionsPublication userId={p.user_id} ean={p.ean} nom={p.nom || 'Canette Monster'} pseudo={p.nom_public || 'Collectionneur'} aimeInitial={p.aime_count || 0} obtenirPhoto={() => api.communautePhotoBlob(p.user_id, p.ean, p.photo_version)} surNonAutorise={surNonAutorise} />
           </article>
         ))}
       </div>
