@@ -1144,13 +1144,66 @@ def fil_communaute(cx: psycopg.Connection = Depends(connexion)) -> list[dict]:
     with cx.transaction():
         return cx.execute(
             "SELECT c.user_id, c.ean, COALESCE(NULLIF(w.nom, ''), c.nom) AS nom, c.ajout, "
-            "u.nom_public, c.maj AS photo_version "
+            "u.nom_public, c.maj AS photo_version, "
+            "(SELECT COUNT(*) FROM communaute_likes l WHERE l.auteur_id = c.user_id AND l.ean = c.ean) AS aime_count "
             "FROM collection c JOIN users u ON u.id = c.user_id "
             "LEFT JOIN wiki w ON w.ean = c.ean "
             "WHERE u.partage_photos = true AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL "
             "AND c.photo IS NOT NULL "
             "ORDER BY c.ajout DESC, c.maj DESC LIMIT 100"
         ).fetchall()
+
+
+@router.get("/communaute/{auteur_id}/{ean}/like")
+def etat_like_communaute(
+    auteur_id: int, ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion),
+) -> dict:
+    """État du J'aime pour le membre connecté."""
+    with cx.transaction():
+        r = cx.execute(
+            "SELECT EXISTS (SELECT 1 FROM communaute_likes WHERE user_id = %s AND auteur_id = %s AND ean = %s) AS aime",
+            (u["id"], auteur_id, ean),
+        ).fetchone()
+    return {"aime": bool(r["aime"])}
+
+
+@router.post("/communaute/{auteur_id}/{ean}/like")
+def basculer_like_communaute(
+    auteur_id: int, ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion),
+) -> dict:
+    """Ajoute ou retire le J'aime du membre connecté sur une photo partagée."""
+    with cx.transaction():
+        publication = cx.execute(
+            "SELECT c.user_id FROM collection c JOIN users m ON m.id = c.user_id "
+            "WHERE c.user_id = %s AND c.ean = %s AND c.photo IS NOT NULL "
+            "AND m.partage_photos = true AND m.suppression_prevue_le IS NULL AND m.bloque IS NULL "
+            "FOR UPDATE OF c",
+            (auteur_id, ean),
+        ).fetchone()
+        if not publication:
+            raise HTTPException(404, "Publication introuvable")
+        existant = cx.execute(
+            "SELECT 1 FROM communaute_likes WHERE user_id = %s AND auteur_id = %s AND ean = %s",
+            (u["id"], auteur_id, ean),
+        ).fetchone()
+        if existant:
+            cx.execute(
+                "DELETE FROM communaute_likes WHERE user_id = %s AND auteur_id = %s AND ean = %s",
+                (u["id"], auteur_id, ean),
+            )
+            aime = False
+        else:
+            cx.execute(
+                "INSERT INTO communaute_likes (user_id, auteur_id, ean, cree) VALUES (%s, %s, %s, %s) "
+                "ON CONFLICT (user_id, auteur_id, ean) DO NOTHING",
+                (u["id"], auteur_id, ean, maintenant()),
+            )
+            aime = True
+        compte = cx.execute(
+            "SELECT COUNT(*) AS n FROM communaute_likes WHERE auteur_id = %s AND ean = %s",
+            (auteur_id, ean),
+        ).fetchone()["n"]
+    return {"aime": aime, "aime_count": compte}
 
 
 @router.get("/communaute/{user_id}/{ean}/photo")
@@ -2835,7 +2888,8 @@ def communaute_publique(cx: psycopg.Connection = Depends(connexion)) -> list[dic
     with cx.transaction():
         return cx.execute(
             "SELECT c.user_id, c.ean, COALESCE(NULLIF(w.nom, ''), c.nom) AS nom, c.ajout, "
-            "u.nom_public, c.maj AS photo_version FROM collection c "
+            "u.nom_public, c.maj AS photo_version, "
+            "(SELECT COUNT(*) FROM communaute_likes l WHERE l.auteur_id = c.user_id AND l.ean = c.ean) AS aime_count FROM collection c "
             "JOIN users u ON u.id = c.user_id LEFT JOIN wiki w ON w.ean = c.ean "
             "WHERE u.partage_photos = true AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL "
             "AND c.photo IS NOT NULL ORDER BY c.ajout DESC, c.maj DESC LIMIT 100"
