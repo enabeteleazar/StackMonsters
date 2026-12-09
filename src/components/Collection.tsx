@@ -151,7 +151,6 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
 
         <div className="collection-alt-results-head">
           <div>
-            <span className="collection-alt-eyebrow">BIBLIOTHÈQUE PERSONNELLE</span>
             <h2>{onglet === 'possedees' ? 'Tes canettes' : 'Ta liste de recherche'}</h2>
           </div>
           <span>{affichees.length} résultat{affichees.length > 1 ? 's' : ''}</span>
