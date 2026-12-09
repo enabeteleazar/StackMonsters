@@ -12,6 +12,7 @@ type Props = {
   canettes: Canette[]
   surOuvrir: (ean: string) => void
   surNonAutorise: () => void
+  visiteur?: boolean
 }
 
 type Onglet = 'possedees' | 'recherchees'
@@ -32,7 +33,23 @@ function correspond(c: Filtrable, mots: string[], gamme: string, region: string,
   return mots.every((m) => texte.includes(m))
 }
 
-function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
+const CANETTES_DEMO: Canette[] = [
+  {
+    ean: '5060166690000', nom: 'Monster Energy Original', volume: '500 ml',
+    categorie: 'Energy', flavor: 'Original', status: '', region: 'Europe',
+    etat: 'Exemple', nb: 1, notes: '', photo: null, photo_version: null,
+    ajout: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    ean: '5060166690512', nom: 'Monster Energy Ultra White', volume: '500 ml',
+    categorie: 'Ultra', flavor: 'White', status: '', region: 'Europe',
+    etat: 'Exemple', nb: 1, notes: '', photo: null, photo_version: null,
+    ajout: '2026-01-02T00:00:00.000Z',
+  },
+]
+
+function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: Props) {
+  const canettesAffichees = visiteur ? CANETTES_DEMO : canettes;
   const [q, setQ] = useState('')
   const [tri, setTri] = useState<Tri>('recent')
   const [gamme, setGamme] = useState('')
@@ -62,8 +79,8 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   }, [surNonAutorise])
 
   useEffect(() => {
-    void chargerRecherchees()
-  }, [chargerRecherchees, canettes.length])
+    if (!visiteur) void chargerRecherchees()
+  }, [chargerRecherchees, canettes.length, visiteur])
 
   const fermer = useCallback(() => setOuverte(null), [])
   const ficheOuverte = ouverte ? (recherchees?.find((f) => f.ean === ouverte) ?? null) : null
@@ -79,9 +96,9 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   }, [cherchees, mots, gamme, region, variante, tri])
 
   const vues = useMemo(() => {
-    const filtrees = canettes.filter((c) => correspond(c, mots, gamme, region, variante))
+    const filtrees = canettesAffichees.filter((c) => correspond(c, mots, gamme, region, variante))
     return filtrees.sort((a, b) => (tri === 'nom' ? a.nom.localeCompare(b.nom) : b.ajout.localeCompare(a.ajout)))
-  }, [canettes, mots, gamme, region, variante, tri])
+  }, [canettesAffichees, mots, gamme, region, variante, tri])
 
   const effacerFiltres = () => {
     setGamme('')
@@ -93,9 +110,9 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   const filtresActifs = !!(mots.length || gamme || region || variante || tri !== 'recent')
   const affichees = onglet === 'possedees' ? vues : rechercheesVues
   const gammesDisponibles = useMemo(() => {
-    const source = onglet === 'possedees' ? canettes : (cherchees ?? [])
+    const source = onglet === 'possedees' ? canettesAffichees : (cherchees ?? [])
     return [...new Set(source.map((c) => c.categorie).filter(Boolean))].sort((a, b) => libelleGamme(a).localeCompare(libelleGamme(b)))
-  }, [canettes, cherchees, onglet])
+  }, [canettesAffichees, cherchees, onglet])
 
   return (
     <section className="collec collection-alt">
@@ -106,7 +123,7 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
             <h1>Ma <em>collection.</em></h1>
             <p>{onglet === 'recherchees' ? 'Les canettes que tu souhaites retrouver.' : 'Toutes tes canettes réunies au même endroit.'}</p>
             <div className="collection-alt-total">
-              <strong>{onglet === 'recherchees' ? (cherchees?.length ?? '—') : canettes.length}</strong>
+              <strong>{onglet === 'recherchees' ? (visiteur ? 0 : (cherchees?.length ?? '—')) : canettesAffichees.length}</strong>
               <span>{onglet === 'recherchees' ? 'CANETTES SOUHAITÉES' : 'CANETTES COLLECTIONNÉES'}</span>
             </div>
           </div>
@@ -183,7 +200,7 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
               ))}
             </div>
           ) : (
-            <p className="collection-alt-empty"><PackageSearch size={34} />{canettes.length ? 'Aucune canette ne correspond à ces critères.' : 'Ta collection est encore vide. Scanne ta première canette pour commencer.'}</p>
+            <p className="collection-alt-empty"><PackageSearch size={34} />{canettesAffichees.length ? 'Aucune canette ne correspond à ces critères.' : 'Ta collection est encore vide. Scanne ta première canette pour commencer.'}</p>
           )
         ) : rechercheesVues.length ? (
           <div className="collection-alt-grid">
