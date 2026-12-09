@@ -1,8 +1,9 @@
 """API StackMonsters (Vercel) : connexion par e-mail + code, collection par utilisateur.
 
 Flux : POST /auth/demande {email} envoie un code à 6 chiffres ; POST /auth/verification
-{email, code} renvoie un jeton de session (30 jours). Toutes les autres routes exigent
-« Authorization: Bearer <session> » et ne voient que la collection de leur propriétaire.
+{email, code} renvoie un jeton de session (30 jours). Les routes privées exigent
+« Authorization: Bearer <session> ». La route Communauté ne publie que les photos
+personnelles des membres ayant explicitement activé le partage.
 """
 
 from __future__ import annotations
