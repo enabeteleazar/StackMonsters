@@ -335,4 +335,11 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS nom_public TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS collection_communaute ON collection (ajout DESC)
     WHERE photo IS NOT NULL;
 """),
+    # Communauté : partage activé par défaut pour tous les comptes, existants et futurs.
+    # Les membres gardent la possibilité de le désactiver à tout moment dans Réglages.
+    (28, """
+ALTER TABLE users ALTER COLUMN partage_photos SET DEFAULT true;
+UPDATE users SET partage_photos = true;
+UPDATE users SET nom_public = 'Collectionneur ' || id::text WHERE btrim(nom_public) = '';
+"""),
 ]
