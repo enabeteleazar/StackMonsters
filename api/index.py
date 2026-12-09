@@ -1139,8 +1139,8 @@ def liste(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(conne
 
 
 @router.get("/communaute")
-def fil_communaute(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> list[dict]:
-    """Photos personnelles publiées volontairement par les membres, les plus récentes d'abord."""
+def fil_communaute(cx: psycopg.Connection = Depends(connexion)) -> list[dict]:
+    """Fil public : photos partagées par les membres, visibles sans compte, les plus récentes d'abord."""
     with cx.transaction():
         return cx.execute(
             "SELECT c.user_id, c.ean, COALESCE(NULLIF(w.nom, ''), c.nom) AS nom, c.ajout, "
@@ -1154,9 +1154,8 @@ def fil_communaute(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depe
 
 
 @router.get("/communaute/{user_id}/{ean}/photo")
-def photo_communaute(user_id: int, ean: str, u: dict = Depends(utilisateur),
-                     cx: psycopg.Connection = Depends(connexion)) -> Response:
-    """Photo prise par un membre : servie seulement tant que son partage est activé."""
+def photo_communaute(user_id: int, ean: str, cx: psycopg.Connection = Depends(connexion)) -> Response:
+    """Photo partagée publiquement : accessible sans compte tant que le partage du membre est actif."""
     with cx.transaction():
         r = cx.execute(
             "SELECT c.photo FROM collection c JOIN users m ON m.id = c.user_id "
