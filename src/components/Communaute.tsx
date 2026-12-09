@@ -66,7 +66,6 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
     <section className="communaute-page">
       <div className="communaute-entete">
         <div>
-          <span className="communaute-sur titre-sur">STACKMONSTERS / MEMBRES</span>
           <h1>La <b>communauté.</b></h1>
           <p>Les dernières canettes partagées par les collectionneurs.</p>
         </div>
