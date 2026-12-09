@@ -1496,3 +1496,27 @@ body:has(.attente-session) header .accueil-public-marque{width:34px;height:34px;
 .communaute-partage-menu button:hover, .communaute-partage-menu a:hover { background: rgb(255 255 255 / 8%); }
 .communaute-partage-menu button span, .communaute-partage-menu a span { flex: 1; }
 .communaute-partage-menu button:last-child { justify-content: flex-start; }
+
+
+/* Fermeture du panneau de partage : croix ancrée dans le coin supérieur droit. */
+.communaute-partage-menu{position:relative}
+.communaute-partage-entete{padding-right:42px;min-height:32px}
+.communaute-partage-menu .communaute-partage-entete .communaute-partage-fermer{
+  position:absolute;
+  top:12px;
+  right:12px;
+  display:grid;
+  place-items:center;
+  width:36px;
+  min-width:36px;
+  height:36px;
+  min-height:36px;
+  padding:0;
+  border:0;
+  border-radius:9px;
+  background:rgb(255 255 255 / 8%);
+  color:#fff;
+}
+.communaute-partage-menu .communaute-partage-entete .communaute-partage-fermer:hover{
+  background:rgb(255 255 255 / 16%);
+}
