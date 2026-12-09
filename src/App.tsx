@@ -10,7 +10,7 @@ import InvitationInstallation from './components/InvitationInstallation'
 import Camera from './components/Camera'
 import { preparerSon } from './scanner'
 import Collection from './components/Collection'
-import Dashboard from './components/Dashboard'
+import Communaute from './components/Communaute'
 import ResultatScan from './components/ResultatScan'
 import { viderPhotos } from './components/PhotoWiki'
 import Settings from './components/Settings'
@@ -441,15 +441,7 @@ export default function App() {
 
       <main className={vue === 'collec' || vue === 'wiki' ? 'large' : ''}>
         <HorsLigne />
-        {vue === 'accueil' && (
-          <Dashboard
-            canettes={canettes}
-            nomUtilisateur={nomUtilisateur}
-            surScanner={ouvrirCamera}
-            surAjouter={ajouterSansCode}
-            surOuvrir={ouvrirFiche}
-          />
-        )}
+        {vue === 'accueil' && <Communaute surNonAutorise={verrouiller} />}
         {vue === 'collec' && <Collection canettes={canettes} surOuvrir={ouvrirFiche} surNonAutorise={verrouiller} />}
         {vue === 'wiki' && <Wiki surNonAutorise={verrouiller} />}
         {vue === 'reglages' && (
@@ -501,7 +493,7 @@ export default function App() {
       <nav className="nav-bas">
         <button aria-current={vue === 'accueil'} onClick={() => setVue('accueil')}>
           <Home size={19} />
-          Accueil
+          Communauté
         </button>
         <button
           aria-current={vue === 'collec'}
