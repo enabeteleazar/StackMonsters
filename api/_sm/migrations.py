@@ -342,4 +342,15 @@ ALTER TABLE users ALTER COLUMN partage_photos SET DEFAULT true;
 UPDATE users SET partage_photos = true;
 UPDATE users SET nom_public = 'Collectionneur ' || id::text WHERE btrim(nom_public) = '';
 """),
+    # Communauté : J'aime sur les photos partagées.
+    (29, """
+CREATE TABLE IF NOT EXISTS communaute_likes (
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    auteur_id BIGINT NOT NULL,
+    ean TEXT NOT NULL,
+    cree TEXT NOT NULL,
+    PRIMARY KEY (user_id, auteur_id, ean)
+);
+CREATE INDEX IF NOT EXISTS communaute_likes_publication ON communaute_likes (auteur_id, ean);
+"""),
 ]
