@@ -161,3 +161,34 @@
   outline:2px solid #a5ef22;
   outline-offset:2px;
 }
+
+
+/* Invitation à se connecter au clic sur J'aime en mode visiteur. */
+#racine .communaute-like-invitation{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+  width:100%;
+  margin-top:10px;
+  padding:12px 14px;
+  border:1px solid rgba(165,239,34,.24);
+  border-radius:12px;
+  background:rgba(165,239,34,.07);
+  color:#e7eaf0;
+  font-size:13px;
+  box-sizing:border-box;
+}
+#racine .communaute-like-invitation > span{flex:1 1 150px}
+#racine .communaute-actions .communaute-like-invitation > button:not(.communaute-like-fermer){
+  min-height:34px;
+  padding:6px 12px;
+  background:#a5ef22;
+  color:#14170f;
+  font-weight:700;
+}
+#racine .communaute-actions .communaute-like-invitation > .communaute-like-fermer{
+  min-width:30px;
+  min-height:30px;
+  padding:4px;
+}
