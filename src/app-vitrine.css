@@ -125,3 +125,39 @@
   flex-direction:column;
   gap:24px;
 }
+
+
+/* Actions sous chaque photo : J'aime à gauche, partage à droite. */
+#racine .communaute-actions{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  width:100%;
+  min-width:0;
+  margin-top:-2px;
+}
+#racine .communaute-actions button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-width:42px;
+  min-height:40px;
+  padding:7px 9px;
+  border:0;
+  border-radius:10px;
+  background:transparent;
+  color:#aeb4bf;
+  cursor:pointer;
+}
+#racine .communaute-actions .communaute-action-like.est-aime{
+  color:#ff5470;
+}
+#racine .communaute-actions button:disabled{
+  opacity:.55;
+  cursor:wait;
+}
+#racine .communaute-actions button:focus-visible{
+  outline:2px solid #a5ef22;
+  outline-offset:2px;
+}
