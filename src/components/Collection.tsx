@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronRight, PackageSearch, Search, SearchCheck, SlidersHorizontal, X } from 'lucide-react'
+import { ChevronRight, Heart, PackageSearch, Search, SlidersHorizontal, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import type { Canette, FicheWiki as Fiche } from '../types'
 import { sansAccents } from '../categories'
@@ -39,6 +39,7 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   const [region, setRegion] = useState('')
   const [variante, setVariante] = useState('')
   const [filtresOuverts, setFiltresOuverts] = useState(false)
+  const [rechercheOuverte, setRechercheOuverte] = useState(false)
   const [onglet, setOnglet] = useState<Onglet>('possedees')
   const [recherchees, setRecherchees] = useState<Fiche[] | null>(null)
   const [erreurRecherchees, setErreurRecherchees] = useState(false)
@@ -96,41 +97,37 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   return (
     <section className="collec collection-alt">
       <div className="collection-alt-inner">
-        <div className="collection-alt-hero">
-          <div className="collection-alt-hero-copy">
-            <span className="collection-alt-eyebrow">TON UNIVERS MONSTER</span>
+        <div className="collection-alt-heading">
+          <div>
+            <span className="collection-alt-eyebrow">STACKMONSTERS</span>
             <h1>Ma <em>collection</em></h1>
-            <p>Retrouve, explore et organise toutes tes canettes au même endroit.</p>
-            <div className="collection-alt-total">
-              <strong>{nombre}</strong>
-              <span>{nombre > 1 ? 'CANETTES' : 'CANETTE'} {onglet === 'recherchees' ? 'RECHERCHÉE(S)' : 'DANS TA COLLECTION'}</span>
-            </div>
+            <p>{onglet === 'recherchees' ? 'Les canettes que tu souhaites trouver.' : `${canettes.length} canette${canettes.length > 1 ? 's' : ''} dans ta collection.`}</p>
           </div>
-          <div className="collection-alt-hero-mark" aria-hidden="true">
-            <img src="/images/logo-badge.svg" alt="" />
+          <div className="collection-alt-actions" aria-label="Actions de collection">
+            <button type="button" className={onglet === 'recherchees' ? 'is-active' : ''} aria-label="Afficher mes souhaits" title="Souhaits" onClick={() => setOnglet(onglet === 'recherchees' ? 'possedees' : 'recherchees')}>
+              <Heart size={20} />
+              {cherchees && cherchees.length > 0 && <i>{cherchees.length}</i>}
+            </button>
+            <button type="button" className={rechercheOuverte ? 'is-active' : ''} aria-label="Ouvrir la recherche" title="Recherche" onClick={() => setRechercheOuverte(!rechercheOuverte)}>
+              <Search size={20} />
+            </button>
+            <button type="button" className={filtresOuverts ? 'is-active' : ''} aria-label="Ouvrir les filtres" title="Filtres" onClick={() => setFiltresOuverts(true)}>
+              <SlidersHorizontal size={20} />
+              {(gamme || region || variante) && <i />}
+            </button>
           </div>
         </div>
 
-        <div className="collection-alt-tabs" role="tablist" aria-label="Partie de la collection">
-          <button role="tab" aria-selected={onglet === 'possedees'} onClick={() => setOnglet('possedees')}>
-            Mes canettes <b>{canettes.length}</b>
-          </button>
-          <button role="tab" aria-selected={onglet === 'recherchees'} onClick={() => setOnglet('recherchees')}>
-            <SearchCheck size={16} aria-hidden="true" /> Mes recherches <b>{cherchees?.length ?? '…'}</b>
-          </button>
-        </div>
-
-        <div className="collection-alt-tools">
-          <label className="collection-alt-search">
-            <Search size={20} aria-hidden="true" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une canette..." aria-label="Rechercher une canette" />
-            {q && <button type="button" aria-label="Effacer la recherche" onClick={() => setQ('')}><X size={17} /></button>}
-          </label>
-          <button className={filtresActifs ? 'collection-alt-filter is-active' : 'collection-alt-filter'} onClick={() => setFiltresOuverts(true)}>
-            <SlidersHorizontal size={17} /> Filtres
-            {(gamme || region || variante) && <i />}
-          </button>
-        </div>
+        {rechercheOuverte && (
+          <div className="collection-alt-tools">
+            <label className="collection-alt-search">
+              <Search size={19} aria-hidden="true" />
+              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une canette..." aria-label="Rechercher une canette" />
+              {q && <button type="button" aria-label="Effacer la recherche" onClick={() => setQ('')}><X size={17} /></button>}
+              <button type="button" aria-label="Fermer la recherche" onClick={() => { setRechercheOuverte(false); setQ('') }}><X size={17} /></button>
+            </label>
+          </div>
+        )}
 
         <div className="collection-alt-results-head">
           <div>
