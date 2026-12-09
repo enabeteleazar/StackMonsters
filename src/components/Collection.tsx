@@ -1,12 +1,12 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronRight, PackageSearch, SearchCheck } from 'lucide-react'
+import { ChevronRight, PackageSearch, Search, SearchCheck, SlidersHorizontal, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import type { Canette, FicheWiki as Fiche } from '../types'
 import { sansAccents } from '../categories'
 import FicheWiki from './FicheWiki'
-import BarreFiltres, { type Pastille } from './BarreFiltres'
 import FiltresWiki, { libelleGamme } from './FiltresWiki'
 import PhotoWiki from './PhotoWiki'
+import './Collection.css'
 
 type Props = {
   canettes: Canette[]
@@ -15,7 +15,6 @@ type Props = {
 }
 
 type Onglet = 'possedees' | 'recherchees'
-
 type Tri = 'recent' | 'nom'
 
 const TRIS: { valeur: Tri; libelle: string }[] = [
@@ -23,10 +22,8 @@ const TRIS: { valeur: Tri; libelle: string }[] = [
   { valeur: 'nom', libelle: 'A → Z' },
 ]
 
-/** Champs communs aux canettes possédées et aux fiches recherchées, pour la recherche et les filtres. */
 type Filtrable = { nom: string; ean: string; flavor?: string; categorie: string; region: string; variante?: string }
 
-/** Chaque mot saisi doit apparaître dans le nom, la saveur, le pays, la gamme ou le code-barres (sans accents). */
 function correspond(c: Filtrable, mots: string[], gamme: string, region: string, variante: string) {
   if (gamme && c.categorie !== gamme) return false
   if (region && c.region !== region) return false
@@ -35,7 +32,6 @@ function correspond(c: Filtrable, mots: string[], gamme: string, region: string,
   return mots.every((m) => texte.includes(m))
 }
 
-/** Collection du compte, en liste (photo à gauche, nom à droite), dans l'univers de la landing page. */
 function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   const [q, setQ] = useState('')
   const [tri, setTri] = useState<Tri>('recent')
@@ -44,7 +40,6 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   const [variante, setVariante] = useState('')
   const [filtresOuverts, setFiltresOuverts] = useState(false)
   const [onglet, setOnglet] = useState<Onglet>('possedees')
-  // Canettes marquées « Je la cherche » (fiches du Wiki) ; null : pas encore chargées ou injoignables.
   const [recherchees, setRecherchees] = useState<Fiche[] | null>(null)
   const [erreurRecherchees, setErreurRecherchees] = useState(false)
   const [ouverte, setOuverte] = useState<string | null>(null)
@@ -65,21 +60,17 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
     }
   }, [surNonAutorise])
 
-  // Rechargées quand la collection change : une canette ajoutée n'est plus recherchée.
   useEffect(() => {
     void chargerRecherchees()
   }, [chargerRecherchees, canettes.length])
 
   const fermer = useCallback(() => setOuverte(null), [])
   const ficheOuverte = ouverte ? (recherchees?.find((f) => f.ean === ouverte) ?? null) : null
-  // Une canette décochée « Je la cherche » reste affichée tant que sa fiche est ouverte, puis quitte la liste
-  // (même si la réponse du serveur arrive après la fermeture).
   const cherchees = useMemo(
     () => recherchees?.filter((f) => f.je_cherche !== false || f.ean === ouverte) ?? null,
     [recherchees, ouverte],
   )
-
-  const mots = useMemo(() => sansAccents(q).split(/\s+/).filter(Boolean), [q])
+  const mots = useMemo(() => sansAccents(q).split(/\\s+/).filter(Boolean), [q])
 
   const rechercheesVues = useMemo(() => {
     const filtrees = (cherchees ?? []).filter((f) => correspond(f, mots, gamme, region, variante))
@@ -91,111 +82,119 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
     return filtrees.sort((a, b) => (tri === 'nom' ? a.nom.localeCompare(b.nom) : b.ajout.localeCompare(a.ajout)))
   }, [canettes, mots, gamme, region, variante, tri])
 
-  const pastilles = [
-    gamme && { cle: 'gamme', libelle: libelleGamme(gamme), retirer: () => setGamme('') },
-    region && { cle: 'region', libelle: region, retirer: () => setRegion('') },
-    variante && { cle: 'variante', libelle: variante, retirer: () => setVariante('') },
-    tri !== 'recent' && { cle: 'tri', libelle: TRIS.find((t) => t.valeur === tri)?.libelle ?? tri, retirer: () => setTri('recent') },
-  ].filter((p): p is Pastille => !!p)
   const effacerFiltres = () => {
     setGamme('')
     setRegion('')
     setVariante('')
     setTri('recent')
+    setQ('')
   }
-  const filtresActifs = !!(mots.length || gamme || region || variante)
+  const filtresActifs = !!(mots.length || gamme || region || variante || tri !== 'recent')
   const affichees = onglet === 'possedees' ? vues : rechercheesVues
+  const nombre = onglet === 'possedees' ? canettes.length : (cherchees?.length ?? 0)
 
   return (
-    <section className="collec">
-      <span className="lueur-page" aria-hidden="true" />
-
-      <div className="collec-contenu">
-        {/* En-tête compact, comme le Wiki : titre et nombre de canettes sur une ligne. */}
-        <div className="wiki-tete">
-          <h1 className="collec-titre">
-            Ma collection <b>Monster.</b>
-          </h1>
-          <p className="collec-compte">
-            <b>{canettes.length}</b> canette{canettes.length > 1 ? 's' : ''}
-          </p>
+    <section className="collec collection-alt">
+      <div className="collection-alt-inner">
+        <div className="collection-alt-hero">
+          <div className="collection-alt-hero-copy">
+            <span className="collection-alt-eyebrow">TON UNIVERS MONSTER</span>
+            <h1>Ma <em>collection</em></h1>
+            <p>Retrouve, explore et organise toutes tes canettes au même endroit.</p>
+            <div className="collection-alt-total">
+              <strong>{nombre}</strong>
+              <span>{nombre > 1 ? 'CANETTES' : 'CANETTE'} {onglet === 'recherchees' ? 'RECHERCHÉE(S)' : 'DANS TA COLLECTION'}</span>
+            </div>
+          </div>
+          <div className="collection-alt-hero-mark" aria-hidden="true">
+            <img src="/images/logo-badge.svg" alt="" />
+          </div>
         </div>
 
-        <div className="collec-tri collec-onglets" role="tablist" aria-label="Partie de la collection">
+        <div className="collection-alt-tabs" role="tablist" aria-label="Partie de la collection">
           <button role="tab" aria-selected={onglet === 'possedees'} onClick={() => setOnglet('possedees')}>
-            Possédées · {canettes.length}
+            Mes canettes <b>{canettes.length}</b>
           </button>
           <button role="tab" aria-selected={onglet === 'recherchees'} onClick={() => setOnglet('recherchees')}>
-            <SearchCheck size={16} aria-hidden="true" />
-            Recherchées{cherchees ? ` · ${cherchees.length}` : ''}
+            <SearchCheck size={16} aria-hidden="true" /> Mes recherches <b>{cherchees?.length ?? '…'}</b>
           </button>
         </div>
 
-        <BarreFiltres
-          q={q}
-          surSaisie={setQ}
-          nom="recherche"
-          libelle="Chercher un nom"
-          pastilles={pastilles}
-          surOuvrirFiltres={() => setFiltresOuverts(true)}
-          surEffacer={effacerFiltres}
-        />
+        <div className="collection-alt-tools">
+          <label className="collection-alt-search">
+            <Search size={20} aria-hidden="true" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une canette..." aria-label="Rechercher une canette" />
+            {q && <button type="button" aria-label="Effacer la recherche" onClick={() => setQ('')}><X size={17} /></button>}
+          </label>
+          <button className={filtresActifs ? 'collection-alt-filter is-active' : 'collection-alt-filter'} onClick={() => setFiltresOuverts(true)}>
+            <SlidersHorizontal size={17} /> Filtres
+            {(gamme || region || variante) && <i />}
+          </button>
+        </div>
+
+        <div className="collection-alt-results-head">
+          <div>
+            <span className="collection-alt-eyebrow">BIBLIOTHÈQUE PERSONNELLE</span>
+            <h2>{onglet === 'possedees' ? 'Tes canettes' : 'Ta liste de recherche'}</h2>
+          </div>
+          <span>{affichees.length} résultat{affichees.length > 1 ? 's' : ''}</span>
+        </div>
+
         {filtresActifs && (
-          <p className="wiki-resultats" aria-live="polite">
-            {affichees.length} résultat{affichees.length > 1 ? 's' : ''}
-          </p>
+          <div className="collection-alt-active-filters">
+            <span>Filtres actifs</span>
+            {gamme && <button onClick={() => setGamme('')}>{libelleGamme(gamme)} <X size={13} /></button>}
+            {region && <button onClick={() => setRegion('')}>{region} <X size={13} /></button>}
+            {variante && <button onClick={() => setVariante('')}>{variante} <X size={13} /></button>}
+            {tri !== 'recent' && <button onClick={() => setTri('recent')}>A → Z <X size={13} /></button>}
+            {mots.length > 0 && <button onClick={() => setQ('')}>Recherche <X size={13} /></button>}
+            <button className="collection-alt-clear" onClick={effacerFiltres}>Tout effacer</button>
+          </div>
         )}
 
         {onglet === 'possedees' ? (
           vues.length ? (
-            <ul className="collec-liste">
+            <div className="collection-alt-grid">
               {vues.map((c) => (
-                <li key={c.ean}>
-                  <button className="collec-ligne" onClick={() => surOuvrir(c.ean)}>
-                    <span className="collec-photo">
-                      <PhotoWiki source="collection" ean={c.ean} version={c.photo_version} taille={20} />
-                    </span>
-                    <span className="collec-nom">{c.nom || 'Sans nom'}</span>
-                    <ChevronRight size={20} className="collec-chevron" />
-                  </button>
-                </li>
+                <button className="collection-alt-card" key={c.ean} onClick={() => surOuvrir(c.ean)}>
+                  <span className="collection-alt-card-art">
+                    <PhotoWiki source="collection" ean={c.ean} version={c.photo_version} taille={20} />
+                    {c.categorie && <span className="collection-alt-badge">{libelleGamme(c.categorie)}</span>}
+                    <span className="collection-alt-card-arrow"><ChevronRight size={19} /></span>
+                  </span>
+                  <span className="collection-alt-card-info">
+                    <strong>{c.nom || 'Sans nom'}</strong>
+                    <span>{[c.volume, c.flavor].filter(Boolean).join(' · ') || c.ean}</span>
+                    <small>{c.nb > 1 ? `${c.nb} exemplaires` : c.etat || 'Dans ta collection'}</small>
+                  </span>
+                </button>
               ))}
-            </ul>
+            </div>
           ) : (
-            <p className="collec-vide">
-              <PackageSearch size={34} />
-              {canettes.length
-                ? 'Aucune canette ne correspond à ces critères.'
-                : 'Rien ici pour l’instant. Scanne ta première canette.'}
-            </p>
+            <p className="collection-alt-empty"><PackageSearch size={34} />{canettes.length ? 'Aucune canette ne correspond à ces critères.' : 'Ta collection est encore vide. Scanne ta première canette pour commencer.'}</p>
           )
         ) : rechercheesVues.length ? (
-          <ul className="collec-liste">
+          <div className="collection-alt-grid">
             {rechercheesVues.map((f) => (
-              <li key={f.ean}>
-                <button className="collec-ligne" onClick={() => setOuverte(f.ean)}>
-                  <span className="collec-photo">
-                    <PhotoWiki ean={f.ean} version={f.photo} taille={20} />
-                  </span>
-                  <span className="collec-nom">{f.nom || 'Sans nom'}</span>
-                  <ChevronRight size={20} className="collec-chevron" />
-                </button>
-              </li>
+              <button className="collection-alt-card" key={f.ean} onClick={() => setOuverte(f.ean)}>
+                <span className="collection-alt-card-art">
+                  <PhotoWiki ean={f.ean} version={f.photo} taille={20} />
+                  {f.categorie && <span className="collection-alt-badge">{libelleGamme(f.categorie)}</span>}
+                  <span className="collection-alt-card-arrow"><ChevronRight size={19} /></span>
+                </span>
+                <span className="collection-alt-card-info">
+                  <strong>{f.nom || 'Sans nom'}</strong>
+                  <span>{[f.volume, f.flavor].filter(Boolean).join(' · ') || f.ean}</span>
+                  <small>{f.variante || 'Canette recherchée'}</small>
+                </span>
+              </button>
             ))}
-          </ul>
+          </div>
         ) : (
-          <p className="collec-vide">
-            <SearchCheck size={34} />
-            {erreurRecherchees && recherchees === null
-              ? 'Liste des canettes recherchées indisponible hors ligne.'
-              : cherchees === null
-                ? 'Chargement…'
-                : cherchees.length
-                  ? 'Aucune canette ne correspond à ces critères.'
-                  : 'Aucune canette recherchée. Dans le Wiki, ouvre une fiche et touche « Je la cherche ».'}
-          </p>
+          <p className="collection-alt-empty"><SearchCheck size={34} />{erreurRecherchees && recherchees === null ? 'Liste des canettes recherchées indisponible hors ligne.' : cherchees === null ? 'Chargement…' : cherchees.length ? 'Aucune canette ne correspond à ces critères.' : 'Aucune canette recherchée. Dans le Wiki, ouvre une fiche et touche « Je la cherche ».'}</p>
         )}
       </div>
+
       {filtresOuverts && (
         <FiltresWiki
           gamme={gamme}
@@ -239,6 +238,4 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   )
 }
 
-// Mémorisée (P-F-11) : les rendus de App (message temporaire, relectures) ne la recalculent plus si ses props
-// n'ont pas changé.
 export default memo(Collection)
