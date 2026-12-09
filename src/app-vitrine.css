@@ -73,7 +73,7 @@ body{font-family:var(--sm-font);background:radial-gradient(ellipse at 50% -18%,r
 #root .communaute-publication-meta{padding:13px 15px 16px;display:grid;gap:7px}
 #root .communaute-auteur{display:flex;align-items:center;gap:9px;font-size:15px}
 #root .communaute-avatar{width:29px;height:29px;border-radius:50%;display:grid;place-items:center;background:rgba(165,239,34,.12);border:1px solid rgba(165,239,34,.25);color:var(--sm-green);font-size:13px}
-#root .communaute-publication-meta time{font-family:Arial,sans-serif;font-size:11px;color:var(--sm-muted)}
+#root .communaute-publication-meta time{font-family:var(--sm-font);font-size:11px;color:var(--sm-muted)}
 #root .communaute-publication-meta strong{font-size:17px;font-weight:500}
 #root .communaute-vide{padding:52px 24px;text-align:center;border:1px dashed #384139;border-radius:18px;background:rgba(255,255,255,.015)}
 #root .communaute-vide>span{display:inline-grid;place-items:center;width:58px;height:58px;border-radius:50%;background:rgba(165,239,34,.09);color:var(--sm-green)}
