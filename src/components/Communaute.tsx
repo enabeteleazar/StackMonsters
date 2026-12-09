@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Heart, MessageCircle, RefreshCw, Share2, Users, X } from 'lucide-react'
+import { Facebook, Heart, Instagram, MessageCircle, RefreshCw, Share2, Users, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import type { PublicationCommunaute } from '../types'
 
@@ -74,7 +74,7 @@ function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, obtenir
     setPartageErreur('')
     setMenuPartage(true)
   }
-  const partagerPhoto = async () => {
+  const partagerPhoto = async (reseau: 'Facebook' | 'Instagram') => {
     setPartageErreur('')
     try {
       if (typeof navigator.share !== 'function') {
@@ -118,7 +118,8 @@ function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, obtenir
               <div><span>PARTAGER</span><strong>{nom}</strong></div>
               <button type="button" className="communaute-partage-fermer" aria-label="Fermer" onClick={() => setMenuPartage(false)}><X size={20} /></button>
             </div>
-            <button type="button" onClick={() => void partagerPhoto()}><Share2 size={19} /><span>Partager la photo</span></button>
+            <button type="button" onClick={() => void partagerPhoto('Facebook')}><Facebook size={19} /><span>Partager la photo sur Facebook</span></button>
+            <button type="button" onClick={() => void partagerPhoto('Instagram')}><Instagram size={19} /><span>Partager la photo sur Instagram</span></button>
             <a href={'https://wa.me/?text=' + encodeURIComponent(texte + ' ' + url)} target="_blank" rel="noreferrer"><MessageCircle size={19} /><span>WhatsApp</span></a>
             {partageErreur && <p className="communaute-partage-erreur" role="status">{partageErreur}</p>}
           </section>
