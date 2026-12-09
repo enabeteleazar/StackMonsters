@@ -81,3 +81,39 @@
   object-fit:cover;
   box-sizing:border-box;
 }
+
+
+/* En-tête des publications : auteur à gauche, date à droite, canette en dessous. */
+#racine .communaute-publication-meta{
+  display:block;
+  width:100%;
+  min-width:0;
+  margin:0 0 12px;
+}
+#racine .communaute-publication-ligne{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  width:100%;
+  min-width:0;
+}
+#racine .communaute-publication-ligne .communaute-auteur{
+  min-width:0;
+  overflow-wrap:anywhere;
+  color:#fff;
+  font-weight:700;
+}
+#racine .communaute-publication-ligne time{
+  flex:0 0 auto;
+  color:#9298a4;
+  font-size:12px;
+  text-align:right;
+}
+#racine .communaute-publication-nom{
+  display:block;
+  margin-top:5px;
+  color:#a5ef22;
+  font-size:15px;
+  font-weight:700;
+}
