@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { RefreshCw, Users } from 'lucide-react'
+import { Heart, RefreshCw, Share2, Users } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import type { PublicationCommunaute } from '../types'
 
@@ -22,6 +22,61 @@ function PhotoPublication({ publication }: { publication: PublicationCommunaute 
   }, [publication.user_id, publication.ean, publication.photo_version])
   return url ? <img src={url} alt={publication.nom ? `Photo de ${publication.nom}` : 'Photo partagée'} loading="lazy" /> : (
     <div className="communaute-photo-attente" />
+  )
+}
+
+function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, surNonAutorise, visiteur = false }: {
+  userId: number; ean: string; nom: string; pseudo: string; aimeInitial?: number;
+  surNonAutorise: () => void; visiteur?: boolean
+}) {
+  const [aime, setAime] = useState(false)
+  const [compte, setCompte] = useState(aimeInitial)
+  const [envoi, setEnvoi] = useState(false)
+
+  useEffect(() => {
+    if (visiteur) return
+    let actif = true
+    api.etatLikeCommunaute(userId, ean)
+      .then((r) => { if (actif) setAime(r.aime) })
+      .catch(() => {})
+    return () => { actif = false }
+  }, [userId, ean, visiteur])
+
+  const basculer = async () => {
+    if (visiteur) { surNonAutorise(); return }
+    if (envoi) return
+    setEnvoi(true)
+    try {
+      const r = await api.basculerLikeCommunaute(userId, ean)
+      setAime(r.aime)
+      setCompte(r.aime_count)
+    } catch (e) {
+      if (e instanceof NonAutorise) surNonAutorise()
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
+  const partager = async () => {
+    const url = window.location.href
+    const titre = `${nom} — StackMonsters`
+    const texte = `${pseudo} a partagé ${nom} sur StackMonsters.`
+    try {
+      if (navigator.share) await navigator.share({ title: titre, text: texte, url })
+      else if (navigator.clipboard) await navigator.clipboard.writeText(`${texte} ${url}`)
+    } catch { /* Partage annulé par l'utilisateur ou indisponible. */ }
+  }
+
+  return (
+    <div className="communaute-actions">
+      <button type="button" className={`communaute-action-like${aime ? ' est-aime' : ''}`} onClick={() => void basculer()} disabled={envoi} aria-label={aime ? 'Ne plus aimer cette photo' : 'Aimer cette photo'} aria-pressed={aime}>
+        <Heart size={20} fill={aime ? 'currentColor' : 'none'} />
+        <span>{compte}</span>
+      </button>
+      <button type="button" className="communaute-action-partage" onClick={() => void partager()} aria-label="Partager cette photo">
+        <Share2 size={20} />
+      </button>
+    </div>
   )
 }
 
@@ -92,12 +147,14 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
             <div className="communaute-publication-photo">
               <img src={p.photo} alt={`Photo de ${p.nom}`} loading="lazy" />
             </div>
+            <ActionsPublication userId={0} ean={p.id} nom={p.nom} pseudo={p.pseudo} surNonAutorise={surNonAutorise} visiteur />
           </article>
         ))}
         {!visiteur && publications.map((p) => (
           <article className="communaute-publication" key={`${p.user_id}-${p.ean}-${p.ajout}`}>
             <EntetePublication pseudo={p.nom_public || 'Collectionneur'} date={p.ajout} nom={p.nom || 'Canette Monster'} />
             <div className="communaute-publication-photo"><PhotoPublication publication={p} /></div>
+            <ActionsPublication userId={p.user_id} ean={p.ean} nom={p.nom || 'Canette Monster'} pseudo={p.nom_public || 'Collectionneur'} aimeInitial={p.aime_count || 0} surNonAutorise={surNonAutorise} />
           </article>
         ))}
       </div>
