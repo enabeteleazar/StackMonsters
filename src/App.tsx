@@ -383,7 +383,7 @@ export default function App() {
         </main>
         <nav className="nav-bas">
           <button aria-current={vue === "accueil"} onClick={() => setVue("accueil")}><Home size={19} />Communauté</button>
-          <button aria-current={vue === "collec"} onClick={() => setVue("collec")}><LayoutGrid size={19} />Collection</button>
+          <button aria-current={vue === "collec"} onClick={() => setVue("collec")}><LayoutGrid size={19} />Catalogue</button>
           <button className="nav-scan" onClick={() => ouvrirAcces('inscription')} aria-label="Scanner une canette">
             <span className="nav-scan-rond"><ScanLine size={22} strokeWidth={2.4} /></span>
           </button>
