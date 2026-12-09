@@ -1471,3 +1471,28 @@ a.accueil-co-secondaire{text-decoration:none}
 /* Logo des écrans applicatifs : le même badge que la vitrine. */
 body:has(nav.nav-bas) header .accueil-public-marque,
 body:has(.attente-session) header .accueil-public-marque{width:34px;height:34px;border-radius:0;box-shadow:none}
+
+
+/* Communauté : état aimé visible et menu de partage de secours. */
+.communaute-action-like.est-aime { color: #ff4058; }
+.communaute-action-like.est-aime svg { fill: currentColor; stroke: currentColor; }
+.communaute-partage-fond {
+  position: fixed; inset: 0; z-index: 1000; display: flex; align-items: flex-end;
+  justify-content: center; padding: 18px; background: rgb(0 0 0 / 68%);
+}
+.communaute-partage-menu {
+  width: min(100%, 440px); padding: 18px; border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 20px; background: #171a16; color: #fff; box-shadow: 0 18px 60px rgb(0 0 0 / 45%);
+}
+.communaute-partage-entete { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.communaute-partage-entete div { display: grid; gap: 4px; }
+.communaute-partage-entete span { color: #a5ef22; font-size: 11px; letter-spacing: .12em; }
+.communaute-partage-entete strong { font-size: 18px; }
+.communaute-partage-menu button, .communaute-partage-menu a {
+  display: flex; align-items: center; gap: 13px; width: 100%; min-height: 48px; padding: 10px 12px;
+  border: 0; border-radius: 10px; background: transparent; color: inherit; text-align: left;
+  text-decoration: none; font: inherit; cursor: pointer;
+}
+.communaute-partage-menu button:hover, .communaute-partage-menu a:hover { background: rgb(255 255 255 / 8%); }
+.communaute-partage-menu button span, .communaute-partage-menu a span { flex: 1; }
+.communaute-partage-menu button:last-child { justify-content: flex-start; }
