@@ -58,9 +58,11 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
           <h1>La <b>communauté.</b></h1>
           <p>Les dernières canettes partagées par les collectionneurs.</p>
         </div>
-        <button className="communaute-refresh" onClick={() => void charger()} disabled={chargement} aria-label="Actualiser le fil">
-          <RefreshCw size={18} />
-        </button>
+        {!visiteur && (
+          <button className="communaute-refresh" onClick={() => void charger()} disabled={chargement} aria-label="Actualiser le fil">
+            <RefreshCw size={18} />
+          </button>
+        )}
       </div>
 
       {!visiteur && chargement && publications.length === 0 && <p className="communaute-message">Chargement du fil…</p>}
