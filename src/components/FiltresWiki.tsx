@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Repeat2, SearchCheck, X } from 'lucide-react'
 import { CATEGORIES, REGIONS, VARIANTES } from '../categories'
 import type { TriWiki } from '../types'
@@ -63,18 +63,63 @@ export default function FiltresWiki({
   gamme, region, variante, tri, jeCherche, doubles, nbJeCherche, proprietaire, total, surChange, surEffacer, surFermeture,
   echanges = true, tris = TRIS, nouveautes = true,
 }: Props) {
+  const panneauRef = useRef<HTMLElement>(null)
+
   useEffect(() => {
+    const panneau = panneauRef.current
+    if (!panneau) return
+
+    const focusPrecedent = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const debordementPrecedent = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    const selecteurFocus = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    const elementsFocusables = () => Array.from(panneau.querySelectorAll<HTMLElement>(selecteurFocus))
+      .filter((element) => element.getAttribute('aria-hidden') !== 'true')
+
+    const premier = elementsFocusables()[0]
+    ;(premier ?? panneau).focus()
+
     const touche = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') surFermeture()
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        surFermeture()
+        return
+      }
+      if (e.key !== 'Tab') return
+
+      const elements = elementsFocusables()
+      if (!elements.length) {
+        e.preventDefault()
+        panneau.focus()
+        return
+      }
+
+      const premierElement = elements[0]
+      const dernierElement = elements[elements.length - 1]
+      if (e.shiftKey && (document.activeElement === premierElement || !panneau.contains(document.activeElement))) {
+        e.preventDefault()
+        dernierElement.focus()
+      } else if (!e.shiftKey && (document.activeElement === dernierElement || !panneau.contains(document.activeElement))) {
+        e.preventDefault()
+        premierElement.focus()
+      }
     }
+
     window.addEventListener('keydown', touche)
-    return () => window.removeEventListener('keydown', touche)
+    return () => {
+      window.removeEventListener('keydown', touche)
+      document.body.style.overflow = debordementPrecedent
+      if (focusPrecedent?.isConnected) focusPrecedent.focus()
+    }
   }, [surFermeture])
 
   return (
-    <div className="filtres-fond" onClick={surFermeture}>
+    <div className="filtres-fond" role="presentation" onClick={surFermeture}>
       <section
+        ref={panneauRef}
         className="filtres-panneau"
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="filtres-titre"
