@@ -92,16 +92,25 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   }
   const filtresActifs = !!(mots.length || gamme || region || variante || tri !== 'recent')
   const affichees = onglet === 'possedees' ? vues : rechercheesVues
+  const gammesDisponibles = useMemo(() => {
+    const source = onglet === 'possedees' ? canettes : (cherchees ?? [])
+    return [...new Set(source.map((c) => c.categorie).filter(Boolean))].sort((a, b) => libelleGamme(a).localeCompare(libelleGamme(b)))
+  }, [canettes, cherchees, onglet])
 
   return (
     <section className="collec collection-alt">
       <div className="collection-alt-inner">
-        <div className="collection-alt-heading">
-          <div>
-            <span className="collection-alt-eyebrow">STACKMONSTERS</span>
-            <h1>Ma <em>collection</em></h1>
-            <p>{onglet === 'recherchees' ? 'Les canettes que tu souhaites trouver.' : `${canettes.length} canette${canettes.length > 1 ? 's' : ''} dans ta collection.`}</p>
+        <section className="collection-alt-hero">
+          <div className="collection-alt-hero-copy">
+            <span className="collection-alt-eyebrow">STACKMONSTERS / TON ESPACE</span>
+            <h1>Ma <em>collection.</em></h1>
+            <p>{onglet === 'recherchees' ? 'Les canettes que tu souhaites retrouver.' : 'Toutes tes canettes réunies au même endroit.'}</p>
+            <div className="collection-alt-total">
+              <strong>{onglet === 'recherchees' ? (cherchees?.length ?? '—') : canettes.length}</strong>
+              <span>{onglet === 'recherchees' ? 'CANETTES SOUHAITÉES' : 'CANETTES COLLECTIONNÉES'}</span>
+            </div>
           </div>
+          <img className="collection-alt-hero-mark" src="/images/logo-badge.svg" alt="" />
           <div className="collection-alt-actions" aria-label="Actions de collection">
             <button type="button" className={onglet === 'recherchees' ? 'is-active' : ''} aria-label="Afficher mes souhaits" title="Souhaits" onClick={() => setOnglet(onglet === 'recherchees' ? 'possedees' : 'recherchees')}>
               <Heart size={20} />
@@ -115,6 +124,13 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
               {(gamme || region || variante) && <i />}
             </button>
           </div>
+        </section>
+
+        <div className="collection-alt-quick-filters" aria-label="Filtres rapides par gamme">
+          <button type="button" className={!gamme ? 'is-active' : ''} aria-pressed={!gamme} onClick={() => setGamme('')}>Toutes</button>
+          {gammesDisponibles.map((g) => (
+            <button type="button" key={g} className={gamme === g ? 'is-active' : ''} aria-pressed={gamme === g} onClick={() => setGamme(gamme === g ? '' : g)}>{libelleGamme(g)}</button>
+          ))}
         </div>
 
         {rechercheOuverte && (
