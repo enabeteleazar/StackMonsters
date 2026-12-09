@@ -96,6 +96,10 @@ async function requete<T>(chemin: string, init?: RequestInit): Promise<T> {
 export const api = {
   liste: () => requete<Canette[]>('/cans'),
   communaute: () => requete<PublicationCommunaute[]>('/public/communaute'),
+  etatLikeCommunaute: (userId: number, ean: string) =>
+    requete<{ aime: boolean }>(`/communaute/${userId}/${encodeURIComponent(ean)}/like`),
+  basculerLikeCommunaute: (userId: number, ean: string) =>
+    requete<{ aime: boolean; aime_count: number }>(`/communaute/${userId}/${encodeURIComponent(ean)}/like`, { method: 'POST' }),
   communautePhoto: (userId: number, ean: string, version: string) => photoCommunauteLocale(userId, ean, version),
   /** Échanges : notifications de mise en relation et conversations ouvertes (repère aussi les nouvelles paires). */
   echanges: () => requete<EtatEchanges>('/echanges'),
