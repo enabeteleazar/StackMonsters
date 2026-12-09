@@ -34,6 +34,7 @@ function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, surNonA
   const [envoi, setEnvoi] = useState(false)
   const [menuPartage, setMenuPartage] = useState(false)
   const [copie, setCopie] = useState(false)
+  const [invitationConnexion, setInvitationConnexion] = useState(false)
 
   useEffect(() => {
     if (visiteur) return
@@ -45,7 +46,7 @@ function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, surNonA
   }, [userId, ean, visiteur])
 
   const basculer = async () => {
-    if (visiteur) { surNonAutorise(); return }
+    if (visiteur) { setInvitationConnexion(true); return }
     if (envoi) return
     const aimeAvant = aime
     const compteAvant = compte
@@ -105,6 +106,13 @@ function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, surNonA
       <button type="button" className="communaute-action-partage" onClick={() => void partager()} aria-label="Partager cette photo">
         <Share2 size={20} />
       </button>
+      {invitationConnexion && (
+        <div className="communaute-like-invitation" role="status">
+          <span>Connecte-toi pour aimer cette photo.</span>
+          <button type="button" onClick={surNonAutorise}>Se connecter</button>
+          <button type="button" className="communaute-like-fermer" onClick={() => setInvitationConnexion(false)} aria-label="Fermer"><X size={16} /></button>
+        </div>
+      )}
       {menuPartage && (
         <div className="communaute-partage-fond" role="presentation" onClick={() => { setMenuPartage(false); setCopie(false) }}>
           <section className="communaute-partage-menu" role="dialog" aria-modal="true" aria-label="Partager cette publication" onClick={(e) => e.stopPropagation()}>
