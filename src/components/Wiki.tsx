@@ -90,7 +90,7 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
               ? { nouveautes: true }
               : { categorie: gamme }),
           region, variante, tri, page, signalees: signaleesSeules, a_verifier: aVerifierSeules,
-          je_cherche: jeChercheSeules, doubles: doublesSeules,
+          je_cherche: visiteur ? false : jeChercheSeules, doubles: visiteur ? false : doublesSeules, public: visiteur,
         })
         if (numero !== requeteEnCours.current) return // une recherche plus récente a pris le relais
         const recues = corrigerResultat(numero, r.fiches)
@@ -317,8 +317,8 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
           region={region}
           variante={variante}
           tri={tri}
-          jeCherche={jeChercheSeules}
-          doubles={doublesSeules}
+          jeCherche={visiteur ? false : jeChercheSeules}
+          doubles={visiteur ? false : doublesSeules}
           nbJeCherche={resultat?.je_cherche ?? 0}
           proprietaire={peutEditer}
           total={chargement ? null : (resultat?.total ?? null)}
