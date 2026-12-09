@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, Copy, Facebook, Heart, Instagram, Link2, MessageCircle, RefreshCw, Share2, Users, X } from 'lucide-react'
+import { Facebook, Heart, Instagram, MessageCircle, RefreshCw, Share2, Users, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import type { PublicationCommunaute } from '../types'
 
@@ -33,7 +33,6 @@ function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, obtenir
   const [compte, setCompte] = useState(aimeInitial)
   const [envoi, setEnvoi] = useState(false)
   const [menuPartage, setMenuPartage] = useState(false)
-  const [copie, setCopie] = useState(false)
   const [partageErreur, setPartageErreur] = useState('')
   const [invitationConnexion, setInvitationConnexion] = useState(false)
 
@@ -96,22 +95,6 @@ function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, obtenir
       setPartageErreur('Impossible de préparer la photo. Réessaie.')
     }
   }
-  const copierLien = async () => {
-    try {
-      await navigator.clipboard.writeText(url)
-    } catch {
-      const champ = document.createElement('textarea')
-      champ.value = url
-      champ.style.position = 'fixed'
-      champ.style.opacity = '0'
-      document.body.appendChild(champ)
-      champ.select()
-      document.execCommand('copy')
-      champ.remove()
-    }
-    setCopie(true)
-  }
-
   return (
     <div className="communaute-actions">
       <button type="button" className={`communaute-action-like${aime ? ' est-aime' : ''}`} onClick={() => void basculer()} disabled={envoi} aria-label={aime ? 'Ne plus aimer cette photo' : 'Aimer cette photo'} aria-pressed={aime}>
@@ -129,15 +112,14 @@ function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, obtenir
         </div>
       )}
       {menuPartage && (
-        <div className="communaute-partage-fond" role="presentation" onClick={() => { setMenuPartage(false); setCopie(false) }}>
+        <div className="communaute-partage-fond" role="presentation" onClick={() => setMenuPartage(false)}>
           <section className="communaute-partage-menu" role="dialog" aria-modal="true" aria-label="Partager cette publication" onClick={(e) => e.stopPropagation()}>
             <div className="communaute-partage-entete">
               <div><span>PARTAGER</span><strong>{nom}</strong></div>
-              <button type="button" className="communaute-partage-fermer" aria-label="Fermer" onClick={() => { setMenuPartage(false); setCopie(false) }}><X size={20} /></button>
+              <button type="button" className="communaute-partage-fermer" aria-label="Fermer" onClick={() => setMenuPartage(false)}><X size={20} /></button>
             </div>
             <button type="button" onClick={() => void partagerPhoto('Facebook')}><Facebook size={19} /><span>Partager la photo sur Facebook</span></button>
             <button type="button" onClick={() => void partagerPhoto('Instagram')}><Instagram size={19} /><span>Partager la photo sur Instagram</span></button>
-            <button type="button" onClick={() => void copierLien()}><Link2 size={19} /><span>Copier le lien</span>{copie ? <Check size={18} /> : <Copy size={17} />}</button>
             <a href={'https://wa.me/?text=' + encodeURIComponent(texte + ' ' + url)} target="_blank" rel="noreferrer"><MessageCircle size={19} /><span>WhatsApp</span></a>
             {partageErreur && <p className="communaute-partage-erreur" role="status">{partageErreur}</p>}
           </section>
