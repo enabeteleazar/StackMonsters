@@ -2185,3 +2185,19 @@ body:has(nav.nav-bas) header .logo-marque{display:none}
     padding-top:calc(8px + env(safe-area-inset-top,0px));
   }
 }
+
+/* iOS PWA : la barre d'état est superposée au viewport en mode standalone.
+   Réserve sa zone sur l'en-tête de connexion sans changer le navigateur classique
+   (où safe-area-inset-top vaut généralement 0). */
+.app-access > .app-public-header{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  height:calc(78px + env(safe-area-inset-top,0px));
+  min-height:calc(78px + env(safe-area-inset-top,0px));
+}
+@media(max-width:560px){
+  .app-access > .app-public-header{
+    height:calc(68px + env(safe-area-inset-top,0px));
+    min-height:calc(68px + env(safe-area-inset-top,0px));
+  }
+}
