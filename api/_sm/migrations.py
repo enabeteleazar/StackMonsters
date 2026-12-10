@@ -357,4 +357,9 @@ CREATE INDEX IF NOT EXISTS communaute_likes_publication ON communaute_likes (aut
     (30, """
 ALTER TABLE collection ADD COLUMN IF NOT EXISTS pays_ajout TEXT NOT NULL DEFAULT '';
 """),
+    # Communauté : partage automatique et permanent de toutes les photos publiées.
+    (31, """
+ALTER TABLE users ALTER COLUMN partage_photos SET DEFAULT true;
+UPDATE users SET partage_photos = true;
+"""),
 ]
