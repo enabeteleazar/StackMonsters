@@ -362,4 +362,21 @@ ALTER TABLE collection ADD COLUMN IF NOT EXISTS pays_ajout TEXT NOT NULL DEFAULT
 ALTER TABLE users ALTER COLUMN partage_photos SET DEFAULT true;
 UPDATE users SET partage_photos = true;
 """),
+    # Notifications sociales : historique persistant et état lu/non lu par destinataire.
+    (32, """
+CREATE TABLE IF NOT EXISTS notifications_communaute (
+    id BIGSERIAL PRIMARY KEY,
+    destinataire_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    acteur_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    acteur_pseudo TEXT NOT NULL,
+    type TEXT NOT NULL,
+    ean TEXT NOT NULL,
+    lu BOOLEAN NOT NULL DEFAULT false,
+    cree TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS notifications_communaute_non_lues
+    ON notifications_communaute (destinataire_id, id DESC) WHERE lu = false;
+CREATE INDEX IF NOT EXISTS notifications_communaute_destinataire
+    ON notifications_communaute (destinataire_id, id DESC);
+"""),
 ]
