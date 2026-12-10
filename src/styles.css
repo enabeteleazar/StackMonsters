@@ -2223,22 +2223,21 @@ body:has(nav.nav-bas) header .logo-marque{display:none}
   touch-action:pan-y;
 }
 
-/* Fiche Wiki — informations regroupées en grille lisible, sans répéter les trois
-   attributs déjà présentés sous le visuel. */
+/* Fiche Wiki — mêmes surfaces, contrastes et accent que les cartes de Collection. */
 .verdict.fiche-wiki .fiche-infos{
   margin:0 0 14px;
   padding:0;
   overflow:hidden;
-  border:1px solid rgba(165,239,34,.16);
+  border:1px solid rgba(255,255,255,.07);
   border-radius:16px;
-  background:linear-gradient(145deg,rgba(27,34,24,.92),rgba(14,18,13,.96));
+  background:linear-gradient(145deg,#22242e,#151720);
 }
 .verdict.fiche-wiki .fiche-infos .etiquette{
   display:flex;
   align-items:center;
   gap:7px;
   padding:14px 15px 8px;
-  color:#a5ef22;
+  color:#7df33b;
   font:600 14px "Oswald",sans-serif;
   letter-spacing:.08em;
 }
@@ -2258,19 +2257,19 @@ body:has(nav.nav-bas) header .logo-marque{display:none}
   min-width:0;
   min-height:58px;
   padding:9px 10px;
-  border:1px solid rgba(255,255,255,.055);
+  border:1px solid rgba(255,255,255,.07);
   border-radius:10px;
-  background:rgba(255,255,255,.025);
+  background:#171922;
 }
 .verdict.fiche-wiki .fiche-infos dt{
-  color:#aeb0b9;
+  color:#9da1ad;
   font:400 11px "Oswald",sans-serif;
   letter-spacing:.03em;
   text-transform:uppercase;
 }
 .verdict.fiche-wiki .fiche-infos dd{
   margin:0;
-  color:#f5f5f7;
+  color:#f5f6fa;
   text-align:left;
   font:600 14px/1.25 "Oswald",sans-serif;
   overflow-wrap:anywhere;
@@ -2278,22 +2277,22 @@ body:has(nav.nav-bas) header .logo-marque{display:none}
 .verdict.fiche-wiki .fiche-description{
   margin:0 0 16px;
   padding:14px 15px 16px;
-  border:1px solid rgba(165,239,34,.16);
+  border:1px solid rgba(255,255,255,.07);
   border-radius:16px;
-  background:linear-gradient(145deg,rgba(27,34,24,.92),rgba(14,18,13,.96));
+  background:linear-gradient(145deg,#22242e,#151720);
 }
 .verdict.fiche-wiki .fiche-description .etiquette{
   display:flex;
   align-items:center;
   gap:7px;
   margin:0 0 9px;
-  color:#a5ef22;
+  color:#7df33b;
   font:600 14px "Oswald",sans-serif;
   letter-spacing:.08em;
 }
 .verdict.fiche-wiki .fiche-description p{
   margin:0;
-  color:#f2f5ed;
+  color:#d0d2d7;
   font:400 14px/1.55 "Oswald",sans-serif;
   white-space:pre-line;
   overflow-wrap:anywhere;
