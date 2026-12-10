@@ -21,7 +21,6 @@ type Props = {
   surCollectionChangee: () => Promise<void>
   /** Ouvre la fiche détaillée d'une canette déjà possédée. */
   surFicheComplete: () => void
-  surScanner: () => void
   surTermine: (message: string) => void
   surFermeture: () => void
   surNonAutorise: () => void
