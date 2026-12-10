@@ -4,6 +4,7 @@ import { api, NonAutorise } from '../api'
 import type { Canette, FicheWiki as Fiche } from '../types'
 import { sansAccents } from '../categories'
 import FicheWiki from './FicheWiki'
+import Verdict from './Verdict'
 import FiltresWiki, { libelleGamme } from './FiltresWiki'
 import PhotoWiki from './PhotoWiki'
 import './Collection.css'
@@ -62,6 +63,7 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
   const chargementRechercheesLance = useRef(false)
   const [erreurRecherchees, setErreurRecherchees] = useState(false)
   const [ouverte, setOuverte] = useState<string | null>(null)
+  const [canetteDemoOuverte, setCanetteDemoOuverte] = useState<Canette | null>(null)
 
   const chargerRecherchees = useCallback(async () => {
     try {
@@ -174,7 +176,7 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
           vues.length ? (
             <div className="collection-alt-grid">
               {vues.map((c) => (
-                <button className="collection-alt-card" key={c.ean} onClick={() => surOuvrir(c.ean)}>
+                <button className="collection-alt-card" key={c.ean} onClick={() => (visiteur ? setCanetteDemoOuverte(c) : surOuvrir(c.ean))}>
                   <span className="collection-alt-card-art">
                     <PhotoWiki source="collection" ean={c.ean} version={c.photo_version} taille={20} />
                     {c.categorie && <span className="collection-alt-badge">{libelleGamme(c.categorie)}</span>}
@@ -235,6 +237,20 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
           }}
           surEffacer={effacerFiltres}
           surFermeture={() => setFiltresOuverts(false)}
+        />
+      )}
+      {canetteDemoOuverte && visiteur && (
+        <Verdict
+          ean={canetteDemoOuverte.ean}
+          existante={canetteDemoOuverte}
+          canettes={canettesAffichees}
+          surNonAutorise={surNonAutorise}
+          surEnregistrer={async () => null}
+          surOuvrir={() => {}}
+          surSupprimer={async () => {}}
+          surFermeture={() => setCanetteDemoOuverte(null)}
+          surCollectionChangee={async () => {}}
+          lectureSeule
         />
       )}
       {ficheOuverte && (
