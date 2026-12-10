@@ -756,6 +756,12 @@ def connexion(request: Request) -> Iterator[psycopg.Connection]:
         yield cx
 
 
+def connexion_publique() -> Iterator[psycopg.Connection]:
+    """Connexion en lecture pour les routes publiques ; aucun jeton de session n'est requis."""
+    with base() as cx:
+        yield cx
+
+
 # Routes ouvertes à un compte en attente de suppression (#3) : savoir qu'il l'est, annuler, se déconnecter.
 ROUTES_PENDANT_LA_SUPPRESSION = frozenset({"moi", "annuler_suppression", "deconnexion", "deconnexion_partout", "renouveler"})
 SUPPRESSION_PROGRAMMEE = "suppression du compte programmée"
@@ -2920,7 +2926,7 @@ def wiki_recherche_publique(
     tri: Literal["pertinence", "nom", "recent"] = "pertinence",
     page: int = Query(default=1, ge=1, le=10_000),
     par_page: int = Query(default=24, ge=1, le=PAR_PAGE_MAX),
-    cx: psycopg.Connection = Depends(connexion),
+    cx: psycopg.Connection = Depends(connexion_publique),
 ) -> dict:
     """Catalogue public en lecture seule : aucune donnée de collection ou de recherche personnelle."""
     q = " ".join(q.split())
@@ -2964,7 +2970,7 @@ def wiki_recherche_publique(
 
 @app.get("/public/wiki/{ean}/photo")
 @app.get("/api/public/wiki/{ean}/photo")
-def wiki_photo_publique(ean: str, cx: psycopg.Connection = Depends(connexion)) -> Response:
+def wiki_photo_publique(ean: str, cx: psycopg.Connection = Depends(connexion_publique)) -> Response:
     """Photo publique uniquement si la fiche est visible dans le catalogue."""
     with cx.transaction():
         r = cx.execute("SELECT photo FROM wiki WHERE ean = %s AND moderation <> 'refusee'", (ean,)).fetchone()
