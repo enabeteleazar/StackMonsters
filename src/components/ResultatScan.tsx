@@ -174,9 +174,9 @@ export default function ResultatScan(p: Props) {
       }
       // La photo de la fiche rejoint la collection au moment de l'ajout seulement.
       // Formulaire court : la photo prise par l'utilisateur, déjà dans la canette.
-      const photo = carte.canette.photo ?? (carte.photo.source === 'wiki' && carte.photo.version
-        ? await api.wikiPhotoData(carte.canette.ean, carte.photo.version).catch(() => null)
-        : null)
+      // Seule une photo prise/choisie par le collectionneur est enregistrée dans sa collection.
+      // L'image du Wiki reste un aperçu et ne déclenche jamais une publication communautaire.
+      const photo = carte.canette.photo ?? null
       return { canette: await api.enregistrer({ ...carte.canette, photo }, { nouvelle: true }), apercu: photo }
     })
     setOccupe(false)
@@ -201,6 +201,7 @@ export default function ResultatScan(p: Props) {
       return
     }
     const { canette } = issue.valeur
+    if (canette.photo) window.dispatchEvent(new Event('stackmonsters:communaute-refresh'))
     if (carte.cas === 'possedee') {
       await p.surCollectionChangee()
       p.surTermine(messageAjout('possedee', canette.nom, canette.nb))
