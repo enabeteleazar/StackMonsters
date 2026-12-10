@@ -895,47 +895,133 @@ nav.nav-bas button[aria-current="true"] svg{color:var(--acide);transform:transla
 .verdict .btn-danger svg{color:#ff8a8a}
 .verdict .btn-danger:hover{background:rgba(255,77,77,.08)}
 
-/* ============ scanner (même univers que la landing) ============ */
-.camera{background:radial-gradient(70% 45% at 80% 15%,rgba(158,232,24,.2),transparent 70%),#000}
-.camera video{position:absolute;inset:0}
-.camera-entete{position:absolute;top:0;left:0;right:0;z-index:2;padding:calc(16px + env(safe-area-inset-top)) 20px 10px;
-  background:linear-gradient(rgba(0,0,0,.75),transparent)}
-.camera .fermer{top:calc(16px + env(safe-area-inset-top));right:18px;z-index:3;background:rgba(0,0,0,.6);
-  border:1.5px solid rgba(158,232,24,.55);color:var(--blanc);box-shadow:0 0 16px -4px rgba(158,232,24,.6)}
-/* Au-dessus du voile sombre qui entoure le cadre de visée. */
-.camera-titre{position:relative;z-index:1;margin:0;font:700 italic clamp(22px,6.5vw,30px)/1.2 var(--display);
-  color:var(--blanc);text-shadow:0 2px 10px #000}
-.camera-titre b{color:var(--acide);text-shadow:0 0 22px rgba(158,232,24,.55)}
-/* Cadre de visée : bord discret et quatre coins lumineux. */
-.camera .fenetre{border:1.5px solid rgba(158,232,24,.35);border-radius:22px}
-.camera .coin{position:absolute;width:30px;height:30px;border:4px solid var(--acide);filter:drop-shadow(0 0 8px rgba(158,232,24,.8))}
-.camera .coin-hg{top:-3px;left:-3px;border-right:0;border-bottom:0;border-top-left-radius:22px}
-.camera .coin-hd{top:-3px;right:-3px;border-left:0;border-bottom:0;border-top-right-radius:22px}
-.camera .coin-bg{bottom:-3px;left:-3px;border-right:0;border-top:0;border-bottom-left-radius:22px}
-.camera .coin-bd{bottom:-3px;right:-3px;border-left:0;border-top:0;border-bottom-right-radius:22px}
-.camera .etat-scan{border:1px solid rgba(158,232,24,.35)}
-/* Lampe et zoom (#47) : affichés seulement si la caméra les permet. Le viseur laisse passer les touchers, pas eux. */
-.camera-reglages{position:relative;z-index:1;display:flex;align-items:center;gap:12px;pointer-events:auto}
-.camera-reglages .btn-icone{background:rgba(0,0,0,.6);border:1.5px solid rgba(158,232,24,.35);color:var(--blanc)}
-.camera-reglages .camera-lampe.allumee{background:var(--acide);border-color:var(--acide);color:#0A0C07;box-shadow:0 0 18px rgba(158,232,24,.55)}
-.camera-zoom{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(0,0,0,.6);border:1.5px solid rgba(158,232,24,.35)}
-.camera-zoom button{min-width:44px;min-height:36px;padding:0 10px;border-radius:999px;color:var(--blanc);
-  font:600 14px var(--display);letter-spacing:.04em}
+/* ============ scanner plein écran ============ */
+.camera{
+  position:fixed;inset:0;z-index:40;overflow:hidden;background:#000;
+  display:flex;flex-direction:column;isolation:isolate;
+}
+.camera video{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  /* Aucun filtre vidéo : le code-barres reste net et fidèle à l'image caméra. */
+}
+.camera::before{
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(0,0,0,.48),transparent 25%,transparent 62%,rgba(0,0,0,.72));
+}
+.camera .fermer{
+  position:absolute;top:calc(16px + env(safe-area-inset-top));right:18px;z-index:5;
+  width:44px;height:44px;border-radius:50%;background:rgba(5,7,4,.72);
+  border:1px solid rgba(165,239,34,.5);color:var(--blanc);
+  box-shadow:0 0 18px -5px rgba(165,239,34,.55);backdrop-filter:blur(8px);
+}
+/* Le viseur occupe la partie haute, la saisie manuelle reste dans une zone séparée en bas. */
+.camera .viseur{
+  position:absolute;inset:calc(10vh + env(safe-area-inset-top)) 0 auto;
+  height:calc(100% - 330px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  min-height:250px;display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:clamp(22px,5vh,38px);pointer-events:none;z-index:1;
+}
+.camera-titre{
+  margin:0;padding:0 52px;text-align:center;
+  font:700 italic clamp(27px,8vw,36px)/1.12 var(--display);
+  letter-spacing:.01em;color:var(--blanc);text-shadow:0 2px 14px #000;
+}
+.camera-titre b{color:var(--acide);text-shadow:0 0 22px rgba(165,239,34,.55)}
+/* Le masque sombre est créé autour de la fenêtre : l'intérieur reste clair, sans effet sur la vidéo. */
+.camera .fenetre{
+  position:relative;width:min(84vw,390px);aspect-ratio:2.05/1;
+  border:0;border-radius:18px;
+  box-shadow:0 0 0 100vmax rgba(0,0,0,.56);
+  background:transparent;
+}
+.camera .fenetre::before{
+  content:"";position:absolute;inset:-1px;border:1px solid rgba(165,239,34,.22);
+  border-radius:19px;box-shadow:0 0 26px -8px rgba(165,239,34,.55);
+  pointer-events:none;
+}
+.camera .fenetre::after{
+  content:"";position:absolute;left:8%;right:8%;top:50%;height:1.5px;
+  background:var(--acide);opacity:.8;box-shadow:0 0 10px rgba(165,239,34,.9);
+  animation:balaye 2.4s ease-in-out infinite;
+}
+.camera .coin{
+  position:absolute;width:30px;height:30px;border:3px solid var(--acide);
+  filter:drop-shadow(0 0 7px rgba(165,239,34,.85));
+}
+.camera .coin-hg{top:-2px;left:-2px;border-right:0;border-bottom:0;border-top-left-radius:17px}
+.camera .coin-hd{top:-2px;right:-2px;border-left:0;border-bottom:0;border-top-right-radius:17px}
+.camera .coin-bg{bottom:-2px;left:-2px;border-right:0;border-top:0;border-bottom-left-radius:17px}
+.camera .coin-bd{bottom:-2px;right:-2px;border-left:0;border-top:0;border-bottom-right-radius:17px}
+@keyframes balaye{0%,100%{transform:translateY(-35px)}50%{transform:translateY(35px)}}
+.camera .etat-scan{
+  display:flex;align-items:center;gap:9px;padding:9px 16px;
+  border:1px solid rgba(165,239,34,.25);border-radius:999px;
+  background:rgba(4,6,3,.72);color:var(--blanc);backdrop-filter:blur(7px);
+}
+.camera .etat-scan svg{color:var(--acide)}
+.camera .indice{
+  margin:0;font:500 12px var(--display);text-transform:uppercase;
+  letter-spacing:.11em;color:rgba(255,255,255,.88);
+}
+.camera-reglages{position:relative;z-index:2;display:flex;align-items:center;gap:12px;pointer-events:auto}
+.camera-reglages .btn-icone{
+  width:44px;height:44px;border-radius:50%;background:rgba(4,6,3,.78);
+  border:1px solid rgba(165,239,34,.35);color:var(--blanc);backdrop-filter:blur(8px);
+}
+.camera-reglages .camera-lampe.allumee{
+  background:var(--acide);border-color:var(--acide);color:#0A0C07;
+  box-shadow:0 0 18px rgba(165,239,34,.55);
+}
+.camera-zoom{
+  display:flex;gap:4px;padding:4px;border-radius:999px;
+  background:rgba(4,6,3,.78);border:1px solid rgba(165,239,34,.35);
+  backdrop-filter:blur(8px);
+}
+.camera-zoom button{
+  min-width:44px;min-height:36px;padding:0 10px;border-radius:999px;
+  color:var(--blanc);font:600 14px var(--display);letter-spacing:.04em;
+}
 .camera-zoom button.actif{background:var(--acide);color:#0A0C07}
-/* Saisie manuelle : carte en bas de l'écran, champ et bouton en pilules. */
-.camera-manuel{position:absolute;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:2;
-  max-width:480px;margin:0 auto;display:grid;gap:10px;padding:14px;border-radius:20px;
-  border:1px solid rgba(158,232,24,.3);background:linear-gradient(170deg,rgba(23,26,20,.94),rgba(8,9,6,.94));
-  box-shadow:0 0 24px -10px rgba(158,232,24,.6);backdrop-filter:blur(6px)}
-.camera-manuel-titre{font:600 11px var(--display);text-transform:uppercase;letter-spacing:.12em;color:var(--alu)}
-.camera-manuel-ligne{display:flex;gap:8px}
-.camera-manuel input{flex:1;min-width:0;min-height:50px;padding:0 18px;border-radius:999px;background:#0b0d08;
-  border:1.5px solid rgba(158,232,24,.35);font-family:var(--display);font-size:16px;letter-spacing:.08em}
-.camera-manuel input:focus{outline:none;border-color:var(--acide);box-shadow:0 0 0 3px rgba(158,232,24,.18)}
-.camera-manuel button{flex:0 0 auto;min-width:76px;border-radius:999px;background:var(--acide);color:#0A0C07;
-  font:700 16px var(--display);text-transform:uppercase;letter-spacing:.06em;box-shadow:0 0 18px rgba(158,232,24,.45)}
-.camera-manuel button:disabled{opacity:.4;box-shadow:none}
-
+/* Saisie manuelle : panneau bas distinct du viseur, avec champ très lisible. */
+.camera-manuel{
+  position:absolute;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));
+  z-index:4;max-width:500px;margin:0 auto;display:grid;gap:11px;
+  padding:17px;border-radius:22px;border:1px solid rgba(165,239,34,.34);
+  background:linear-gradient(155deg,rgba(23,27,19,.97),rgba(5,7,4,.97));
+  box-shadow:0 14px 40px rgba(0,0,0,.55),0 0 26px -12px rgba(165,239,34,.7);
+}
+.camera-manuel-titre{
+  display:flex;align-items:center;gap:9px;
+  font:600 12px var(--display);text-transform:uppercase;letter-spacing:.13em;color:var(--blanc);
+}
+.camera-manuel-titre::before{
+  content:"";width:7px;height:7px;flex:0 0 7px;border-radius:50%;
+  background:var(--acide);box-shadow:0 0 10px rgba(165,239,34,.8);
+}
+.camera-manuel-ligne{display:flex;gap:9px;align-items:stretch}
+.camera-manuel input{
+  flex:1;min-width:0;min-height:54px;padding:0 16px;border-radius:13px;
+  background:#080b06;border:1px solid rgba(255,255,255,.17);
+  color:var(--blanc);font:600 16px var(--display);letter-spacing:.06em;
+}
+.camera-manuel input::placeholder{color:#858d7d;font-size:13px;letter-spacing:.02em}
+.camera-manuel input:focus{
+  outline:none;border-color:var(--acide);
+  box-shadow:0 0 0 3px rgba(165,239,34,.13);
+}
+.camera-manuel button{
+  flex:0 0 68px;min-height:54px;border-radius:13px;
+  background:var(--acide);color:#090c06;
+  font:700 15px var(--display);text-transform:uppercase;letter-spacing:.08em;
+  box-shadow:0 0 18px rgba(165,239,34,.28);
+}
+.camera-manuel button:disabled{opacity:.35;box-shadow:none}
+@media (max-height:700px){
+  .camera .viseur{inset:calc(7vh + env(safe-area-inset-top)) 0 auto;height:calc(100% - 275px - env(safe-area-inset-bottom));gap:16px}
+  .camera-titre{font-size:clamp(23px,6vw,29px)}
+  .camera .fenetre{width:min(78vw,340px)}
+  .camera-manuel{bottom:calc(10px + env(safe-area-inset-bottom));padding:13px}
+}
 /* ============ ordinateur : application réservée au mobile et à la tablette ============ */
 /* La vitrine reste visible sur ordinateur. Seule l'application (/app ou PWA installée)
    est remplacée par l'écran d'information sur les grands écrans à souris. */
