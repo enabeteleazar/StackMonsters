@@ -114,7 +114,6 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
   }, [charger])
 
   const peutEditer = resultat?.peut_editer ?? false
-  const filtresActifs = !!(qEnvoyee || gamme || region || variante || signaleesSeules || aVerifierSeules || jeChercheSeules || doublesSeules)
   const effacerFiltres = () => {
     setGamme('')
     setRegion('')
