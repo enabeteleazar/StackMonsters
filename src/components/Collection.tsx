@@ -176,16 +176,9 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
           vues.length ? (
             <div className="collection-alt-grid">
               {vues.map((c) => (
-                <button className="collection-alt-card" key={c.ean} onClick={() => (visiteur ? setCanetteDemoOuverte(c) : surOuvrir(c.ean))}>
+                <button className="collection-alt-card" key={c.ean} onClick={() =>
                   <span className="collection-alt-card-art">
                     <PhotoWiki source="collection" ean={c.ean} version={c.photo_version} taille={20} />
-                    {c.categorie && <span className="collection-alt-badge">{libelleGamme(c.categorie)}</span>}
-                    <span className="collection-alt-card-arrow"><ChevronRight size={19} /></span>
-                  </span>
-                  <span className="collection-alt-card-info">
-                    <strong>{c.nom || 'Sans nom'}</strong>
-                    <span>{[c.volume, c.flavor].filter(Boolean).join(' · ') || c.ean}</span>
-                    <small>{c.nb > 1 ? `${c.nb} exemplaires` : c.etat || 'Dans ta collection'}</small>
                   </span>
                 </button>
               ))}
@@ -196,16 +189,9 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
         ) : rechercheesVues.length ? (
           <div className="collection-alt-grid">
             {rechercheesVues.map((f) => (
-              <button className="collection-alt-card" key={f.ean} onClick={() => setOuverte(f.ean)}>
+              <button className="collection-alt-card" key={f.ean} onClick={() =>
                 <span className="collection-alt-card-art">
                   <PhotoWiki ean={f.ean} version={f.photo} taille={20} />
-                  {f.categorie && <span className="collection-alt-badge">{libelleGamme(f.categorie)}</span>}
-                  <span className="collection-alt-card-arrow"><ChevronRight size={19} /></span>
-                </span>
-                <span className="collection-alt-card-info">
-                  <strong>{f.nom || 'Sans nom'}</strong>
-                  <span>{[f.volume, f.flavor].filter(Boolean).join(' · ') || f.ean}</span>
-                  <small>{f.variante || 'Canette recherchée'}</small>
                 </span>
               </button>
             ))}
