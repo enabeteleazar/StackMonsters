@@ -5,24 +5,26 @@ import type { PublicationCommunaute } from '../types'
 
 function PhotoPublication({ publication }: { publication: PublicationCommunaute }) {
   const [url, setUrl] = useState<string | null>(null)
+  const [erreur, setErreur] = useState(false)
   useEffect(() => {
     let actif = true
     let creee: string | null = null
+    setUrl(null)
+    setErreur(false)
     api.communautePhoto(publication.user_id, publication.ean, publication.photo_version)
       .then((u) => {
         creee = u
         if (actif) setUrl(u)
         else URL.revokeObjectURL(u)
       })
-      .catch(() => {})
+      .catch(() => { if (actif) setErreur(true) })
     return () => {
       actif = false
       if (creee) URL.revokeObjectURL(creee)
     }
   }, [publication.user_id, publication.ean, publication.photo_version])
-  return url ? <img src={url} alt={publication.nom ? `Photo de ${publication.nom}` : 'Photo partagée'} loading="lazy" /> : (
-    <div className="communaute-photo-attente" />
-  )
+  if (url) return <img src={url} alt={publication.nom ? `Photo de ${publication.nom}` : 'Photo partagée'} loading="lazy" />
+  return <div className="communaute-photo-attente">{erreur ? 'Photo indisponible — actualise le fil' : 'Chargement de la photo…'}</div>
 }
 
 function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, obtenirPhoto, surNonAutorise, visiteur = false }: {
