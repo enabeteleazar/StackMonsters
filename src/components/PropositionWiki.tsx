@@ -83,7 +83,7 @@ export default function PropositionWiki({ proprietaire, surFermeture, surPropose
     } catch (e) {
       if (e instanceof NonAutorise) surNonAutorise()
       else if (e instanceof ErreurAPI && e.status === 409 && e.detail.startsWith('doublon probable')) {
-        setDoublon(e.detail.replace(/^doublon probable\\s*:\\s*/, ''))
+        setDoublon(e.detail.replace(/^doublon probable\s*:\s*/, ''))
       } else setErreur(e instanceof ErreurAPI ? e.detail : 'Proposition non envoyée, réessaie.')
     } finally {
       setOccupe(false)
