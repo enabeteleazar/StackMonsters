@@ -231,12 +231,6 @@ export default function FicheWiki({
           )}
           </div>
         </div>
-        <div className="fiche-wiki-attributs">
-          <div><Globe2 size={19} /><span>Origine<b>{fiche.region || 'Non renseignée'}</b></span></div>
-          <div><Package size={19} /><span>Contenance<b>{fiche.volume || '—'}</b></span></div>
-          <div><Tag size={19} /><span>Gamme<b>{fiche.categorie || '—'}</b></span></div>
-        </div>
-
         {edition ? (
           <Formulaire
             fiche={fiche}
@@ -260,19 +254,24 @@ export default function FicheWiki({
                 {(
                   [
                     ['Catégorie', fiche.categorie],
-                    ['Pays', fiche.region],
-                    ['Volume', fiche.volume],
+                    ['Pays d’origine', fiche.region],
+                    ['Contenance', fiche.volume],
                     ['Variante', fiche.variante],
-                    ['Status', fiche.status],
+                    ['Statut', fiche.status],
                   ] as const
                 ).map(([libelle, valeur]) => (
                   <div key={libelle}>
                     <dt>{libelle}</dt>
-                    <dd>{valeur || '—'}</dd>
+                    <dd>{valeur || 'Non renseigné'}</dd>
                   </div>
                 ))}
               </dl>
             </div>
+
+            <section className="fiche-description" aria-label="Description">
+              <span className="etiquette"><Info size={15} /> Description</span>
+              <p>{fiche.description?.trim() || 'Aucune description renseignée pour cette canette.'}</p>
+            </section>
 
             {/* Bloc Échanges : seulement « Je la cherche », sans aucun compteur. Absent quand la canette est déjà
                 dans la collection, ou quand le partage des doubles est désactivé dans les Réglages. */}
