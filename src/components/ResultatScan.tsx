@@ -273,7 +273,7 @@ export default function ResultatScan(p: Props) {
 
         {etape.nom === 'creation' && (
           <NouvelAjout
-            key={etape.canette.ean}
+            key={`${etape.canette.ean}-${etape.canette.nb}`}
             cas={etape.cas}
             depart={etape.canette}
             photoWiki={etape.photo}
