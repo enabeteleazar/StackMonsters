@@ -2382,3 +2382,16 @@ body:has(nav.nav-bas) header .logo-marque{display:none}
   border:1px solid rgba(255,255,255,.14);
   border-radius:4px;
 }
+
+
+/* Fiche Wiki — la photo remplit intégralement le carré, quitte à recadrer légèrement. */
+.verdict.fiche-wiki .fiche-wiki-photo .photo-wiki{
+  width:100%;
+  height:100%;
+  padding:0;
+}
+.verdict.fiche-wiki .fiche-wiki-photo .photo-wiki img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
