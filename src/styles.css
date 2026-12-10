@@ -2562,3 +2562,184 @@ body:has(nav.nav-bas) header .logo-marque{display:none}
 .echanges-vide>b{font:600 20px var(--display);color:#f5f6fa}
 .echanges-vide>p{max-width:280px;margin:0;color:#9da1ad;font-size:13px;line-height:1.5}
 @media(max-width:420px){.echanges-resume{gap:7px}.echanges-resume>div{padding:10px 5px}.echanges-resume small{font-size:9px}}
+
+
+/* Scanner — interface harmonisée avec le nouveau design StackMonsters. */
+.camera{
+  background:var(--abysse);
+  color:var(--blanc);
+}
+.camera::before{
+  background:
+    radial-gradient(80% 42% at 50% 46%,rgba(165,239,34,.10),transparent 72%),
+    linear-gradient(180deg,rgba(7,9,7,.82) 0%,rgba(7,9,7,.10) 27%,rgba(7,9,7,.12) 58%,rgba(7,9,7,.88) 100%);
+}
+.camera-entete{
+  position:absolute;
+  z-index:5;
+  top:calc(18px + env(safe-area-inset-top));
+  left:20px;
+  right:76px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  pointer-events:none;
+}
+.camera-marque{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  color:var(--blanc);
+  font:700 15px/1 var(--display);
+  letter-spacing:.12em;
+}
+.camera-marque>span:last-child>span{color:var(--acide)}
+.camera-marque-pastille{
+  width:34px;
+  height:34px;
+  display:grid;
+  place-items:center;
+  border:1px solid rgba(165,239,34,.45);
+  border-radius:11px;
+  background:rgba(13,17,10,.78);
+  color:var(--acide);
+  box-shadow:0 0 18px -8px rgba(165,239,34,.8);
+}
+.camera-live{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  padding:7px 10px;
+  border:1px solid rgba(255,255,255,.15);
+  border-radius:999px;
+  background:rgba(8,11,7,.66);
+  color:rgba(243,246,236,.82);
+  font:600 10px/1 var(--display);
+  letter-spacing:.1em;
+  white-space:nowrap;
+}
+.camera-live i{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--acide);
+  box-shadow:0 0 9px rgba(165,239,34,.9);
+}
+.camera .fermer{
+  top:calc(13px + env(safe-area-inset-top));
+  right:14px;
+  width:42px;height:42px;
+  border:1px solid rgba(255,255,255,.18);
+  border-radius:14px;
+  background:rgba(13,17,10,.82);
+  color:var(--blanc);
+  box-shadow:0 8px 22px rgba(0,0,0,.24);
+}
+.camera .viseur{
+  inset:calc(13vh + env(safe-area-inset-top)) 0 auto;
+  height:calc(100% - 350px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  min-height:230px;
+  gap:clamp(18px,3.8vh,30px);
+}
+.camera-intro{display:grid;justify-items:center;gap:7px;padding:0 20px}
+.camera-surtitre{
+  color:var(--acide);
+  font:700 10px/1 var(--display);
+  letter-spacing:.22em;
+}
+.camera-titre{
+  padding:0 20px;
+  font:700 clamp(29px,8vw,38px)/1.08 var(--display);
+  letter-spacing:.01em;
+  text-shadow:0 3px 18px rgba(0,0,0,.8);
+}
+.camera-titre b{color:var(--acide);text-shadow:0 0 20px rgba(165,239,34,.5)}
+.camera-consigne{
+  margin:2px 0 0;
+  color:rgba(243,246,236,.78);
+  font:400 13px/1.3 var(--display);
+  letter-spacing:.035em;
+  text-shadow:0 2px 10px #000;
+}
+.camera .fenetre{
+  width:min(86vw,410px);
+  aspect-ratio:1.9/1;
+  border-radius:16px;
+  box-shadow:0 0 0 100vmax rgba(0,0,0,.48),0 0 42px -18px rgba(165,239,34,.5);
+}
+.camera .fenetre::before{
+  inset:-1px;
+  border:1px solid rgba(165,239,34,.35);
+  border-radius:17px;
+  box-shadow:0 0 24px -8px rgba(165,239,34,.38);
+}
+.camera .fenetre::after{
+  left:7%;right:7%;
+  height:2px;
+  border-radius:2px;
+  background:linear-gradient(90deg,transparent,var(--acide) 15%,var(--acide) 85%,transparent);
+  box-shadow:0 0 12px rgba(165,239,34,.85);
+}
+.camera .coin{width:27px;height:27px;border-width:2.5px}
+.camera .etat-scan{
+  gap:9px;
+  padding:10px 15px;
+  border:1px solid rgba(255,255,255,.17);
+  border-radius:12px;
+  background:rgba(10,13,9,.78);
+  box-shadow:0 8px 24px rgba(0,0,0,.2);
+}
+.camera .indice{font-size:11px;letter-spacing:.09em}
+.camera-reglages .btn-icone,
+.camera-zoom{
+  border-color:rgba(255,255,255,.2);
+  background:rgba(10,13,9,.84);
+}
+.camera-manuel{
+  left:14px;right:14px;
+  bottom:calc(14px + env(safe-area-inset-bottom));
+  gap:12px;
+  padding:17px;
+  border:1px solid rgba(255,255,255,.14);
+  border-radius:19px;
+  background:linear-gradient(155deg,rgba(25,30,22,.97),rgba(10,13,9,.98));
+  box-shadow:0 18px 44px rgba(0,0,0,.48),0 0 0 1px rgba(165,239,34,.06);
+}
+.camera-manuel-titre{
+  gap:8px;
+  color:var(--blanc);
+  font-size:11px;
+  letter-spacing:.14em;
+}
+.camera-manuel-titre::before{background:var(--acide)}
+.camera-manuel-ligne{gap:8px}
+.camera-manuel input{
+  min-height:52px;
+  border:1px solid rgba(255,255,255,.13);
+  border-radius:12px;
+  background:#090c08;
+  font:500 15px var(--display);
+}
+.camera-manuel input::placeholder{font-size:12px;color:#92998b}
+.camera-manuel button{
+  flex-basis:62px;
+  min-height:52px;
+  border-radius:12px;
+  background:var(--acide);
+  box-shadow:0 5px 16px rgba(165,239,34,.16);
+}
+@media(max-height:700px){
+  .camera-entete{top:calc(10px + env(safe-area-inset-top))}
+  .camera .viseur{
+    inset:calc(8vh + env(safe-area-inset-top)) 0 auto;
+    height:calc(100% - 280px - env(safe-area-inset-bottom));
+    gap:13px;
+  }
+  .camera-intro{gap:5px}
+  .camera-titre{font-size:clamp(24px,6vw,30px)}
+  .camera-consigne{font-size:11px}
+  .camera .fenetre{width:min(78vw,340px)}
+  .camera-manuel{bottom:calc(9px + env(safe-area-inset-bottom));padding:12px;gap:9px}
+}
+@media(prefers-reduced-motion:reduce){
+  .camera .fenetre::after{animation:none}
+}
