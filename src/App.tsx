@@ -560,10 +560,6 @@ export default function App() {
           existante={existante}
           surCollectionChangee={recharger}
           surFicheComplete={() => setDepuisScan(false)}
-          surScanner={() => {
-            setEan(null)
-            ouvrirCamera()
-          }}
           surTermine={(m) => {
             toast(m)
             setEan(null)
