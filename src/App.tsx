@@ -440,9 +440,7 @@ export default function App() {
     <>
       <header>
         <div className="logo">
-          <span className="accueil-public-marque">
-            <img src="/images/logo-badge.svg" alt="" />
-          </span>
+
 
         </div>
         {/* Échanges : notifications et messagerie, avec la pastille des éléments à traiter ou non lus. */}
