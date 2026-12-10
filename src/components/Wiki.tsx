@@ -6,6 +6,7 @@ import type { FicheWiki as Fiche, ResultatRechercheWiki, TriWiki } from '../type
 import FicheWiki from './FicheWiki'
 import FiltresWiki, { libelleGamme, NOUVEAUTES, SANS_CATEGORIE, TRIS } from './FiltresWiki'
 import PhotoWiki from './PhotoWiki'
+import './Collection.css'
 import PropositionWiki from './PropositionWiki'
 
 type Props = {
@@ -137,12 +138,10 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
   }
 
   return (
-    <section className="collec wiki collection-alt">
-      <span className="lueur-page" aria-hidden="true" />
-
-      <div className="collec-contenu wiki-contenu collection-alt-inner">
-        <section className="wiki-hero collection-alt-hero">
-          <div className="wiki-hero-copy collection-alt-hero-copy">
+    <section className="collec collection-alt">
+      <div className="collection-alt-inner">
+        <section className="collection-alt-hero">
+          <div className="collection-alt-hero-copy">
             <span className="collection-alt-eyebrow">STACKMONSTERS / CATALOGUE COMMUN</span>
             <h1>Le <em>Wiki.</em></h1>
             <p>Toutes les canettes Monster réunies au même endroit.</p>
@@ -236,16 +235,16 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
                   ))}
                 </p>
               )}
-              <div className="wiki-section-tete">
+              <div className="collection-alt-results-head">
                 <div>
                   <h2>{filtresActifs ? 'Résultats' : 'Toutes les canettes'}</h2>
                 </div>
-                <span className="wiki-section-count">{resultat.total} RÉF.</span>
+                <span>{resultat.total} RÉF.</span>
               </div>
-              <div className="wiki-grille">
+              <div className="collection-alt-grid">
                 {fiches.map((f) => (
-                  <button key={f.ean} className="carte-wiki wiki-carte" onClick={() => setOuverte(f.ean)} aria-label={`Voir la fiche ${f.nom || 'Sans nom'}`}>
-                    <span className="wiki-photo">
+                  <button key={f.ean} className="collection-alt-card" onClick={() => setOuverte(f.ean)} aria-label={`Voir la fiche ${f.nom || 'Sans nom'}`}>
+                    <span className="collection-alt-card-art">
                       <PhotoWiki ean={f.ean} version={f.photo} publique={visiteur} />
                       {f.status === 'Nouveauté' && <span className="bandeau-nouveaute">Nouveauté</span>}
                       {peutEditer && f.moderation === 'en_attente' && <span className="badge-moderation">À vérifier</span>}
@@ -272,9 +271,9 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
                         />
                       )}
                     </span>
-                    <span className="wiki-carte-infos">
-                      <span className="wiki-nom">{f.nom || 'Sans nom'}</span>
-                      <span className="wiki-carte-meta">
+                    <span className="collection-alt-card-info">
+                      <strong>{f.nom || 'Sans nom'}</strong>
+                      <span>
                         <span>{f.categorie || 'Catégorie non renseignée'}</span>
                         {f.volume && <i>{f.volume}</i>}
                       </span>
