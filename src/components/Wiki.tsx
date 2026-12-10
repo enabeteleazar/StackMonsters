@@ -266,7 +266,6 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
                         />
                       )}
                     </span>
-                    </span>
                     <span className="wiki-carte-infos">
                       <span className="wiki-nom">{f.nom || 'Sans nom'}</span>
                       <span className="wiki-carte-meta">
