@@ -24,6 +24,7 @@ type Props = {
   surSupprimee: (ean: string) => void
   surNonAutorise: () => void
   lectureSeule?: boolean
+  libelleRetour?: string
 }
 
 export default function FicheWiki({
@@ -34,6 +35,7 @@ export default function FicheWiki({
   surSupprimee,
   surNonAutorise,
   lectureSeule = false,
+  libelleRetour = 'Retour au Wiki',
 }: Props) {
   const [edition, setEdition] = useState(false)
   const [suppressionOccupe, setSuppressionOccupe] = useState(false)
