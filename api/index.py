@@ -971,13 +971,13 @@ def regler_partage_doubles(e: Echange, u: dict = Depends(utilisateur), cx: psyco
 @router.patch("/auth/communaute")
 def regler_communaute(p: PreferencesCommunaute, u: dict = Depends(utilisateur),
                       cx: psycopg.Connection = Depends(connexion)) -> dict:
-    """Contrôle le partage public des photos de collection et le pseudonyme affiché dans le fil."""
-    if p.partage_photos and len(p.nom_public) < 2:
-        raise HTTPException(422, "Choisis un pseudonyme avant de partager tes photos.")
+    """Le partage des photos est permanent : seules les préférences de pseudonyme restent modifiables."""
+    if len(p.nom_public) < 2:
+        raise HTTPException(422, "Choisis un pseudonyme avant de publier tes photos.")
     with cx.transaction():
-        cx.execute("UPDATE users SET partage_photos = %s, nom_public = %s WHERE id = %s",
-                   (p.partage_photos, p.nom_public, u["id"]))
-    return {"partage_photos": p.partage_photos, "nom_public": p.nom_public}
+        cx.execute("UPDATE users SET partage_photos = true, nom_public = %s WHERE id = %s",
+                   (p.nom_public, u["id"]))
+    return {"partage_photos": True, "nom_public": p.nom_public}
 
 
 @router.post("/auth/renouveler")
@@ -1169,7 +1169,7 @@ def fil_communaute(cx: psycopg.Connection = Depends(connexion)) -> list[dict]:
             "(SELECT COUNT(*) FROM communaute_likes l WHERE l.auteur_id = c.user_id AND l.ean = c.ean) AS aime_count "
             "FROM collection c JOIN users u ON u.id = c.user_id "
             "LEFT JOIN wiki w ON w.ean = c.ean "
-            "WHERE u.partage_photos = true AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL "
+            "WHERE u.suppression_prevue_le IS NULL AND u.bloque IS NULL "
             "AND c.photo IS NOT NULL "
             "ORDER BY c.ajout DESC, c.maj DESC LIMIT 100"
         ).fetchall()
@@ -1197,7 +1197,7 @@ def basculer_like_communaute(
         publication = cx.execute(
             "SELECT c.user_id FROM collection c JOIN users m ON m.id = c.user_id "
             "WHERE c.user_id = %s AND c.ean = %s AND c.photo IS NOT NULL "
-            "AND m.partage_photos = true AND m.suppression_prevue_le IS NULL AND m.bloque IS NULL "
+            "AND m.suppression_prevue_le IS NULL AND m.bloque IS NULL "
             "FOR UPDATE OF c",
             (auteur_id, ean),
         ).fetchone()
@@ -2936,7 +2936,7 @@ def communaute_publique(cx: psycopg.Connection = Depends(connexion)) -> list[dic
             "u.nom_public, c.maj AS photo_version, "
             "(SELECT COUNT(*) FROM communaute_likes l WHERE l.auteur_id = c.user_id AND l.ean = c.ean) AS aime_count FROM collection c "
             "JOIN users u ON u.id = c.user_id LEFT JOIN wiki w ON w.ean = c.ean "
-            "WHERE u.partage_photos = true AND u.suppression_prevue_le IS NULL AND u.bloque IS NULL "
+            "WHERE u.suppression_prevue_le IS NULL AND u.bloque IS NULL "
             "AND c.photo IS NOT NULL ORDER BY c.ajout DESC, c.maj DESC LIMIT 100"
         ).fetchall()
 
