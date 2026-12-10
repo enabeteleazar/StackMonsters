@@ -95,7 +95,7 @@ async function requete<T>(chemin: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   liste: () => requete<Canette[]>('/cans'),
-  communaute: () => requete<PublicationCommunaute[]>('/public/communaute'),
+  communaute: () => requete<PublicationCommunaute[]>('/communaute'),
   etatLikeCommunaute: (userId: number, ean: string) =>
     requete<{ aime: boolean }>(`/communaute/${userId}/${encodeURIComponent(ean)}/like`),
   basculerLikeCommunaute: (userId: number, ean: string) =>
@@ -278,7 +278,7 @@ const photoEnDataUrl = async (espace: 'wiki' | 'cans', ean: string, version: str
 
 
 async function photoCommunauteBlob(userId: number, ean: string, version: string): Promise<Blob> {
-  const r = await fetch(`${API_URL}/public/communaute/${userId}/${encodeURIComponent(ean)}/photo?v=${encodeURIComponent(version)}`)
+  const r = await fetch(`${API_URL}/communaute/${userId}/${encodeURIComponent(ean)}/photo?v=${encodeURIComponent(version)}`, { cache: 'no-store' })
   if (r.status === 401) throw new NonAutorise()
   if (!r.ok) throw new ErreurAPI(r.status, 'photo indisponible')
   return r.blob()
