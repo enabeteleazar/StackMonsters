@@ -263,7 +263,7 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
                           onClick={() => setOuverte(f.ean)}
                           aria-label={`Voir la fiche ${f.nom || 'Sans nom'}`}
                         >
-                          <PhotoWiki ean={f.ean} version={f.photo} publique={visiteur} />
+                          <PhotoWiki ean={f.ean} version={f.photo} publique={visiteur} simulerSansPhoto nom={f.nom || 'Monster'} categorie={f.categorie || 'Original'} />
                         </button>
                       ))}
                     </div>
