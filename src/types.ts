@@ -26,6 +26,8 @@ export type Canette = {
   /** Description de la fiche du Wiki (lecture seule depuis la collection). */
   description?: string
   ajout: string
+  /** Pays dans lequel le membre a ajouté la canette à sa collection. */
+  pays_ajout: string
 }
 
 export const CANETTE_VIDE = (ean: string): Canette => ({
@@ -42,6 +44,7 @@ export const CANETTE_VIDE = (ean: string): Canette => ({
   photo: null,
   photo_version: null,
   ajout: new Date().toISOString(),
+  pays_ajout: '',
 })
 
 export const ETATS = ['Pleine', 'Vide', 'Ouverte proprement', 'Cabossée'] as const
