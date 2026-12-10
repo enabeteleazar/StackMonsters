@@ -94,11 +94,16 @@ export default function PropositionWiki({ proprietaire, surFermeture, surPropose
     <div className="verdict proposition-canette" role="dialog" aria-modal="true" aria-label="Proposer une canette">
       <button className="btn-icone fermer" onClick={surFermeture} aria-label="Fermer"><X size={20} /></button>
       <div className="verdict-scroll proposition-canette-scroll">
-        <header className="proposition-hero">
-          <span className="proposition-kicker">CONTRIBUER AU WIKI</span>
-          <h2>Une nouvelle <em>Monster ?</em></h2>
-          <p>Enrichis le catalogue en ajoutant les informations de ta canette.</p>
-          <div className="proposition-etapes"><span>01</span><i /><span>02</span><small>IDENTIFICATION · DÉTAILS</small></div>
+        <header className="collection-alt-hero proposition-hero">
+          <div className="collection-alt-hero-copy">
+            <h1>Proposer une <em>canette.</em></h1>
+            <p>Ajoute une nouvelle référence au Wiki Monster.</p>
+            <div className="collection-alt-total">
+              <strong>03</strong>
+              <span>ÉTAPES POUR CONTRIBUER</span>
+            </div>
+          </div>
+          <img className="collection-alt-hero-mark" src="/images/logo-badge.svg" alt="" />
         </header>
 
         {envoyee ? (
