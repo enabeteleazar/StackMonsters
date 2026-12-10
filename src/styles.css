@@ -1816,3 +1816,94 @@ body:has(.attente-session) header .accueil-public-marque{width:34px;height:34px;
   .fiche-wiki .photo-hero .canette-simulee{width:clamp(108px,39vw,158px);height:86%}
   .fiche-wiki .verdict-scroll{padding-left:17px;padding-right:17px}
 }
+
+
+/* Ajustements de la fiche Wiki : vignette en tête, fermeture toujours accessible et valeurs compactes. */
+.verdict.fiche-wiki .photo-hero{
+  position:relative;
+  flex:0 0 188px;
+  width:calc(100% - 32px);
+  max-width:420px;
+  height:188px;
+  min-height:188px;
+  max-height:188px;
+  margin:calc(12px + env(safe-area-inset-top)) auto 0;
+  overflow:hidden;
+  border:1px solid rgba(165,239,34,.24);
+  border-radius:15px;
+  background:
+    radial-gradient(ellipse at 50% 65%,rgba(165,239,34,.13),transparent 58%),
+    linear-gradient(145deg,#171d15 0%,#0b100b 100%);
+}
+.verdict.fiche-wiki .photo-hero .photo-wiki{
+  width:100%;
+  height:100%;
+  padding:12px 54px 12px 16px;
+}
+.verdict.fiche-wiki .photo-hero .photo-wiki img{
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  padding:0;
+}
+.verdict.fiche-wiki .photo-hero .canette-simulee{
+  width:clamp(72px,22vw,112px);
+  height:92%;
+  max-height:none;
+}
+.verdict.fiche-wiki .photo-hero .fermer{
+  position:absolute;
+  z-index:20;
+  top:10px;
+  right:10px;
+  width:42px;
+  height:42px;
+  min-width:42px;
+  min-height:42px;
+  display:grid;
+  place-items:center;
+  padding:0;
+  pointer-events:auto;
+  touch-action:manipulation;
+  border:1px solid rgba(255,255,255,.24);
+  border-radius:50%;
+  background:rgba(5,8,5,.88);
+  color:#fff;
+  box-shadow:0 4px 16px rgba(0,0,0,.4);
+}
+.verdict.fiche-wiki .photo-hero .fermer svg{pointer-events:none}
+.verdict.fiche-wiki .photo-hero .badge-etat{left:10px;bottom:10px}
+.verdict.fiche-wiki .verdict-scroll{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding-top:0;
+}
+.verdict.fiche-wiki .fiche-infos{padding:12px 14px 4px;margin:0 0 14px}
+.verdict.fiche-wiki .fiche-infos .etiquette{margin-bottom:5px}
+.verdict.fiche-wiki .fiche-infos dl{gap:0}
+.verdict.fiche-wiki .fiche-infos dl>div{
+  gap:10px;
+  padding:6px 0;
+}
+.verdict.fiche-wiki .fiche-infos dt{
+  font-size:11px;
+  letter-spacing:.07em;
+}
+.verdict.fiche-wiki .fiche-infos dd{font-size:12px;line-height:1.2}
+.verdict.fiche-wiki .fiche-saveur{margin:12px 0 9px;padding:12px 14px}
+.verdict.fiche-wiki .fiche-saveur b{font-size:16px}
+@media(max-width:520px){
+  .verdict.fiche-wiki .photo-hero{
+    flex-basis:172px;
+    height:172px;
+    min-height:172px;
+    max-height:172px;
+    width:calc(100% - 28px);
+    margin-top:calc(8px + env(safe-area-inset-top));
+  }
+  .verdict.fiche-wiki .photo-hero .photo-wiki{padding:10px 50px 10px 12px}
+  .verdict.fiche-wiki .photo-hero .canette-simulee{width:clamp(68px,24vw,100px);height:90%}
+  .verdict.fiche-wiki .verdict-scroll{padding-left:17px;padding-right:17px}
+}
