@@ -152,17 +152,17 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
       <span className="lueur-page" aria-hidden="true" />
 
       <div className="collec-contenu wiki-contenu">
-        {/* En-tête compact : titre et nombre de canettes sur une ligne. */}
-        <div className="wiki-tete">
-          <h1 className="collec-titre">
-            Le Wiki <b>Monster.</b>
-          </h1>
-          {resultat && (
-            <p className="collec-compte">
-              <b>{resultat.total_catalogue}</b> canettes
-            </p>
-          )}
-        </div>
+        <header className="wiki-hero">
+          <div className="wiki-hero-copy">
+            <span className="wiki-eyebrow"><BookOpen size={14} /> CATALOGUE COMMUN</span>
+            <h1>Le <em>Wiki</em></h1>
+            <p>Toutes les canettes Monster réunies au même endroit.</p>
+          </div>
+          <div className="wiki-total" aria-label={resultat ? `${resultat.total_catalogue} références dans le catalogue` : 'Catalogue en chargement'}>
+            <strong>{resultat ? resultat.total_catalogue : '—'}</strong>
+            <span>RÉFÉRENCES</span>
+          </div>
+        </header>
 
         <BarreFiltres
           q={q}
@@ -229,9 +229,16 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
                   ))}
                 </p>
               )}
+              <div className="wiki-section-tete">
+                <div>
+                  <span className="wiki-section-kicker">EXPLORER</span>
+                  <h2>{filtresActifs ? 'Résultats' : 'Toutes les canettes'}</h2>
+                </div>
+                <span className="wiki-section-count">{resultat.total} RÉF.</span>
+              </div>
               <div className="wiki-grille">
                 {fiches.map((f) => (
-                  <button key={f.ean} className="carte-wiki wiki-carte" onClick={() => setOuverte(f.ean)}>
+                  <button key={f.ean} className="carte-wiki wiki-carte" onClick={() => setOuverte(f.ean)} aria-label={`Voir la fiche ${f.nom || 'Sans nom'}`}>
                     <span className="wiki-photo">
                       <PhotoWiki ean={f.ean} version={f.photo} publique={visiteur} />
                       {f.status === 'Nouveauté' && <span className="bandeau-nouveaute">Nouveauté</span>}
@@ -259,7 +266,14 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
                         />
                       )}
                     </span>
-                    <span className="wiki-nom">{f.nom || 'Sans nom'}</span>
+                    </span>
+                    <span className="wiki-carte-infos">
+                      <span className="wiki-nom">{f.nom || 'Sans nom'}</span>
+                      <span className="wiki-carte-meta">
+                        <span>{f.categorie || 'Catégorie non renseignée'}</span>
+                        {f.volume && <i>{f.volume}</i>}
+                      </span>
+                    </span>
                   </button>
                 ))}
               </div>
