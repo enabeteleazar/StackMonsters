@@ -399,6 +399,20 @@ class Delta(BaseModel):
     attendu: int | None = Field(default=None, ge=1)
 
 
+class AjoutExemplaire(BaseModel):
+    attendu: int = Field(ge=1)
+    ajout: str = Field(min_length=1, max_length=40)
+    pays_ajout: str = Field(default="", max_length=80)
+    photo: str | None = Field(default=None, max_length=300_000)
+
+    @field_validator("photo")
+    @classmethod
+    def verifier_photo(cls, photo: str | None) -> str | None:
+        if photo is not None and not _photo_valide(photo):
+            raise ValueError("format de photo refusé")
+        return photo
+
+
 class Demande(BaseModel):
     email: str = Field(max_length=254)
 
@@ -1390,6 +1404,30 @@ def ajuster(ean: str, d: Delta, u: dict = Depends(utilisateur), cx: psycopg.Conn
     if r is None:
         raise HTTPException(404, "canette inconnue")
     return r
+
+
+@router.patch("/cans/{ean}/ajout")
+def ajouter_exemplaire(ean: str, a: AjoutExemplaire, u: dict = Depends(utilisateur),
+                       cx: psycopg.Connection = Depends(connexion)) -> dict:
+    """Ajoute exactement un exemplaire et actualise les informations de cet ajout, sans écraser les autres données."""
+    with cx.transaction():
+        if a.photo is None:
+            n = cx.execute(
+                "UPDATE collection SET nb = nb + 1, ajout = %s, pays_ajout = %s, maj = %s "
+                "WHERE user_id = %s AND ean = %s AND nb = %s",
+                (a.ajout, a.pays_ajout, maintenant(), u["id"], ean, a.attendu),
+            ).rowcount
+        else:
+            n = cx.execute(
+                "UPDATE collection SET nb = nb + 1, ajout = %s, pays_ajout = %s, photo = %s, maj = %s "
+                "WHERE user_id = %s AND ean = %s AND nb = %s",
+                (a.ajout, a.pays_ajout, a.photo, maintenant(), u["id"], ean, a.attendu),
+            ).rowcount
+        if n == 0:
+            if _possede(cx, u["id"], ean):
+                raise HTTPException(409, "la quantité a changé entre-temps")
+            raise HTTPException(404, "canette inconnue")
+        return _canette(cx, u["id"], ean)
 
 
 @router.delete("/cans")
