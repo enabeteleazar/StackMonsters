@@ -443,9 +443,7 @@ export default function App() {
           <span className="accueil-public-marque">
             <img src="/images/logo-badge.svg" alt="" />
           </span>
-          <div className="logo-marque">
-            Stack<em>Monsters</em>
-          </div>
+
         </div>
         {/* Échanges : notifications et messagerie, avec la pastille des éléments à traiter ou non lus. */}
         <button
