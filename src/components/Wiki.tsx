@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen, Flag, Loader2, Plus, Search, SearchCheck, ShieldQuestion, SlidersHorizontal, WifiOff, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import { estCodeInterne, normaliserCodeBarres } from '../codeBarres'
+import { CATEGORIES } from '../categories'
 import type { FicheWiki as Fiche, ResultatRechercheWiki, TriWiki } from '../types'
 import FicheWiki from './FicheWiki'
 import FiltresWiki, { libelleGamme, NOUVEAUTES, SANS_CATEGORIE, TRIS } from './FiltresWiki'
@@ -137,6 +138,22 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
     setDoublesSeules(false)
   }
 
+  // Présentation par catégorie : les fiches restent issues de la recherche serveur et gardent leur ordre.
+  const groupes = (() => {
+    const parCategorie = new Map<string, Fiche[]>()
+    for (const f of fiches) {
+      const categorie = f.categorie || 'Sans catégorie'
+      const groupe = parCategorie.get(categorie) ?? []
+      groupe.push(f)
+      parCategorie.set(categorie, groupe)
+    }
+    const ordre = [
+      ...CATEGORIES.filter((c) => parCategorie.has(c)),
+      ...[...parCategorie.keys()].filter((c) => !CATEGORIES.includes(c as (typeof CATEGORIES)[number])).sort((a, b) => a.localeCompare(b)),
+    ]
+    return ordre.map((categorie) => ({ categorie, fiches: parCategorie.get(categorie)! }))
+  })()
+
   return (
     <section className="collec collection-alt">
       <div className="collection-alt-inner">
@@ -240,44 +257,24 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
                 </div>
                 <span>{resultat.total} RÉF.</span>
               </div>
-              <div className="collection-alt-grid">
-                {fiches.map((f) => (
-                  <button key={f.ean} className="collection-alt-card" onClick={() => setOuverte(f.ean)} aria-label={`Voir la fiche ${f.nom || 'Sans nom'}`}>
-                    <span className="collection-alt-card-art">
-                      <PhotoWiki ean={f.ean} version={f.photo} publique={visiteur} />
-                      {f.status === 'Nouveauté' && <span className="bandeau-nouveaute">Nouveauté</span>}
-                      {peutEditer && f.moderation === 'en_attente' && <span className="badge-moderation">À vérifier</span>}
-                      {peutEditer && f.moderation === 'refusee' && <span className="badge-moderation refusee">Refusée</span>}
-                      {!peutEditer && f.en_verification && (
-                        <span className="badge-moderation verification">En cours de vérification</span>
-                      )}
-                      {f.je_cherche && (
-                        <span className="wiki-cherche" role="img" aria-label="Tu la cherches">
-                          <SearchCheck size={13} />
-                        </span>
-                      )}
-                      {!!f.signalements?.length && (
-                        <span className="wiki-signale" role="img" aria-label="Erreur signalée">
-                          <Flag size={12} />
-                        </span>
-                      )}
-                      {peutEditer && (
-                        <span
-                          className={`point-code point-code-${typeCode(f.ean)}`}
-                          title={LIBELLES_CODE[typeCode(f.ean)]}
-                          role="img"
-                          aria-label={LIBELLES_CODE[typeCode(f.ean)]}
-                        />
-                      )}
-                    </span>
-                    <span className="collection-alt-card-info">
-                      <strong>{f.nom || 'Sans nom'}</strong>
-                      <span>
-                        <span>{f.categorie || 'Catégorie non renseignée'}</span>
-                        {f.volume && <i>{f.volume}</i>}
-                      </span>
-                    </span>
-                  </button>
+              <div className="wiki-categories">
+                {groupes.map((groupe) => (
+                  <section className="wiki-categorie" key={groupe.categorie}>
+                    <h2>{groupe.categorie}</h2>
+                    <div className="wiki-categorie-canettes">
+                      {groupe.fiches.map((f) => (
+                        <button
+                          key={f.ean}
+                          type="button"
+                          className="wiki-canette"
+                          onClick={() => setOuverte(f.ean)}
+                          aria-label={`Voir la fiche ${f.nom || 'Sans nom'}`}
+                        >
+                          <PhotoWiki ean={f.ean} version={f.photo} publique={visiteur} />
+                        </button>
+                      ))}
+                    </div>
+                  </section>
                 ))}
               </div>
               {resultat.page < resultat.pages && (
