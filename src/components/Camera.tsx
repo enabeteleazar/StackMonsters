@@ -100,10 +100,21 @@ export default function Camera({ surCode, surFermeture, surErreur }: Props) {
     // Tout toucher dans l'écran relance le son si Safari l'a interrompu en ouvrant la caméra (voir preparerSon).
     <div className="camera" onPointerDown={() => preparerSon()}>
       <video ref={video} playsInline muted autoPlay />
+      <div className="camera-entete">
+        <div className="camera-marque">
+          <span className="camera-marque-pastille"><ScanLine size={17} strokeWidth={2.5} /></span>
+          <span>STACK<span>MONSTERS</span></span>
+        </div>
+        <span className="camera-live"><i /> SCAN EN DIRECT</span>
+      </div>
       <div className="viseur">
-        <p className="camera-titre">
-          Scan ta <b>canette.</b>
-        </p>
+        <div className="camera-intro">
+          <span className="camera-surtitre">IDENTIFICATION</span>
+          <p className="camera-titre">
+            Scanne ta <b>canette.</b>
+          </p>
+          <p className="camera-consigne">Place le code-barres dans le cadre</p>
+        </div>
         <div className="fenetre">
           {/* Coins lumineux du cadre de visée. */}
           <span className="coin coin-hg" />
