@@ -14,6 +14,7 @@ type Props = {
   /** Après un échange validé par les deux : la collection a changé (-1 ou +1). */
   surCollectionChangee: () => Promise<void>
   surNonAutorise: () => void
+  surRetour?: () => void
 }
 
 type Onglet = 'notifications' | 'messagerie'
@@ -29,7 +30,7 @@ const RELECTURE_MS = 5000
  * Échanges entre collectionneurs : notifications de mise en relation (Échange ou Annuler) et messagerie interne,
  * ouverte quand les deux ont choisi « Échange ».
  */
-export default function Echanges({ etat, erreur, surRecharger, surMessage, surCollectionChangee, surNonAutorise }: Props) {
+export default function Echanges({ etat, erreur, surRecharger, surMessage, surCollectionChangee, surNonAutorise, surRetour }: Props) {
   const aTraiter = etat?.notifications.filter((n) => n.action).length ?? 0
   const nonLus = etat?.conversations.reduce((t, c) => t + c.non_lus + (c.a_valider ? 1 : 0), 0) ?? 0
   const [onglet, setOnglet] = useState<Onglet>(() => (!aTraiter && nonLus ? 'messagerie' : 'notifications'))
@@ -66,7 +67,7 @@ export default function Echanges({ etat, erreur, surRecharger, surMessage, surCo
 
       <div className="collec-contenu">
         <div className="wiki-tete echanges-entete">
-          <div><span className="reglages-etiquette">ESPACE PERSONNEL</span><h1 className="collec-titre">Mes <b>notifications.</b></h1><p className="echanges-intro">Les nouvelles, les demandes et le suivi de tes échanges.</p></div>
+          <div>{surRetour && <button type="button" className="reglages-retour" onClick={surRetour}><ArrowLeft size={18} /> Retour aux réglages</button>}<span className="reglages-etiquette">ESPACE PERSONNEL</span><h1 className="collec-titre">Mes <b>notifications.</b></h1><p className="echanges-intro">Les nouvelles, les demandes et le suivi de tes échanges.</p></div>
         </div>
         <div className="echanges-resume">
           <div><span>{aTraiter}</span><small>À traiter</small></div>
