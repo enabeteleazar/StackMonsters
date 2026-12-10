@@ -137,6 +137,12 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(attendu === undefined ? { delta } : { delta, attendu }),
     }),
+  /** Ajoute un exemplaire sans écraser les autres données ; la photo personnelle est facultative. */
+  ajouterExemplaire: (ean: string, a: { attendu: number; ajout: string; pays_ajout: string; photo?: string }) =>
+    requete<Canette>(`/cans/${encodeURIComponent(ean)}/ajout`, {
+      method: 'PATCH',
+      body: JSON.stringify(a),
+    }),
   lire: (ean: string) => requete<Canette>(`/cans/${encodeURIComponent(ean)}`),
   /** Retire toutes les canettes de la collection ; renvoie leur nombre. */
   viderCollection: () =>
