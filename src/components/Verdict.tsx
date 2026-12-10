@@ -153,37 +153,54 @@ export default function Verdict(p: Props) {
           />
         ) : (
           <>
-            {/* Même présentation que la fiche du Wiki : la saveur, puis un bloc « Informations » (une par ligne),
-                complété par ce qui est propre à ta collection (état, quantité). La description n'est pas affichée. */}
-            <div className="fiche-saveur">
-              <span className="etiquette">Saveur</span>
-              <b>{p.existante!.flavor || '—'}</b>
-            </div>
             <div className="fiche-infos">
-              <span className="etiquette">Informations</span>
               <dl>
                 {(
                   [
                     ['Catégorie', p.existante!.categorie],
-                    ['Pays', p.existante!.region],
-                    ['Volume', p.existante!.volume],
+                    ['Pays d’origine', p.existante!.region],
+                    ['Contenance', p.existante!.volume],
                     ['Variante', p.existante!.variante],
-                    ['Status', p.existante!.status],
-                    ['État', p.existante!.etat],
-                    ['Quantité', String(p.existante!.nb)],
+                    ['Statut', p.existante!.status],
                   ] as const
                 ).map(([libelle, valeur]) => (
                   <div key={libelle}>
                     <dt>{libelle}</dt>
-                    <dd>{valeur || '—'}</dd>
+                    <dd>{valeur || 'Non renseigné'}</dd>
                   </div>
                 ))}
               </dl>
             </div>
+
+            <section className="fiche-description" aria-label="Description">
+              <span className="etiquette">Description</span>
+              <p>{p.existante!.description?.trim() || 'Aucune description renseignée pour cette canette.'}</p>
+            </section>
+
+            <section className="fiche-collection-resume" aria-label="Ma collection">
+              <span className="etiquette">Ma collection</span>
+              <div className="fiche-collection-stats">
+                <div>
+                  <small>Mes exemplaires</small>
+                  <strong>{p.existante!.nb}</strong>
+                  <span>{p.existante!.nb > 1 ? 'canettes possédées' : 'canette possédée'}</span>
+                </div>
+                <div>
+                  <small>Mes doublons</small>
+                  <strong>{Math.max(0, p.existante!.nb - 1)}</strong>
+                  <span>{p.existante!.nb > 2 ? 'exemplaires en double' : 'exemplaire en double'}</span>
+                </div>
+              </div>
+              <div className="fiche-collection-etat">
+                <span>État de ma canette</span>
+                <strong>{p.existante!.etat || 'Non renseigné'}</strong>
+              </div>
+            </section>
+
             {/* Partage des doubles désactivé dans les Réglages : pas de bloc Échanges. */}
             {p.existante!.partage_doubles !== false && (p.existante!.nb >= 2 || !!p.existante!.recherches) && (
               <div className="fiche-echanges" role="region" aria-label="Échanges">
-                <span className="etiquette">Échanges</span>
+                <span className="etiquette">Mes échanges</span>
                 {!!p.existante!.recherches && (
                   <p>
                     <SearchCheck size={17} aria-hidden="true" />
@@ -191,7 +208,6 @@ export default function Verdict(p: Props) {
                     {p.existante!.recherches > 1 ? 'nt' : ''}
                   </p>
                 )}
-                {/* Le partage se règle pour toute la collection, dans les Réglages : aucun bouton par canette. */}
                 {p.existante!.nb >= 2 ? (
                   <p>
                     <Repeat2 size={17} aria-hidden="true" />
@@ -202,7 +218,6 @@ export default function Verdict(p: Props) {
                 )}
               </div>
             )}
-            {/* Notes personnelles : masquées quand elles répètent la description du Wiki. */}
             {p.existante!.notes && p.existante!.notes.trim() !== (p.existante!.description ?? '').trim() && (
               <div className="fiche-saveur fiche-notes">
                 <span className="etiquette">Mes notes</span>
