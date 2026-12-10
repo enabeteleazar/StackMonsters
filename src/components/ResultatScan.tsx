@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, Camera as CameraIcon, CheckCircle2, ImageOff, ImagePlus, Loader2, Plus, Sparkles, X } from 'lucide-react'
-import { categorieDuNom, varianteDuNom } from '../categories'
+import { AlertTriangle, Camera as CameraIcon, CheckCircle2, ImageOff, ImagePlus, Loader2, Plus, X } from 'lucide-react'
 import { abandonner, conclure } from '../animationResultat'
 import { api, ErreurAPI, NonAutorise } from '../api'
 import {
@@ -40,9 +39,7 @@ type Carte = {
 type Etape =
   | { nom: 'recherche' }
   | { nom: 'carte'; carte: Carte }
-  | { nom: 'inconnue' }
   | { nom: 'creation'; canette: Canette; photo: Carte['photo'] }
-  | { nom: 'erreur' }
 
 const cartePossedee = (c: Canette): Carte => ({
   cas: 'possedee',
@@ -160,8 +157,7 @@ export default function ResultatScan(p: Props) {
       const { cas, canette } = etape.carte
       if (cas === 'nouvelle') conclure('nouvelle')
       else conclure('doublon', { total: canette.nb })
-    } else if (etape.nom === 'inconnue') conclure('inconnue')
-    else if (etape.nom === 'erreur') abandonner()
+
   }, [etape])
 
   const fermer = () => {
@@ -303,31 +299,7 @@ export default function ResultatScan(p: Props) {
           </p>
         )}
 
-        {etape.nom === 'inconnue' && (
-          <>
-            <section className="scan-inconnu scan-inconnu-nouveau" aria-labelledby="scan-inconnu-titre">
-              <div className="scan-inconnu-sur-titre"><Sparkles size={15} /> RÉSULTAT DU SCAN</div>
-              <div className="scan-inconnu-embleme" aria-hidden="true"><span>?</span></div>
-              <span className="scan-inconnu-statut">{codeValide ? 'Référence absente du Wiki' : 'Code-barres à vérifier'}</span>
-              <h2 id="scan-inconnu-titre">Canette inconnue</h2>
-              <p>
-                {codeValide
-                  ? 'Cette canette ne figure pas encore dans le catalogue. Tu peux créer sa fiche et enrichir le Wiki Monster.'
-                  : 'Le code-barres n’a pas pu être identifié. Vérifie-le ou complète les informations manuellement.'}
-              </p>
-              <div className="scan-inconnu-code"><span>CODE DÉTECTÉ</span><b>{code}</b></div>
-            </section>
-            <div className="actions scan-inconnu-actions">
-              {codeValide && (
-                <button className="btn btn-primaire actions-principal" onClick={() => setEtape({ nom: 'creation', canette: CANETTE_VIDE(code), photo: { source: 'collection', version: null } })}>
-                  <Plus size={18} /> Ajouter au Wiki
-                </button>
-              )}
-              <button className="btn btn-fantome" onClick={p.surFicheComplete}>Formulaire complet</button>
-              <button className="btn btn-fantome" onClick={p.surScanner}>Scanner une autre canette</button>
-            </div>
-          </>
-        )}
+
 
         {etape.nom === 'creation' && (
           <NouvelAjout
@@ -344,19 +316,7 @@ export default function ResultatScan(p: Props) {
           />
         )}
 
-        {etape.nom === 'erreur' && (
-          <>
-            <div className="vide">
-              Le Wiki est injoignable. Tu peux réessayer avec le réseau ou remplir la fiche toi-même.
-            </div>
-            <div className="actions">
-              <button className="btn btn-primaire actions-principal" onClick={p.surFicheComplete}>
-                Formulaire complet
-              </button>
-              <button className="btn btn-fantome" onClick={p.surFermeture}>Fermer</button>
-            </div>
-          </>
-        )}
+
 
         {erreur && <p className="suggestions-wiki-erreur" role="alert">{erreur}</p>}
       </div>
