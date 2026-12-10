@@ -237,14 +237,6 @@ export default function FicheWiki({
           <div><Tag size={19} /><span>Gamme<b>{fiche.categorie || '—'}</b></span></div>
         </div>
 
-        {/* Membres : fiche pas encore validée (#9), annoncée dès le nom, avant les informations. */}
-        {!peutEditer && fiche.en_verification && (
-          <div className="fiche-moderation verification" role="status">
-            <ShieldQuestion size={18} />
-            <span>En cours de vérification : fiche ajoutée par un membre, pas encore validée par l’équipe.</span>
-          </div>
-        )}
-
         {edition ? (
           <Formulaire
             fiche={fiche}
