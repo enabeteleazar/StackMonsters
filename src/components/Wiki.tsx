@@ -14,6 +14,14 @@ type Props = {
   visiteur?: boolean
 }
 
+type TypeCode = 'reel' | 'genere' | 'autre'
+
+const LIBELLES_CODE: Record<TypeCode, string> = {
+  reel: 'Code-barres réel',
+  genere: 'Code-barres généré',
+  autre: 'Autre texte',
+}
+
 /**
  * Catalogue global : toutes les canettes répertoriées, tous comptes confondus. La recherche, les filtres,
  * le tri et la pagination se font côté serveur (le catalogue peut compter beaucoup de fiches).
