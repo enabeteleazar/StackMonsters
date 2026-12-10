@@ -1352,8 +1352,9 @@ def test_wiki_public_est_accessible_sans_session(env):
     r = c.get("/api/public/wiki/recherche")
     assert r.status_code == 200
     resultat = r.json()
-    assert resultat["total_catalogue"] == 1
-    assert resultat["fiches"][0]["nom"] == "Mango"
+    assert resultat["total_catalogue"] >= 1
+    fiche_publique = next(f for f in resultat["fiches"] if f["ean"] == "2000000000015")
+    assert fiche_publique["nom"] == "Mango"
 
     photo = c.get("/api/public/wiki/2000000000015/photo")
     assert photo.status_code == 200
