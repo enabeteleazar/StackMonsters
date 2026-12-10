@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Bell, Check, CheckCheck, ChevronRight, Flag, Lock, Megaphone, MessagesSquare, Repeat2, Send, X } from 'lucide-react'
+import { ArrowLeft, Bell, Check, CheckCheck, ChevronRight, Flag, Lock, Megaphone, MessagesSquare, Send, X } from 'lucide-react'
 import { api, ErreurAPI, NonAutorise } from '../api'
 import { MOTIFS_SIGNALEMENT_MEMBRE, type ConversationEchange, type EtatEchanges, type MessageEchange, type NotificationEchange } from '../types'
 import PhotoWiki from './PhotoWiki'
