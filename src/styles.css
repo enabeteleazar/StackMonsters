@@ -1967,11 +1967,15 @@ body:has(.attente-session) header .accueil-public-marque{width:34px;height:34px;
   display:flex;
   align-items:center;
   justify-content:center;
-  height:230px;
+  width:100%;
+  aspect-ratio:1 / 1;
+  height:auto;
+  min-height:0;
   min-width:0;
+  max-height:230px;
   overflow:hidden;
   border:1px solid rgba(255,255,255,.07);
-  border-radius:16px;
+  border-radius:8px;
   background:linear-gradient(145deg,#191a20,#101116);
 }
 .fiche-wiki-photo .photo-wiki{
