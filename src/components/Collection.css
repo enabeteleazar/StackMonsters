@@ -91,7 +91,7 @@
 .collection-alt-hero p{max-width:430px;color:#d4d8d1;font-size:15px}
 .collection-alt-total{gap:12px;margin-top:18px}
 .collection-alt-total strong{font-size:32px;color:#a5ef22}
-.collection-alt-total span{max-width:150px;line-height:1.35}
+.collection-alt-total span{max-width:none;white-space:nowrap;line-height:1.2;font-size:9px;letter-spacing:.9px}
 .collection-alt-hero-mark{right:7%;width:155px;height:155px;opacity:.16}
 .collection-alt-actions{position:absolute;z-index:2;right:18px;top:16px;gap:7px}
 .collection-alt-actions button{width:39px;height:39px;background:transparent;backdrop-filter:none}
