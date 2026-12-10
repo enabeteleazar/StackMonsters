@@ -98,7 +98,7 @@ def _doubles_partages(fiche: str) -> str:
 
 
 COLONNES_COLLECTION = (
-    "c.ean, COALESCE(NULLIF(w.nom, ''), c.nom) AS nom, "
+    "c.ean, COALESCE(NULLIF(w.nom, ''), c.nom) AS nom, c.pays_ajout, "
     "COALESCE(NULLIF(w.volume, ''), c.volume) AS volume, c.etat, c.nb, c.notes, c.ajout, "
     "CASE WHEN " + PHOTO_WIKI_VISIBLE + " THEN 'wiki-' || w.maj WHEN c.photo IS NOT NULL THEN c.maj END AS photo_version, "
     "COALESCE(" + PHOTO_WIKI_VISIBLE + ", false) AS photo_wiki, (w.ean IS NOT NULL) AS dans_wiki, "
@@ -287,6 +287,7 @@ class Canette(BaseModel):
     notes: str = Field(default="", max_length=4000)
     photo: str | None = Field(default=None, max_length=300_000)
     ajout: str = ""
+    pays_ajout: str = Field(default="", max_length=80)
 
     @field_validator("photo")
     @classmethod
@@ -1347,13 +1348,13 @@ def enregistrer(c: Canette, nouvelle: bool = False, u: dict = Depends(utilisateu
                 "UPDATE wiki SET photo = %s, maj = %s WHERE ean = %s AND photo IS NULL",
                 (c.photo, maintenant(), fiche),
             )
-        valeurs = (u["id"], ean, c.nom, c.volume, c.etat, c.nb, c.notes, c.photo, c.ajout or maintenant(), maintenant())
+        valeurs = (u["id"], ean, c.nom, c.volume, c.etat, c.nb, c.notes, c.photo, c.ajout or maintenant(), c.pays_ajout, maintenant())
         if nouvelle:
             # Création seule : une ligne arrivée entre-temps (autre appareil, double envoi) n'est pas touchée, et
             # l'exception annule aussi la fiche du Wiki créée plus haut.
             n = cx.execute(
-                """INSERT INTO collection (user_id, ean, nom, volume, etat, nb, notes, photo, ajout, maj)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """INSERT INTO collection (user_id, ean, nom, volume, etat, nb, notes, photo, ajout, pays_ajout, maj)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (user_id, ean) DO NOTHING""",
                 valeurs,
             ).rowcount
@@ -1361,11 +1362,11 @@ def enregistrer(c: Canette, nouvelle: bool = False, u: dict = Depends(utilisateu
                 raise HTTPException(409, "cette canette est déjà dans ta collection")
         else:
             cx.execute(
-                """INSERT INTO collection (user_id, ean, nom, volume, etat, nb, notes, photo, ajout, maj)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """INSERT INTO collection (user_id, ean, nom, volume, etat, nb, notes, photo, ajout, pays_ajout, maj)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (user_id, ean) DO UPDATE SET
                       nom=EXCLUDED.nom, volume=EXCLUDED.volume, etat=EXCLUDED.etat,
-                      nb=EXCLUDED.nb, notes=EXCLUDED.notes, maj=EXCLUDED.maj,
+                      nb=EXCLUDED.nb, notes=EXCLUDED.notes, pays_ajout=EXCLUDED.pays_ajout, maj=EXCLUDED.maj,
                       photo = CASE WHEN %s THEN EXCLUDED.photo ELSE collection.photo END""",
                 (*valeurs, "photo" in c.model_fields_set),  # champ absent : photo conservée
             )
