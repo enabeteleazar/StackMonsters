@@ -1565,3 +1565,81 @@ body:has(.attente-session) header .accueil-public-marque{width:34px;height:34px;
 .filtres-panneau button[role="radio"]:focus-visible,.filtres-panneau button:focus-visible{border-radius:8px}
 .filtres-panneau:focus{outline:none}
 .collection-alt-actions button:focus-visible{outline:2px solid #7df33b;outline-offset:4px}
+
+
+/* ============ Refonte complète du Wiki : catalogue visuel ============ */
+.wiki{--wiki-accent:#a5ef22;position:relative;isolation:isolate}
+.wiki-contenu{width:min(100%,1120px);max-width:1120px;padding-top:8px}
+.wiki-hero{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:22px;
+  min-height:170px;margin:0 0 22px;padding:24px 24px 22px;overflow:hidden;
+  border:1px solid rgba(165,239,34,.2);border-radius:18px;
+  background:radial-gradient(ellipse at 86% 20%,rgba(165,239,34,.14),transparent 42%),
+    linear-gradient(125deg,rgba(23,29,18,.98),rgba(8,11,8,.98) 72%);
+}
+.wiki-hero:after{content:"";position:absolute;right:9%;top:-85px;width:210px;height:210px;border:1px solid rgba(165,239,34,.11);
+  border-radius:50%;box-shadow:0 0 0 24px rgba(165,239,34,.025),0 0 0 48px rgba(165,239,34,.018);pointer-events:none}
+.wiki-hero-copy{position:relative;z-index:1;min-width:0}
+.wiki-eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--wiki-accent);
+  font:600 10px var(--display);letter-spacing:.18em}
+.wiki-hero h1{margin:12px 0 5px;color:var(--blanc);font:700 clamp(38px,7vw,62px)/.95 var(--display);
+  letter-spacing:-.025em;text-transform:uppercase}
+.wiki-hero h1 em{color:var(--wiki-accent);font-style:normal}
+.wiki-hero-copy p{margin:10px 0 0;color:#aab2a4;font-size:13px;line-height:1.5}
+.wiki-total{position:relative;z-index:1;flex:0 0 auto;display:grid;justify-items:end;gap:3px;padding:0 0 3px}
+.wiki-total strong{color:var(--wiki-accent);font:700 clamp(30px,5vw,46px)/.95 var(--display);font-variant-numeric:tabular-nums}
+.wiki-total span,.wiki-section-count{color:#879080;font:600 9px var(--display);letter-spacing:.15em}
+.wiki-barre{position:sticky;top:calc(70px + env(safe-area-inset-top,0px));z-index:4;gap:10px;margin:0 -4px 12px;padding:10px 4px 12px;
+  background:linear-gradient(var(--abysse) 78%,transparent)}
+.wiki-barre .wiki-recherche{min-height:54px;padding-inline:16px;border:1px solid rgba(255,255,255,.1);border-radius:12px;
+  background:#10140f;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.wiki-barre .wiki-recherche:focus-within{border-color:rgba(165,239,34,.65);box-shadow:0 0 0 3px rgba(165,239,34,.09)}
+.wiki-filtres{min-height:54px;border-radius:12px;border:1px solid rgba(165,239,34,.32);background:#121710}
+.wiki-filtres:hover,.wiki-filtres.actif{background:rgba(165,239,34,.1);border-color:var(--wiki-accent)}
+.wiki-pastilles{margin:0 0 18px}
+.wiki-section-tete{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:24px 0 13px}
+.wiki-section-kicker{color:var(--wiki-accent);font:600 9px var(--display);letter-spacing:.2em}
+.wiki-section-tete h2{margin:4px 0 0;color:var(--blanc);font:600 22px/1.05 var(--display);letter-spacing:.015em;text-transform:uppercase}
+.wiki-grille{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.wiki-carte{min-width:0;gap:0;padding:7px;border-radius:13px;text-align:left;overflow:hidden;
+  border:1px solid rgba(255,255,255,.09);background:linear-gradient(155deg,#171c15,#0b0e0a 78%);
+  box-shadow:0 12px 30px -22px rgba(0,0,0,.9);transition:transform .18s ease,border-color .18s ease,background .18s ease}
+.wiki-carte:hover{transform:translateY(-3px);border-color:rgba(165,239,34,.48);background:linear-gradient(155deg,#1b2416,#0b0e0a 78%)}
+.wiki-carte:active{transform:scale(.985)}
+.wiki-photo{width:100%;aspect-ratio:4/4.7;border-radius:8px;background:
+  radial-gradient(ellipse at 50% 42%,rgba(165,239,34,.075),transparent 58%),#0a0d09}
+.wiki-photo .photo-wiki{width:100%;height:100%}
+.wiki-photo .photo-wiki img{object-fit:contain;padding:8px}
+.wiki-photo .ph-vide{width:100%;height:100%;display:grid;place-items:center;color:#515b4b}
+.wiki-carte-infos{display:grid;gap:8px;min-width:0;padding:11px 5px 5px}
+.wiki-nom{min-height:2.35em;color:#f2f5ed;font:600 14px/1.18 var(--display);letter-spacing:.025em;text-transform:uppercase;
+  -webkit-line-clamp:2}
+.wiki-carte-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;color:#879080;
+  font:500 10px var(--display);letter-spacing:.07em;text-transform:uppercase}
+.wiki-carte-meta>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wiki-carte-meta i{flex:0 0 auto;color:var(--wiki-accent);font-style:normal}
+.wiki-resultats{margin:0 0 8px;color:#a5ef22}
+.wiki-fab{width:56px;height:56px;border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.42),0 0 24px rgba(165,239,34,.22)}
+.wiki-fab:hover{transform:translateY(-2px)}
+.wiki-carte:focus-visible,.wiki-filtres:focus-visible,.wiki-pastilles button:focus-visible,.wiki-plus:focus-visible{
+  outline:2px solid var(--wiki-accent);outline-offset:3px}
+@media(max-width:900px){.wiki-grille{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
+@media(max-width:620px){
+  .wiki-contenu{padding-top:2px}
+  .wiki-hero{min-height:142px;margin-bottom:15px;padding:19px 17px;border-radius:15px}
+  .wiki-hero h1{font-size:clamp(36px,10vw,48px)}
+  .wiki-hero-copy p{max-width:230px;font-size:11.5px}
+  .wiki-total strong{font-size:32px}
+  .wiki-total span{font-size:8px}
+  .wiki-barre{top:calc(62px + env(safe-area-inset-top,0px));margin-inline:-6px;padding:8px 6px 10px}
+  .wiki-barre .wiki-recherche{min-height:50px;padding-inline:12px}
+  .wiki-filtres{min-height:50px;padding-inline:13px}
+  .wiki-grille{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .wiki-carte{padding:6px;border-radius:11px}
+  .wiki-photo{aspect-ratio:4/4.8}
+  .wiki-carte-infos{gap:7px;padding:9px 3px 4px}
+  .wiki-nom{font-size:12px;min-height:2.35em}
+  .wiki-carte-meta{font-size:9px}
+  .wiki-section-tete{margin-top:20px}
+  .wiki-section-tete h2{font-size:19px}
+}
+@media(prefers-reduced-motion:reduce){.wiki-carte,.wiki-fab{transition:none}}
