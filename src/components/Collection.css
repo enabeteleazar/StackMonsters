@@ -226,3 +226,50 @@
 .canette-simulee-base{width:72%;height:6px;margin-top:-1px;border:1px solid #aeb3b7;border-radius:0 0 50% 50%;background:linear-gradient(90deg,#53595d,#d7dcde 30%,#6b7175 65%,#e0e4e5 85%,#4c5256)}
 .canette-ultra{--canette-accent:#a5ef22}.canette-rehab{--canette-accent:#f0d44c}.canette-java{--canette-accent:#bd8a55}.canette-juice{--canette-accent:#ff8a36}.canette-reserve{--canette-accent:#d5b16a}.canette-nitro{--canette-accent:#8cb7ff}.canette-original{--canette-accent:#a5ef22}
 @media(max-width:700px){.canette-simulee{width:72%;max-height:146px}}
+
+
+/* Wiki — galerie de canettes détourées, 8 par rangée comme la référence. */
+.wiki-categorie{margin:0 0 16px}
+.wiki-categorie>h2{margin-bottom:5px}
+.wiki-categorie-canettes{
+  grid-template-columns:repeat(8,minmax(0,1fr));
+  column-gap:2px;
+  row-gap:0;
+  align-items:end;
+}
+.wiki-canette{
+  width:100%;
+  height:clamp(104px,25vw,176px);
+  padding:0;
+  overflow:visible;
+  background:transparent;
+}
+.wiki-canette .photo-wiki{
+  width:100%;
+  height:100%;
+  padding:0;
+  overflow:visible;
+  background:transparent;
+}
+.wiki-canette .photo-wiki img{
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  object-position:center bottom;
+  background:transparent;
+  filter:drop-shadow(0 5px 4px rgba(0,0,0,.42));
+}
+.wiki-canette .canette-simulee{
+  width:74%;
+  height:94%;
+  max-height:none;
+}
+@media(max-width:700px){
+  .wiki-categorie{margin-bottom:14px}
+  .wiki-categorie>h2{margin-bottom:4px}
+  .wiki-categorie-canettes{grid-template-columns:repeat(8,minmax(0,1fr));column-gap:1px;row-gap:0}
+  .wiki-canette{height:clamp(100px,26vw,142px)}
+}
+@media(max-width:390px){
+  .wiki-canette{height:clamp(96px,26vw,126px)}
+}
