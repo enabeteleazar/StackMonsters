@@ -370,3 +370,63 @@
   .verdict.proposition-canette .proposition-hero h1{font-size:37px}
   .verdict.proposition-canette .proposition-hero .collection-alt-hero-mark{right:-3%;width:100px;height:100px}
 }
+
+
+/* Ma collection — vignettes carrées, photos seules, sans légendes ni badges. */
+.collection-alt-card{
+  display:block;
+  overflow:hidden;
+  padding:0;
+  border:0;
+  border-radius:4px;
+  background:transparent;
+  box-shadow:none;
+}
+.collection-alt-card-art{
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:1 / 1;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.10);
+  border-radius:4px;
+  background:radial-gradient(ellipse at 50% 70%,rgba(125,243,59,.10),transparent 62%),linear-gradient(145deg,#22242e,#151720);
+}
+.collection-alt-card-art .photo-wiki{
+  box-sizing:border-box;
+  width:100%;
+  height:100%;
+  display:grid;
+  place-items:center;
+  padding:0;
+  overflow:hidden;
+  border-radius:3px;
+  background:transparent;
+}
+.collection-alt-card-art .photo-wiki img{
+  display:block;
+  width:100%;
+  height:100%;
+  max-width:100%;
+  max-height:100%;
+  object-fit:contain;
+  border-radius:3px;
+}
+.collection-alt-card-art .photo-wiki .ph-vide{
+  width:100%;
+  height:100%;
+  border-radius:3px;
+}
+.collection-alt-card-info,
+.collection-alt-badge,
+.collection-alt-card-arrow{display:none !important}
+@media(hover:hover){
+  .collection-alt-card:hover{
+    transform:translateY(-2px);
+    border:0;
+    box-shadow:0 8px 20px rgba(0,0,0,.24);
+  }
+  .collection-alt-card:hover .collection-alt-card-art{
+    border-color:rgba(125,243,59,.45);
+  }
+}
