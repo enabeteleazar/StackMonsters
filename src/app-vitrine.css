@@ -320,3 +320,77 @@
   #racine .communaute-fil{gap:18px}
   #racine .communaute-publication-photo{margin-bottom:9px}
 }
+
+
+/* Réglages et nouveautés — surfaces secondaires alignées sur les cartes Collection / Wiki. */
+#racine .reglages .reglages-carte,
+#racine .nouveautes .nv-carte{
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:16px;
+  background:linear-gradient(145deg,#22242e,#151720);
+  box-shadow:0 12px 30px -22px rgba(0,0,0,.9);
+}
+#racine .reglages .reglages-aide{
+  margin:9px 3px 14px;
+  color:#aeb3bd;
+  font:400 12px/1.55 "Oswald",sans-serif;
+}
+#racine .reglages .reglages-communaute{
+  display:grid;
+  gap:14px;
+  padding:16px;
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:16px;
+  background:linear-gradient(145deg,#22242e,#151720);
+}
+#racine .reglages .reglages-communaute-titre{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  padding-bottom:11px;
+  border-bottom:1px solid rgba(255,255,255,.08);
+  color:#f5f6fa;
+  font:600 16px "Oswald",sans-serif;
+}
+#racine .reglages .reglages-communaute-titre svg{color:#a5ef22}
+#racine .reglages label.reglages-champ{
+  display:grid;
+  gap:7px;
+  margin:0;
+  color:#c5ccbf;
+  font:600 11px "Oswald",sans-serif;
+  letter-spacing:.09em;
+  text-transform:uppercase;
+}
+#racine .reglages label.reglages-champ input{
+  min-height:48px;
+  padding:0 13px;
+  border:1px solid rgba(255,255,255,.10);
+  border-radius:11px;
+  background:#171922;
+  color:#f5f6fa;
+  font:400 14px "Oswald",sans-serif;
+  letter-spacing:0;
+  text-transform:none;
+}
+#racine .reglages .reglages-enregistrer{
+  min-height:48px;
+  justify-content:center;
+  border:1px solid #a5ef22;
+  border-radius:11px;
+  background:#a5ef22;
+  color:#10150a;
+  font:700 13px "Oswald",sans-serif;
+  letter-spacing:.04em;
+}
+#racine .reglages .reglages-enregistrer:disabled{opacity:.55;cursor:wait}
+#racine .reglages .reglages-succes{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  color:#c7ff83;
+  font:500 12px "Oswald",sans-serif;
+}
+@media(max-width:600px){
+  #racine .reglages .reglages-communaute{padding:13px;border-radius:14px}
+}
