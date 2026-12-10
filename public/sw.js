@@ -133,8 +133,8 @@ self.addEventListener('push', (e) => {
         body: d.texte || '',
         icon: '/icon-192.png',
         badge: '/icon-192.png',
-        tag: d.annonce ? `annonce-${d.annonce}` : undefined,
-        data: { url: '/' },
+        tag: d.annonce ? `annonce-${d.annonce}` : (d.notification ? `notification-${d.notification}` : undefined),
+        data: { url: d.url || '/' },
       }),
     ]),
   )
