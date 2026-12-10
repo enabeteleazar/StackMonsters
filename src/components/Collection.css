@@ -199,3 +199,19 @@
 @media(max-width:390px){
   .wiki-canette{height:135px}
 }
+
+
+/* Canettes illustrées du Wiki : rendu de secours tant qu'aucune photo réelle n'est disponible. */
+.wiki-canette .photo-wiki{overflow:visible}
+.canette-simulee{--canette-accent:#a5ef22;position:relative;width:clamp(54px,72%,104px);height:94%;max-height:178px;display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 13px 10px rgba(0,0,0,.52));transform:perspective(500px) rotateY(-7deg)}
+.canette-simulee-couvercle{z-index:2;width:72%;height:7px;margin-bottom:-1px;border:1px solid #aeb3b7;border-radius:50% 50% 2px 2px;background:linear-gradient(90deg,#555b60,#e4e8e9 28%,#777e83 55%,#e0e3e4 80%,#50565a)}
+.canette-simulee-corps{position:relative;flex:1;width:100%;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:12px 5px 9px;border:1px solid rgba(255,255,255,.36);border-radius:13px 13px 11px 11px;background:radial-gradient(ellipse at 25% 20%,rgba(255,255,255,.34),transparent 25%),linear-gradient(90deg,#17191c 0%,#565b60 9%,#17191d 22%,#080a0c 72%,#41464a 91%,#111316 100%);box-shadow:inset 4px 0 7px rgba(255,255,255,.12),inset -5px 0 8px rgba(0,0,0,.65)}
+.canette-simulee-corps:before{content:"";position:absolute;inset:0;background:linear-gradient(160deg,transparent 35%,color-mix(in srgb,var(--canette-accent) 24%,transparent) 58%,transparent 78%);pointer-events:none}
+.canette-simulee-marque,.canette-simulee-griffe,.canette-simulee-nom,.canette-simulee-gamme{position:relative;z-index:1;text-align:center}
+.canette-simulee-marque{color:#f3f5f2;font:800 clamp(6px,1vw,9px)/1 "Oswald",sans-serif;letter-spacing:1px}
+.canette-simulee-griffe{color:var(--canette-accent);font:900 clamp(34px,5vw,55px)/.95 "Oswald",sans-serif;text-shadow:0 0 13px color-mix(in srgb,var(--canette-accent) 45%,transparent);transform:scaleX(.82)}
+.canette-simulee-nom{max-width:100%;overflow:hidden;color:#fff;font:700 clamp(7px,1vw,10px)/1.1 "Oswald",sans-serif;text-overflow:ellipsis;white-space:nowrap}
+.canette-simulee-gamme{color:var(--canette-accent);font:700 clamp(6px,.9vw,8px)/1 "Oswald",sans-serif;letter-spacing:1px;text-transform:uppercase}
+.canette-simulee-base{width:72%;height:6px;margin-top:-1px;border:1px solid #aeb3b7;border-radius:0 0 50% 50%;background:linear-gradient(90deg,#53595d,#d7dcde 30%,#6b7175 65%,#e0e4e5 85%,#4c5256)}
+.canette-ultra{--canette-accent:#a5ef22}.canette-rehab{--canette-accent:#f0d44c}.canette-java{--canette-accent:#bd8a55}.canette-juice{--canette-accent:#ff8a36}.canette-reserve{--canette-accent:#d5b16a}.canette-nitro{--canette-accent:#8cb7ff}.canette-original{--canette-accent:#a5ef22}
+@media(max-width:700px){.canette-simulee{width:72%;max-height:146px}}
