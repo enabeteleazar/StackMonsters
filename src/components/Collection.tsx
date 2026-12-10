@@ -257,6 +257,7 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
         <FicheWiki
           fiche={ficheOuverte}
           peutEditer={false}
+          libelleRetour="Retour à la collection"
           surFermeture={fermer}
           surNonAutorise={surNonAutorise}
           surEnregistree={(eanOriginal, maj) =>
