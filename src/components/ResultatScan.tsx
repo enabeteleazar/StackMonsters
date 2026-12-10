@@ -357,7 +357,7 @@ export default function ResultatScan(p: Props) {
             <section className="scan-inconnu scan-inconnu-nouveau" aria-labelledby="scan-inconnu-titre">
               <div className="scan-inconnu-sur-titre"><Sparkles size={15} /> RÉSULTAT DU SCAN</div>
               <div className="scan-inconnu-embleme" aria-hidden="true"><span>?</span></div>
-              <span className="scan-inconnu-statut">Référence absente du Wiki</span>
+              <span className="scan-inconnu-statut">{codeValide ? 'Référence absente du Wiki' : 'Code-barres à vérifier'}</span>
               <h2 id="scan-inconnu-titre">Canette inconnue</h2>
               <p>
                 {codeValide
