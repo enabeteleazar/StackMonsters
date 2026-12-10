@@ -195,3 +195,128 @@
 
 #racine .communaute-actions{flex-wrap:wrap}
 #racine .communaute-actions .communaute-like-invitation{flex:1 0 100%}
+
+
+/* Communauté — mêmes surfaces, hiérarchie et accents que Collection / Wiki. */
+#racine .communaute-page{
+  width:min(100%,720px);
+  max-width:720px;
+  min-width:0;
+  margin:0 auto;
+  padding:8px 0 34px;
+  overflow-x:clip;
+}
+#racine .communaute-entete{
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:14px;
+  margin:0 0 18px;
+}
+#racine .communaute-entete h1{
+  margin:0;
+  color:#f5f6fa;
+  font:700 italic clamp(26px,7vw,34px)/1.12 "Oswald",sans-serif;
+  letter-spacing:-.3px;
+}
+#racine .communaute-entete h1 b{color:#a5ef22}
+#racine .communaute-entete p{
+  margin:7px 0 0;
+  color:#aeb3bd;
+  font:400 13px/1.45 "Oswald",sans-serif;
+}
+#racine .communaute-refresh{
+  flex:0 0 44px;
+  width:44px;
+  height:44px;
+  display:grid;
+  place-items:center;
+  border:1px solid rgba(165,239,34,.24);
+  border-radius:12px;
+  background:linear-gradient(145deg,#22242e,#151720);
+  color:#a5ef22;
+}
+#racine .communaute-refresh:disabled{opacity:.5;cursor:wait}
+#racine .communaute-fil{
+  display:flex;
+  flex-direction:column;
+  gap:22px;
+}
+#racine .communaute-publication{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  padding:14px;
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:18px;
+  background:linear-gradient(145deg,#22242e,#151720);
+  box-shadow:0 12px 30px -22px rgba(0,0,0,.9);
+}
+#racine .communaute-publication-meta{margin:0 0 12px}
+#racine .communaute-publication-ligne .communaute-auteur{
+  color:#f5f6fa;
+  font:600 14px "Oswald",sans-serif;
+}
+#racine .communaute-publication-ligne time{
+  color:#9da1ad;
+  font:400 11px "Oswald",sans-serif;
+}
+#racine .communaute-publication-nom{
+  margin-top:5px;
+  color:#a5ef22;
+  font:600 15px "Oswald",sans-serif;
+  overflow-wrap:anywhere;
+}
+#racine .communaute-message,
+#racine .communaute-vide{
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:16px;
+  background:linear-gradient(145deg,#22242e,#151720);
+  color:#c5ccbf;
+  text-align:center;
+}
+#racine .communaute-message{padding:18px;font:400 13px/1.5 "Oswald",sans-serif}
+#racine .communaute-message button{
+  min-height:40px;
+  margin-top:8px;
+  padding:0 16px;
+  border:1px solid rgba(165,239,34,.38);
+  border-radius:999px;
+  color:#a5ef22;
+  font:600 12px "Oswald",sans-serif;
+}
+#racine .communaute-vide{
+  display:grid;
+  justify-items:center;
+  gap:9px;
+  padding:30px 22px;
+}
+#racine .communaute-vide>span{
+  width:54px;
+  height:54px;
+  display:grid;
+  place-items:center;
+  border:1px solid rgba(165,239,34,.28);
+  border-radius:16px;
+  background:rgba(165,239,34,.07);
+  color:#a5ef22;
+}
+#racine .communaute-vide h2{
+  margin:0;
+  color:#f5f6fa;
+  font:600 20px "Oswald",sans-serif;
+}
+#racine .communaute-vide p{
+  max-width:340px;
+  margin:0;
+  color:#aeb3bd;
+  font:400 13px/1.5 "Oswald",sans-serif;
+}
+#racine .communaute-publication-photo{margin-bottom:10px}
+@media(max-width:600px){
+  #racine .communaute-page{padding-top:4px}
+  #racine .communaute-entete{margin-bottom:15px}
+  #racine .communaute-publication{padding:11px;border-radius:15px}
+  #racine .communaute-fil{gap:18px}
+  #racine .communaute-publication-photo{margin-bottom:9px}
+}
