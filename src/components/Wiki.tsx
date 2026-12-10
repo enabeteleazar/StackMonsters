@@ -1,7 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { BookOpen, Flag, Loader2, Plus, Search, SearchCheck, ShieldQuestion, SlidersHorizontal, WifiOff, X } from 'lucide-react'
+import { BookOpen, Flag, Loader2, Plus, Search, ShieldQuestion, SlidersHorizontal, WifiOff, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
-import { estCodeInterne, normaliserCodeBarres } from '../codeBarres'
 import { CATEGORIES } from '../categories'
 import type { FicheWiki as Fiche, ResultatRechercheWiki, TriWiki } from '../types'
 import FicheWiki from './FicheWiki'
@@ -13,20 +12,6 @@ import PropositionWiki from './PropositionWiki'
 type Props = {
   surNonAutorise: () => void
   visiteur?: boolean
-}
-
-type TypeCode = 'reel' | 'genere' | 'autre'
-
-const LIBELLES_CODE: Record<TypeCode, string> = {
-  reel: 'Code-barres réel',
-  genere: 'Code-barres généré',
-  autre: 'Autre texte',
-}
-
-/** Vert : vrai code-barres ; orange : code interne « 20… » tiré du nom ; rouge : tout autre texte. */
-function typeCode(ean: string): TypeCode {
-  if (estCodeInterne(ean)) return 'genere'
-  return normaliserCodeBarres(ean) ? 'reel' : 'autre'
 }
 
 /**
