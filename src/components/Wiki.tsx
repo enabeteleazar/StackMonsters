@@ -253,7 +253,7 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
               <div className="wiki-categories">
                 {groupes.map((groupe) => (
                   <section className="wiki-categorie" key={groupe.categorie}>
-                    <h2>{groupe.categorie}</h2>
+                    <h2><span>{groupe.categorie}</span><span className="wiki-categorie-compteur">{groupe.fiches.length}</span></h2>
                     <div className="wiki-categorie-canettes">
                       {groupe.fiches.map((f) => (
                         <button
