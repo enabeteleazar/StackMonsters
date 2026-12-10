@@ -285,7 +285,7 @@ export default function ResultatScan(p: Props) {
 
 
 
-        {(etape.nom === 'inconnue' || etape.nom === 'creation') && inhabituel && (
+        {etape.nom === 'creation' && inhabituel && (
           <p className="scan-avertissement">
             <AlertTriangle size={16} aria-hidden="true" />
             <span>
