@@ -462,6 +462,7 @@ export default function App() {
               surMessage={toast}
               surCollectionChangee={recharger}
               surNonAutorise={verrouiller}
+              surRetour={() => setVue('reglages')}
             />
           </Ecran>
         )}
