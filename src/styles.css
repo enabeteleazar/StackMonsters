@@ -2167,3 +2167,21 @@ body:has(nav.nav-bas) header .logo-marque{display:none}
   overscroll-behavior-y:contain;
   touch-action:pan-y;
 }
+
+/* En-tête d'origine de la connexion : logo et nom restent visibles uniquement sur cet écran. */
+.app-access > .app-public-header{
+  display:flex;
+  visibility:visible;
+}
+.app-access > .app-public-header .app-brand{
+  display:inline-flex;
+  visibility:visible;
+}
+
+/* Les pages de l'application n'ont plus de bandeau supérieur.
+   On garde seulement un léger dégagement sous la zone système des mobiles. */
+@media(max-width:899px){
+  body:has(nav.nav-bas) main{
+    padding-top:calc(8px + env(safe-area-inset-top,0px));
+  }
+}
