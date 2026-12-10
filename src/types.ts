@@ -190,3 +190,13 @@ export type PublicationCommunaute = {
   photo_version: string
   aime_count: number
 }
+
+/** Notification reçue lorsqu'un collectionneur aime une photo. */
+export type NotificationCommunaute = {
+  id: number
+  acteur_pseudo: string
+  type: string
+  ean: string
+  lu: boolean
+  cree: string
+}
