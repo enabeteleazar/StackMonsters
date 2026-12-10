@@ -19,7 +19,7 @@ type Props = {
   /** Canette de la collection portant ce code, au moment du scan. */
   existante: Canette | null
   surCollectionChangee: () => Promise<void>
-  /** Ouvre la fiche détaillée (canette possédée) ou le formulaire complet (canette nouvelle). */
+  /** Ouvre la fiche détaillée d'une canette déjà possédée. */
   surFicheComplete: () => void
   surScanner: () => void
   surTermine: (message: string) => void
@@ -54,16 +54,9 @@ const carteNouvelle = (fiche: FicheWiki): Carte => ({
 })
 
 /**
- * Résultat d'un scan (SM-035) : la lecture n'enregistre jamais rien.
- * 1. fiche du Wiki connue, ou canette déjà possédée (même sous un code secondaire) : une carte unique, avec
- *    « Ajouter » / « Ignorer », ou le badge « Déjà dans ta collection », le nombre d'exemplaires et
- *    « Ajouter quand même » / « Ignorer ». Seul l'appui sur « Ajouter… » écrit (verrou au premier appui) ;
- *    « Ignorer » ferme sans aucune requête. Si le serveur répond 409 (déjà ajoutée ailleurs, quantité changée),
- *    la carte est relue et l'utilisateur décide de nouveau : rien n'est ajouté à sa place.
- * 2. après un ajout nouveau : choix de l'état, facultatif (l'ajout est déjà enregistré) ; un exemplaire de plus
- *    ramène directement à l'accueil avec une notification.
- * 3. inconnue : invitation à créer la fiche, formulaire court (nom et photo). Si le nom correspond à une fiche du
- *    Wiki qui n'a qu'un code interne, le code scanné peut lui être associé ; la carte est ensuite proposée.
+ * Résultat d'un scan : une référence nouvelle ouvre directement « Nouvel ajout ».
+ * Les références déjà possédées gardent la confirmation anti-doublon avant d'ajouter un exemplaire.
+ * La création reste protégée par le verrou et par le 409 serveur si un autre appareil a ajouté la canette entre-temps.
  */
 export default function ResultatScan(p: Props) {
   const [etape, setEtape] = useState<Etape>(() =>
@@ -129,9 +122,12 @@ export default function ResultatScan(p: Props) {
         // Fiche cherchée par son code sur le serveur (P-F-01) : le catalogue complet n'est plus téléchargé à chaque scan.
         const fiche = codeValide ? (await api.wikiParCode(code)).fiche : null
         if (!fiche) {
-          // Code inconnu : ouvrir directement le formulaire Nouvel ajout.
-          if (codeValide) setFiches((await api.wiki()).fiches)
+          // Ouvrir le formulaire immédiatement ; le catalogue ne sert qu'à alimenter les suggestions de nom.
           setEtape({ nom: 'creation', canette: CANETTE_VIDE(code), photo: { source: 'collection', version: null } })
+          if (codeValide) {
+            try { setFiches((await api.wiki()).fiches) }
+            catch { setErreur('Le Wiki est indisponible : tu peux quand même publier ta canette.') }
+          }
           return
         }
         // Code secondaire, ou liste locale en retard sur le serveur : la possession est relue sous le code principal.
