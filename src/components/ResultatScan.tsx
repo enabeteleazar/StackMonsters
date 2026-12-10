@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, Camera as CameraIcon, CheckCircle2, ImageOff, ImagePlus, Loader2, Plus, X } from 'lucide-react'
+import { AlertTriangle, Camera as CameraIcon, CheckCircle2, ImagePlus, Loader2, Plus, X } from 'lucide-react'
 import { abandonner, conclure } from '../animationResultat'
 import { api, ErreurAPI, NonAutorise } from '../api'
 import {
@@ -455,7 +455,6 @@ function NouvelAjout({
     (fiche) => (peutAssocier ? surAssocier(fiche) : surChoisir(fiche)),
     () => !occupe,
   )
-  // Catégorie citée dans le nom (« … Ultra … ») : remplie automatiquement à la création de la fiche.
   const dateAjout = champs.ajout.slice(0, 10)
 
   const traiterPhoto = async (fichier?: File) => {
@@ -509,13 +508,13 @@ function NouvelAjout({
           </div>
           <div className="scan-nouvel-ajout-champ">
             <label htmlFor="scan-ajout-pays">Pays de l’ajout</label>
-            <input id="scan-ajout-pays" maxLength={80} placeholder="Ex. France" value={champs.pays_ajout}
+            <input id="scan-ajout-pays" required maxLength={80} placeholder="Ex. France" value={champs.pays_ajout}
               onChange={(e) => maj('pays_ajout', e.target.value)} />
           </div>
         </div>
       </section>
 
-      <button className="btn btn-primaire actions-principal scan-nouvel-ajout-publier" type="submit" disabled={occupe || !champs.nom.trim() || !dateAjout}>
+      <button className="btn btn-primaire actions-principal scan-nouvel-ajout-publier" type="submit" disabled={occupe || !champs.nom.trim() || !dateAjout || !champs.pays_ajout.trim()}>
         {occupe ? <><Loader2 size={18} className="anim-tourne" /> Publication…</> : 'Publier'}
       </button>
     </form>
