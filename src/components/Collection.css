@@ -273,3 +273,15 @@
 @media(max-width:390px){
   .wiki-canette{height:clamp(96px,26vw,126px)}
 }
+
+
+/* Wiki — titres de catégories Monster plus discrets, avec respiration avant les canettes. */
+.wiki-categorie>h2{
+  margin-bottom:12px;
+  color:#a5ef22;
+  font-size:15px;
+}
+.wiki-categorie-compteur{color:#9da1ad}
+@media(max-width:700px){
+  .wiki-categorie>h2{margin-bottom:11px;font-size:14px}
+}
