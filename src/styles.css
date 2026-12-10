@@ -1710,3 +1710,109 @@ body:has(.attente-session) header .accueil-public-marque{width:34px;height:34px;
  .wiki.collection-alt .collection-alt-actions{right:9px;top:9px;gap:5px}
  .wiki.collection-alt .collection-alt-actions button{width:32px;height:32px}
 }
+
+
+/* Refonte visuelle de la fiche Wiki : grande canette entière en tête, puis informations hiérarchisées. */
+.verdict.fiche-wiki{
+  background:
+    radial-gradient(ellipse at 50% 5%,rgba(165,239,34,.13),transparent 42%),
+    linear-gradient(180deg,#10150f 0%,#080a08 54%,#070907 100%);
+}
+.fiche-wiki .photo-hero{
+  width:100%;
+  height:68vh;
+  height:68dvh;
+  min-height:340px;
+  max-height:760px;
+  aspect-ratio:auto;
+  margin:0;
+  flex:0 0 auto;
+  overflow:hidden;
+  border-bottom:1px solid rgba(165,239,34,.18);
+  background:
+    radial-gradient(ellipse at 50% 58%,rgba(165,239,34,.16),transparent 48%),
+    radial-gradient(ellipse at 50% 100%,rgba(165,239,34,.08),transparent 55%),
+    linear-gradient(180deg,#151b13 0%,#0b100b 100%);
+}
+.fiche-wiki .photo-hero .photo-wiki{
+  width:100%;
+  height:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:calc(30px + env(safe-area-inset-top)) 22px 24px;
+}
+.fiche-wiki .photo-hero .photo-wiki img{
+  display:block;
+  width:100%;
+  height:100%;
+  max-width:100%;
+  max-height:100%;
+  object-fit:contain;
+  padding:0;
+  filter:drop-shadow(0 22px 24px rgba(0,0,0,.62));
+}
+.fiche-wiki .photo-hero .canette-simulee{
+  width:clamp(112px,34vw,190px);
+  height:88%;
+  max-height:none;
+  transform:perspective(700px) rotateY(-7deg);
+}
+.fiche-wiki .photo-hero .photo-wiki .ph-vide{display:none}
+.fiche-wiki .photo-hero .fermer{
+  top:calc(16px + env(safe-area-inset-top));
+  right:16px;
+  width:42px;
+  height:42px;
+  display:grid;
+  place-items:center;
+  border:1px solid rgba(255,255,255,.18);
+  border-radius:50%;
+  background:rgba(5,8,5,.72);
+  color:#fff;
+  backdrop-filter:blur(12px);
+}
+.fiche-wiki .photo-hero .badge-etat{left:18px;bottom:18px}
+.fiche-wiki .verdict-scroll{
+  max-width:760px;
+  padding:0 20px calc(36px + env(safe-area-inset-bottom));
+}
+.fiche-wiki .bandeau-info{
+  padding:25px 0 18px;
+  border-bottom:1px solid rgba(255,255,255,.09);
+}
+.fiche-wiki .bandeau-info h2{
+  margin:5px 0 0;
+  color:#f5f7f1;
+  font:700 clamp(30px,8vw,46px)/1.02 "Oswald",sans-serif;
+  letter-spacing:.01em;
+}
+.fiche-wiki .bandeau-info .ean{
+  color:#a5ef22;
+  font:600 11px "Oswald",sans-serif;
+  letter-spacing:.16em;
+}
+.fiche-wiki .fiche-saveur,
+.fiche-wiki .fiche-infos{
+  border:1px solid rgba(165,239,34,.16);
+  border-radius:16px;
+  background:linear-gradient(145deg,rgba(27,34,24,.92),rgba(14,18,13,.96));
+  box-shadow:0 12px 30px rgba(0,0,0,.18);
+}
+.fiche-wiki .fiche-saveur{margin:18px 0 12px;padding:17px 18px}
+.fiche-wiki .fiche-infos{margin:0 0 18px;padding:17px 18px 6px}
+.fiche-wiki .fiche-saveur .etiquette,
+.fiche-wiki .fiche-infos .etiquette{
+  color:#a5ef22;
+  font:600 11px "Oswald",sans-serif;
+  letter-spacing:.13em;
+}
+.fiche-wiki .fiche-saveur b{font:600 19px "Oswald",sans-serif;color:#f5f7f1}
+.fiche-wiki .fiche-infos dt{color:#a7afa0;font:500 12px "Oswald",sans-serif}
+.fiche-wiki .fiche-infos dd{color:#f2f5ed;font:600 14px "Oswald",sans-serif}
+@media(max-width:520px){
+  .fiche-wiki .photo-hero{height:68vh;height:68dvh;min-height:320px}
+  .fiche-wiki .photo-hero .photo-wiki{padding:calc(54px + env(safe-area-inset-top)) 18px 22px}
+  .fiche-wiki .photo-hero .canette-simulee{width:clamp(108px,39vw,158px);height:86%}
+  .fiche-wiki .verdict-scroll{padding-left:17px;padding-right:17px}
+}
