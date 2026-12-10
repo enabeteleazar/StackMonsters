@@ -362,7 +362,7 @@ export default function App() {
           {vue === 'accueil' && <Communaute surNonAutorise={() => ouvrirAcces('connexion')} visiteur />}
           {vue === 'collec' && <Collection canettes={[]} surOuvrir={() => ouvrirAcces('inscription')} surNonAutorise={() => ouvrirAcces('inscription')} visiteur />}
           {vue === 'wiki' && <Wiki surNonAutorise={() => ouvrirAcces('inscription')} visiteur />}
-          {vue === 'reglages' && <Settings emailUtilisateur="" joignable={false} surVerrouiller={() => {}} surNouveautes={() => {}} nbCanettes={0} surCollectionVidee={() => {}} surPreferencesChangees={async () => {}} lectureSeule surInscription={() => ouvrirAcces('inscription')} />}
+          {vue === 'reglages' && <Settings emailUtilisateur="" joignable={false} surVerrouiller={() => {}} surNouveautes={() => {}} nbCanettes={0} surCollectionVidee={() => {}} surPreferencesChangees={async () => {}} lectureSeule surInscription={() => ouvrirAcces('inscription')} surNotifications={() => ouvrirAcces('inscription')} />}
         </main>
         <nav className="nav-bas">
           <button aria-current={vue === "accueil"} onClick={() => setVue("accueil")}><Home size={19} />Communauté</button>
@@ -440,6 +440,7 @@ export default function App() {
             }}
             nbCanettes={canettes.length}
             surPreferencesChangees={recharger}
+            surNotifications={() => setVue('echanges')}
             surCollectionVidee={(retirees) => {
               viderPhotos()
               void recharger()
