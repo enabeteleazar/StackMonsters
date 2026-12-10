@@ -481,7 +481,9 @@
   text-transform:uppercase;
 }
 #racine .scan-nouvel-ajout-champ input{
+  box-sizing:border-box;
   width:100%;
+  max-width:100%;
   min-width:0;
   min-height:48px;
   padding:0 13px;
@@ -492,6 +494,19 @@
   color:#f5f6fa;
   font:400 15px "Oswald",sans-serif;
   color-scheme:dark;
+}
+#racine .scan-nouvel-ajout-grille,
+#racine .scan-nouvel-ajout-grille>.scan-nouvel-ajout-champ{
+  min-width:0;
+  max-width:100%;
+}
+#racine .scan-nouvel-ajout-champ input[type="date"]{
+  display:block;
+  min-width:0;
+  max-width:100%;
+  width:100%;
+  padding-right:8px;
+  overflow:hidden;
 }
 #racine .scan-nouvel-ajout-champ input:focus{
   border-color:rgba(165,239,34,.65);
