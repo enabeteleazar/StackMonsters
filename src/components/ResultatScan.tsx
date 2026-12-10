@@ -424,7 +424,10 @@ function NouvelAjout({
   surChoisir: (fiche: FicheWiki) => void
   surValider: (canette: Canette, photo: Carte['photo']) => void
 }) {
-  const [champs, setChamps] = useState<Canette>(() => ({ ...depart, ajout: depart.ajout || new Date().toISOString(), pays_ajout: depart.pays_ajout || '' }))
+  const jourLocal = new Date()
+  jourLocal.setMinutes(jourLocal.getMinutes() - jourLocal.getTimezoneOffset())
+  const dateDuJour = jourLocal.toISOString().slice(0, 10)
+  const [champs, setChamps] = useState<Canette>(() => ({ ...depart, ajout: `${dateDuJour}T12:00:00.000Z`, pays_ajout: depart.pays_ajout || '' }))
   const [erreurPhoto, setErreurPhoto] = useState<string | null>(null)
   const [apercuWiki, setApercuWiki] = useState<string | null>(null)
   const cameraInput = useRef<HTMLInputElement>(null)
