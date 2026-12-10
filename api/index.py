@@ -1173,6 +1173,35 @@ def fil_communaute(cx: psycopg.Connection = Depends(connexion)) -> list[dict]:
         ).fetchall()
 
 
+@router.get("/communaute/notifications")
+def notifications_communaute(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
+    """Dernières notifications sociales du membre et nombre de notifications non lues."""
+    with cx.transaction():
+        notifications = cx.execute(
+            "SELECT id, acteur_pseudo, type, ean, lu, cree FROM notifications_communaute "
+            "WHERE destinataire_id = %s ORDER BY id DESC LIMIT 50",
+            (u["id"],),
+        ).fetchall()
+        non_lues = cx.execute(
+            "SELECT COUNT(*) AS n FROM notifications_communaute WHERE destinataire_id = %s AND lu = false",
+            (u["id"],),
+        ).fetchone()["n"]
+    return {"notifications": notifications, "non_lues": non_lues}
+
+
+@router.post("/communaute/notifications/lues")
+def marquer_notifications_communaute_lues(
+    u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion),
+) -> dict:
+    """Marque comme lues toutes les notifications sociales du membre connecté."""
+    with cx.transaction():
+        cx.execute(
+            "UPDATE notifications_communaute SET lu = true WHERE destinataire_id = %s AND lu = false",
+            (u["id"],),
+        )
+    return {"non_lues": 0}
+
+
 @router.get("/communaute/{auteur_id}/{ean}/like")
 def etat_like_communaute(
     auteur_id: int, ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion),
@@ -1191,6 +1220,9 @@ def basculer_like_communaute(
     auteur_id: int, ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion),
 ) -> dict:
     """Ajoute ou retire le J'aime du membre connecté sur une photo partagée."""
+    notification_id = None
+    abonnements = []
+    pseudo = ""
     with cx.transaction():
         publication = cx.execute(
             "SELECT c.user_id FROM collection c JOIN users m ON m.id = c.user_id "
@@ -1212,16 +1244,51 @@ def basculer_like_communaute(
             )
             aime = False
         else:
-            cx.execute(
+            insertion = cx.execute(
                 "INSERT INTO communaute_likes (user_id, auteur_id, ean, cree) VALUES (%s, %s, %s, %s) "
-                "ON CONFLICT (user_id, auteur_id, ean) DO NOTHING",
+                "ON CONFLICT (user_id, auteur_id, ean) DO NOTHING RETURNING user_id",
                 (u["id"], auteur_id, ean, maintenant()),
-            )
+            ).fetchone()
             aime = True
+            if insertion and auteur_id != u["id"]:
+                acteur = cx.execute(
+                    "SELECT COALESCE(NULLIF(nom_public, ''), 'Collectionneur ' || id::text) AS pseudo "
+                    "FROM users WHERE id = %s",
+                    (u["id"],),
+                ).fetchone()
+                pseudo = acteur["pseudo"] if acteur else "Un collectionneur"
+                notif = cx.execute(
+                    "INSERT INTO notifications_communaute "
+                    "(destinataire_id, acteur_id, acteur_pseudo, type, ean, cree) "
+                    "VALUES (%s, %s, %s, 'like_photo', %s, %s) RETURNING id",
+                    (auteur_id, u["id"], pseudo, ean, maintenant()),
+                ).fetchone()
+                notification_id = notif["id"] if notif else None
+                abonnements = cx.execute(
+                    "SELECT endpoint, p256dh, auth FROM abonnements_push WHERE user_id = %s",
+                    (auteur_id,),
+                ).fetchall()
         compte = cx.execute(
             "SELECT COUNT(*) AS n FROM communaute_likes WHERE auteur_id = %s AND ean = %s",
             (auteur_id, ean),
         ).fetchone()["n"]
+    # L'envoi Web Push se fait après validation de la transaction : un appareil en panne
+    # ne doit jamais annuler le J'aime ni l'enregistrement de la notification.
+    cles = _cles_vapid() if notification_id is not None else None
+    if cles and abonnements:
+        from concurrent.futures import ThreadPoolExecutor
+        charge = {
+            "titre": "StackMonsters",
+            "texte": f"« {pseudo} » aime votre photo.",
+            "notification": notification_id,
+            "url": "/app",
+        }
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            codes = list(pool.map(lambda ab: envoyer_push(ab, charge, cles[1]), abonnements))
+        perimes = [ab["endpoint"] for ab, code in zip(abonnements, codes) if code in (404, 410)]
+        if perimes:
+            with cx.transaction():
+                cx.execute("DELETE FROM abonnements_push WHERE endpoint = ANY(%s)", (perimes,))
     return {"aime": aime, "aime_count": compte}
 
 
