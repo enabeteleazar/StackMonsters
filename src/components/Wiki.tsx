@@ -137,7 +137,7 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
   }
 
   return (
-    <section className="collec wiki">
+    <section className="collec wiki collection-alt">
       <span className="lueur-page" aria-hidden="true" />
 
       <div className="collec-contenu wiki-contenu collection-alt-inner">
