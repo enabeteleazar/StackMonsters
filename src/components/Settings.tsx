@@ -22,12 +22,17 @@ type Props = {
   surPreferencesChangees: () => Promise<void>
   /** Suppression demandée (m2) : date d'effacement (JJ/MM/AAAA), annoncée sur l'accueil public après la déconnexion. */
   surSuppressionDemandee?: (date: string) => void
+  /** Affichage de démonstration accessible sans compte, sans lecture ni écriture de préférences. */
+  lectureSeule?: boolean
+  surInscription?: () => void
 }
 
 
 export default function Settings({
   emailUtilisateur, joignable, surVerrouiller, surNouveautes, nbCanettes, surCollectionVidee, surPreferencesChangees,
   surSuppressionDemandee,
+  lectureSeule = false,
+  surInscription,
 }: Props) {
   const [sante, setSante] = useState<{ status: string; version: string; references: number } | null>(null)
 
@@ -109,6 +114,7 @@ export default function Settings({
   // service et le nombre de canettes (avant : /auth/moi, /health et /stats). Sans réponse (hors ligne…) : on ne
   // sait pas, rien n'est affiché.
   useEffect(() => {
+    if (lectureSeule) return
     api
       .moi()
       .then((m) => {
@@ -125,7 +131,7 @@ export default function Settings({
         setSante(null)
         setProprietaire(null)
       })
-  }, [joignable])
+  }, [joignable, lectureSeule])
 
   const basculerPartage = async () => {
     if (partage === null) return
@@ -165,8 +171,8 @@ export default function Settings({
   const [notifs, setNotifs] = useState<boolean | null>(null)
   const [notifsOccupe, setNotifsOccupe] = useState(false)
   useEffect(() => {
-    if (possibles) notificationsActives().then(setNotifs).catch(() => setNotifs(false))
-  }, [possibles])
+    if (!lectureSeule && possibles) notificationsActives().then(setNotifs).catch(() => setNotifs(false))
+  }, [possibles, lectureSeule])
 
   const basculerNotifs = async () => {
     setErreurCompte(null)
@@ -190,6 +196,59 @@ export default function Settings({
     } finally {
       setNotifsOccupe(false)
     }
+  }
+
+  if (lectureSeule) {
+    return (
+      <section className="collec reglages">
+        <span className="lueur-page" aria-hidden="true" />
+        <div className="collec-contenu">
+          <div className="collec-tete">
+            <h1 className="collec-titre">Mes <b>réglages.</b></h1>
+          </div>
+          <span className="accueil-public-trait" aria-hidden="true" />
+          <div className="reglages-carte reglages-compte">
+            <span className="reglages-avatar" aria-hidden="true"><UserRound size={24} /></span>
+            <div className="reglages-compte-texte">
+              <span className="reglages-etiquette">Mode visiteur</span>
+              <b>Aperçu des réglages</b>
+            </div>
+          </div>
+          <p className="reglages-aide">Voici les réglages disponibles dans StackMonsters. En mode visiteur, tu peux les découvrir, mais ils ne sont ni liés à un compte ni modifiables.</p>
+
+          <h2 className="reglages-titre">Service</h2>
+          <div className="reglages-carte">
+            <div className="reglages-info"><span className="libelle"><Database size={17} /> Fiches en base</span><span className="valeur">Catalogue Wiki</span></div>
+            <div className="reglages-info"><span className="libelle"><Radio size={17} /> Version</span><span className="valeur">{__VERSION_APP__}</span></div>
+            <div className="reglages-info"><span className="libelle"><Cpu size={17} /> Lecteur de code-barres</span><span className="valeur">{moteurNatif() ? 'Natif' : 'ZXing'}</span></div>
+          </div>
+
+          <h2 className="reglages-titre">Compte et confidentialité</h2>
+          <div className="reglages-actions">
+            <div className="accueil-co-secondaire reglages-bascule actif" aria-disabled="true">
+              <Repeat2 size={18} /> Partage des doubles <span className="reglages-bascule-etat">Réglable</span>
+            </div>
+            <div className="accueil-co-secondaire reglages-bascule" aria-disabled="true">
+              <Bell size={18} /> Notifications <span className="reglages-bascule-etat">Selon appareil</span>
+            </div>
+            <div className="reglages-communaute">
+              <div className="reglages-communaute-titre"><Users size={18} /><b>Communauté</b></div>
+              <label className="reglages-champ">Pseudonyme affiché<input value="Ton pseudonyme" readOnly disabled /></label>
+              <div className="accueil-co-secondaire reglages-bascule actif" aria-disabled="true">Partager mes photos dans le fil <span className="reglages-bascule-etat">Réglable</span></div>
+              <p className="reglages-aide">Tu peux choisir ton pseudonyme et gérer le partage de tes photos personnelles dans le fil de la communauté.</p>
+            </div>
+            <div className="accueil-co-secondaire" aria-disabled="true"><ShieldCheck size={18} /> Confidentialité</div>
+            <div className="accueil-co-secondaire" aria-disabled="true"><Radio size={18} /> Mesure d’audience</div>
+          </div>
+          <div className="reglages-carte">
+            <h2 className="reglages-titre">Personnaliser tes réglages</h2>
+            <p className="reglages-aide">Crée un compte pour enregistrer tes préférences et retrouver tes réglages sur tes appareils.</p>
+            <button type="button" className="accueil-co-secondaire reglages-enregistrer" onClick={surInscription}>Créer un compte</button>
+          </div>
+          <LienInstagram />
+        </div>
+      </section>
+    )
   }
 
   return (
