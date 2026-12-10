@@ -176,7 +176,7 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
           vues.length ? (
             <div className="collection-alt-grid">
               {vues.map((c) => (
-                <button className="collection-alt-card" key={c.ean} onClick={() =>
+                <button className="collection-alt-card" key={c.ean} onClick={() => (visiteur ? setCanetteDemoOuverte(c) : surOuvrir(c.ean))}>
                   <span className="collection-alt-card-art">
                     <PhotoWiki source="collection" ean={c.ean} version={c.photo_version} taille={20} />
                   </span>
@@ -189,7 +189,7 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
         ) : rechercheesVues.length ? (
           <div className="collection-alt-grid">
             {rechercheesVues.map((f) => (
-              <button className="collection-alt-card" key={f.ean} onClick={() =>
+              <button className="collection-alt-card" key={f.ean} onClick={() => setOuverte(f.ean)}>
                 <span className="collection-alt-card-art">
                   <PhotoWiki ean={f.ean} version={f.photo} taille={20} />
                 </span>
