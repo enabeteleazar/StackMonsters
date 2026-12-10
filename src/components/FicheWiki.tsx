@@ -229,6 +229,7 @@ export default function FicheWiki({
               ))}
             </div>
           )}
+          </div>
         </div>
         <div className="fiche-wiki-attributs">
           <div><Globe2 size={19} /><span>Origine<b>{fiche.region || 'Non renseignée'}</b></span></div>
