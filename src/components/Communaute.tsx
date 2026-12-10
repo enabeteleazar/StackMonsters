@@ -164,7 +164,13 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
       setChargement(false)
     }
   }, [surNonAutorise])
-  useEffect(() => { if (!visiteur) void charger() }, [charger, visiteur])
+  useEffect(() => {
+    if (visiteur) return
+    const actualiser = () => { void charger() }
+    window.addEventListener('stackmonsters:communaute-refresh', actualiser)
+    void charger()
+    return () => window.removeEventListener('stackmonsters:communaute-refresh', actualiser)
+  }, [charger, visiteur])
 
   return (
     <section className="communaute-page">
