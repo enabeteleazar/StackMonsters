@@ -479,8 +479,11 @@ function Formulaire({
                 champ('variante', detectee)
               }
             }}
-            onBlur={() => setNomQuitte(true)}
             {...(nouvelle ? listeNom.champ : {})}
+            onBlur={() => {
+              if (nouvelle) listeNom.champ.onBlur()
+              setNomQuitte(true)
+            }}
           />
           {nouvelle && (
             <SuggestionsNom
