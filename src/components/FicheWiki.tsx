@@ -207,7 +207,16 @@ export default function FicheWiki({
             <CheckCircle2 size={13} /> Possédée
           </span>
         )}
-        <button className="btn-icone fermer" onClick={surFermeture} aria-label="Fermer">
+        <button
+          type="button"
+          className="btn-icone fermer"
+          onClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            surFermeture()
+          }}
+          aria-label="Fermer la fiche Wiki"
+        >
           <X size={20} />
         </button>
       </div>
