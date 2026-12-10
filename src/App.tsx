@@ -370,12 +370,6 @@ export default function App() {
   if (visiteur && etatAcces === 'accueil') {
     return (
       <>
-        <header>
-          <div className="logo">
-            <span className="accueil-public-marque"><img src="/images/logo-badge.svg" alt="" /></span>
-            <div className="logo-marque">Stack<em>Monsters</em></div>
-          </div>
-        </header>
         <main className="large">
           {vue === 'accueil' && <Communaute surNonAutorise={() => ouvrirAcces('connexion')} visiteur />}
           {vue === 'collec' && <Collection canettes={[]} surOuvrir={() => ouvrirAcces('inscription')} surNonAutorise={() => ouvrirAcces('inscription')} visiteur />}
@@ -438,26 +432,6 @@ export default function App() {
 
   return (
     <>
-      <header>
-        <div className="logo">
-
-
-        </div>
-        {/* Échanges : notifications et messagerie, avec la pastille des éléments à traiter ou non lus. */}
-        <button
-          className="entete-echanges"
-          aria-current={vue === 'echanges'}
-          aria-label={echanges?.non_lus ? `Échanges, ${echanges.non_lus} nouveau${echanges.non_lus > 1 ? 'x' : ''}` : 'Échanges'}
-          onClick={() => {
-            setVue('echanges')
-            void chargerEchanges()
-          }}
-        >
-          <MessagesSquare size={21} />
-          {!!echanges?.non_lus && <b>{echanges.non_lus > 9 ? '9+' : echanges.non_lus}</b>}
-        </button>
-      </header>
-
       <main className={vue === 'collec' || vue === 'wiki' ? 'large' : ''}>
         <HorsLigne />
         {vue === 'accueil' && <Communaute surNonAutorise={verrouiller} />}
