@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { usePhotoEtirable } from '../etirement'
-import { Ban, CheckCircle2, EyeOff, Flag, ImageOff, ImagePlus, SearchCheck, ShieldQuestion, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Ban, CheckCircle2, Droplet, EyeOff, Info, Flag, Globe2, ImageOff, ImagePlus, Package, SearchCheck, ShieldQuestion, Tag, Trash2 } from 'lucide-react'
 import { api, ErreurAPI, NonAutorise } from '../api'
 import { CATEGORIES, libelleStatut, REGIONS, STATUTS } from '../categories'
 import { ChampSaveur, ChampVariante, ChampVolume } from './ChampsFiche'
@@ -183,10 +182,6 @@ export default function FicheWiki({
     }
   }
 
-  // Photo étirable : tirer vers le bas en haut de la fiche l'agrandit et zoome dessus pendant le geste.
-  const zoneFiche = useRef<HTMLDivElement>(null)
-  const cadrePhoto = useRef<HTMLDivElement>(null)
-  usePhotoEtirable(zoneFiche, cadrePhoto)
 
   useEffect(() => {
     const touche = (e: KeyboardEvent) => {
@@ -197,32 +192,20 @@ export default function FicheWiki({
   }, [surFermeture])
 
   return (
-    <div ref={zoneFiche} className={`verdict fiche-wiki${lectureSeule ? " fiche-lecture-seule" : ""}`} role="dialog" aria-modal="true" aria-label={fiche.nom || 'Fiche de canette'}>
-      <div ref={cadrePhoto} className="photo-hero photo-hero-plein photo-etirable">
-        <PhotoWiki ean={fiche.ean} version={fiche.photo} taille={34} legende="Pas de photo" publique={lectureSeule} simulerSansPhoto nom={fiche.nom || "Monster"} categorie={fiche.categorie || "Original"} />
-        {fiche.status === 'Nouveauté' && <span className="bandeau-nouveaute">Nouveauté</span>}
-        {/* Même badge que la fiche de collection : la canette est dans la collection du compte. */}
-        {fiche.je_possede && !edition && (
-          <span className="badge badge-possede badge-etat">
-            <CheckCircle2 size={13} /> Possédée
-          </span>
-        )}
-        <button
-          type="button"
-          className="btn-icone fermer"
-          onClick={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            surFermeture()
-          }}
-          aria-label="Fermer la fiche Wiki"
-        >
-          <X size={20} />
-        </button>
-      </div>
-
+    <div className={`verdict fiche-wiki${lectureSeule ? " fiche-lecture-seule" : ""}`} role="dialog" aria-modal="true" aria-label={fiche.nom || 'Fiche de canette'}>
       <div className="verdict-scroll">
-        <div className="bandeau-info">
+        <div className="fiche-wiki-entete">
+          <button type="button" className="fiche-wiki-retour" onClick={surFermeture}>
+            <ArrowLeft size={21} /> Retour
+          </button>
+          <span className="fiche-wiki-categorie">{fiche.categorie || 'Monster'}</span>
+        </div>
+        <div className="fiche-wiki-hero">
+          <div className="fiche-wiki-photo">
+            <PhotoWiki ean={fiche.ean} version={fiche.photo} taille={34} legende="Pas de photo" publique={lectureSeule} simulerSansPhoto nom={fiche.nom || "Monster"} categorie={fiche.categorie || "Original"} />
+            {fiche.je_possede && !edition && <span className="badge badge-possede"><CheckCircle2 size={13} /> Possédée</span>}
+          </div>
+          <div className="bandeau-info">
           {/* Codes-barres réservés au propriétaire : les autres comptes ne voient que la fiche. */}
           {peutEditer && <div className="ean">{fiche.ean}</div>}
           <h2>{fiche.nom || 'Sans nom'}</h2>
@@ -247,6 +230,11 @@ export default function FicheWiki({
             </div>
           )}
         </div>
+        <div className="fiche-wiki-attributs">
+          <div><Globe2 size={19} /><span>Origine<b>{fiche.region || 'Non renseignée'}</b></span></div>
+          <div><Package size={19} /><span>Contenance<b>{fiche.volume || '—'}</b></span></div>
+          <div><Tag size={19} /><span>Gamme<b>{fiche.categorie || '—'}</b></span></div>
+        </div>
 
         {/* Membres : fiche pas encore validée (#9), annoncée dès le nom, avant les informations. */}
         {!peutEditer && fiche.en_verification && (
@@ -270,11 +258,11 @@ export default function FicheWiki({
           <>
             {/* La saveur seule, puis toutes les autres informations réunies dans un seul bloc compact. */}
             <div className="fiche-saveur">
-              <span className="etiquette">Saveur</span>
+              <span className="etiquette"><Droplet size={15} /> Parfums</span>
               <b>{fiche.flavor || '—'}</b>
             </div>
             <div className="fiche-infos">
-              <span className="etiquette">Informations</span>
+              <span className="etiquette"><Info size={15} /> Informations</span>
               <dl>
                 {(
                   [
