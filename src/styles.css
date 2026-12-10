@@ -2395,3 +2395,84 @@ body:has(nav.nav-bas) header .logo-marque{display:none}
   height:100%;
   object-fit:cover;
 }
+
+
+/* ============ Redesign — canette inconnue ============ */
+.scan-inconnu-nouveau{margin:10px 0 20px;padding:24px 18px 20px;border:1px solid rgba(255,255,255,.09);border-radius:22px;
+  background:radial-gradient(ellipse at 50% 25%,rgba(165,239,34,.10),transparent 58%),linear-gradient(145deg,#22242e,#151720);
+  box-shadow:0 16px 38px rgba(0,0,0,.24);text-align:center}
+.scan-inconnu-sur-titre{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--alu);font:600 10px var(--display);letter-spacing:.16em}
+.scan-inconnu-sur-titre svg{color:var(--acide)}
+.scan-inconnu-embleme{width:94px;height:94px;margin:20px auto 13px;display:grid;place-items:center;border-radius:26px;
+  border:1px solid rgba(165,239,34,.4);background:linear-gradient(145deg,rgba(165,239,34,.12),rgba(165,239,34,.025));
+  box-shadow:0 0 32px -15px rgba(165,239,34,.6),inset 0 0 20px rgba(165,239,34,.04)}
+.scan-inconnu-embleme span{font:500 66px/.9 var(--display);color:var(--acide);text-shadow:0 0 22px rgba(165,239,34,.4)}
+.scan-inconnu-statut{display:inline-flex;padding:6px 10px;border-radius:999px;border:1px solid rgba(165,239,34,.26);
+  background:rgba(165,239,34,.08);color:#c7ff83;font:600 10px var(--display);letter-spacing:.1em;text-transform:uppercase}
+.scan-inconnu-nouveau h2{margin:13px 0 8px;font:600 30px/1.05 var(--display);letter-spacing:.015em;color:var(--blanc);text-transform:uppercase}
+.scan-inconnu-nouveau p{max-width:310px;margin:0 auto;color:#b8bdc6;font-size:14px;line-height:1.55}
+.scan-inconnu-code{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px auto 0;padding:11px 13px;max-width:340px;
+  border-radius:11px;border:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.22);text-align:left}
+.scan-inconnu-code span{color:#858b97;font:600 10px var(--display);letter-spacing:.12em}
+.scan-inconnu-code b{color:#f5f6fa;font:500 13px var(--display);letter-spacing:.06em;overflow-wrap:anywhere}
+.scan-inconnu-actions{gap:9px}
+.scan-inconnu-actions .btn{min-height:48px;border-radius:12px}
+.scan-inconnu-actions .actions-principal{box-shadow:0 7px 22px rgba(165,239,34,.18)}
+
+/* ============ Redesign — navigation par catégories des réglages ============ */
+.reglages-entete{display:block}
+.reglages-entete .collec-titre{margin-top:5px}
+.reglages-entete .collec-titre span{color:#9da1ad;font-size:.62em;font-weight:400}
+.reglages-retour{display:inline-flex;align-items:center;gap:7px;min-height:38px;margin:0 0 7px;padding:0;border:0;background:none;color:#aeb3bd;
+  font:600 12px var(--display);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.reglages-retour svg{color:var(--acide)}
+.reglages-categories{display:grid;gap:10px;margin-top:18px}
+.reglages-categorie{display:flex;align-items:center;gap:13px;width:100%;min-height:76px;padding:13px 14px;border:1px solid rgba(255,255,255,.075);
+  border-radius:16px;background:linear-gradient(145deg,#22242e,#151720);color:#f5f6fa;text-align:left;cursor:pointer;
+  transition:border-color .18s ease,transform .18s ease,background .18s ease}
+.reglages-categorie:active{transform:scale(.99);border-color:rgba(165,239,34,.55)}
+.reglages-categorie>svg{flex:0 0 auto;color:#858b97}
+.reglages-categorie-icone{flex:0 0 42px;width:42px;height:42px;display:grid;place-items:center;border:1px solid rgba(165,239,34,.28);
+  border-radius:12px;background:rgba(165,239,34,.07);color:var(--acide)}
+.reglages-categorie-texte{display:grid;gap:3px;flex:1;min-width:0}
+.reglages-categorie-texte b{font:600 16px var(--display);letter-spacing:.025em}
+.reglages-categorie-texte small{color:#9da1ad;font-size:12px;line-height:1.35}
+.reglages-page-categorie{display:grid;gap:14px;margin-top:18px}
+.reglages-apercu-badge{justify-self:start;padding:6px 9px;border-radius:999px;border:1px solid rgba(165,239,34,.24);background:rgba(165,239,34,.07);
+  color:#b9ef7a;font:600 10px var(--display);letter-spacing:.1em}
+.reglages-compte-visiteur{margin-top:16px}
+.reglages-creer-compte{display:grid;gap:10px}
+.reglages-creer-compte .reglages-titre{margin:0}
+.reglages-centre-notifs .accueil-co-secondaire{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:none}
+.reglages-bas-aide{margin-top:16px}
+
+/* ============ Redesign — centre des notifications et cartes ============ */
+.echanges-entete{margin-bottom:4px}
+.echanges-intro{margin:7px 0 0;color:#9da1ad;font-size:13px;line-height:1.45}
+.echanges-resume{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:16px 0 19px}
+.echanges-resume>div{display:grid;gap:3px;padding:12px 10px;border:1px solid rgba(255,255,255,.07);border-radius:13px;
+  background:linear-gradient(145deg,#22242e,#151720);text-align:center}
+.echanges-resume span{color:#c7ff83;font:600 22px/1 var(--display)}
+.echanges-resume small{color:#9da1ad;font:500 10px var(--display);letter-spacing:.08em;text-transform:uppercase}
+.echanges .collec-onglets{margin-bottom:15px}
+.echanges-liste{gap:12px}
+.echanges-liste .echange-notif{position:relative;align-items:flex-start;gap:12px;padding:15px;border-radius:17px;
+  border:1px solid rgba(255,255,255,.075);background:linear-gradient(145deg,#22242e,#151720);box-shadow:0 8px 24px rgba(0,0,0,.13)}
+.echanges-liste .echange-notif.a-traiter{border-color:rgba(165,239,34,.52);box-shadow:inset 3px 0 0 #a5ef22,0 8px 24px rgba(0,0,0,.15)}
+.echange-notif>.collec-photo{flex:0 0 46px;width:46px;height:46px;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.09)}
+.echange-notif-corps{gap:9px}
+.echange-notif-meta{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.echange-notif-meta time{color:#7f8591;font-size:11px;white-space:nowrap}
+.echange-notif-type{color:#aab0bb;font:600 10px var(--display);letter-spacing:.11em}
+.echange-notif-type.a-faire{color:#c7ff83}
+.echange-notif-message{margin:0!important;color:#f0f1f4;font-size:14px;line-height:1.5}
+.echange-notif-actions{margin-top:3px}
+.echange-notif-actions .btn{min-height:40px;border-radius:10px;font:600 12px var(--display);letter-spacing:.04em}
+.annonce-notif .annonce-icone-petite{flex:0 0 42px;width:42px;height:42px;margin:0;border-radius:12px;background:rgba(165,239,34,.1);border:1px solid rgba(165,239,34,.25);color:var(--acide);box-shadow:none}
+.annonce-notif-titre{font:600 15px var(--display)!important;letter-spacing:.02em;text-transform:none!important;color:#f5f6fa!important}
+.annonce-notif-texte{margin:0!important;color:#b8bdc6;font-size:13.5px;line-height:1.5}
+.echanges-vide{display:grid;justify-items:center;gap:8px;padding:38px 20px;border:1px dashed rgba(255,255,255,.12);border-radius:18px;text-align:center}
+.echanges-vide>span{width:54px;height:54px;display:grid;place-items:center;border-radius:16px;background:rgba(165,239,34,.08);color:var(--acide)}
+.echanges-vide>b{font:600 20px var(--display);color:#f5f6fa}
+.echanges-vide>p{max-width:280px;margin:0;color:#9da1ad;font-size:13px;line-height:1.5}
+@media(max-width:420px){.echanges-resume{gap:7px}.echanges-resume>div{padding:10px 5px}.echanges-resume small{font-size:9px}}
