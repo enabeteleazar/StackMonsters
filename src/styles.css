@@ -2201,3 +2201,24 @@ body:has(nav.nav-bas) header .logo-marque{display:none}
     min-height:calc(68px + env(safe-area-inset-top,0px));
   }
 }
+
+/* Fiche Wiki — le conteneur plein écran porte lui-même le défilement.
+   Cela évite le blocage du scroll imbriqué dans la PWA iOS. */
+.verdict.fiche-wiki{
+  display:block;
+  overflow-x:hidden;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-y:contain;
+  touch-action:pan-y;
+}
+.verdict.fiche-wiki .verdict-scroll{
+  display:block;
+  width:100%;
+  height:auto;
+  max-height:none;
+  min-height:0;
+  flex:none;
+  overflow:visible;
+  touch-action:pan-y;
+}
