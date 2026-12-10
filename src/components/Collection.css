@@ -134,35 +134,38 @@
 .collection-alt-total strong{display:block;line-height:1}
 .collection-alt-total span{display:block;align-self:center;line-height:1.15;white-space:nowrap}
 
-/* Wiki : catégories en galerie, avec uniquement les photos détourées des canettes. */
-.wiki-categorie{margin:0 0 30px}
+/* Wiki : galerie compacte inspirée de l'aperçu Collection. Le bandeau supérieur reste indépendant. */
+.wiki-categorie{margin:0 0 25px}
 .wiki-categorie>h2{
   display:flex;
   align-items:center;
+  justify-content:space-between;
   gap:12px;
-  margin:0 0 14px;
-  color:#f4f6f1;
-  font:700 25px/1.1 "Oswald",sans-serif;
-  letter-spacing:.2px;
+  margin:0 0 10px;
+  color:#f5f6fa;
+  font:700 17px/1.1 "Oswald",sans-serif;
+  letter-spacing:.045em;
+  text-transform:uppercase;
 }
-.wiki-categorie>h2:after{
-  content:"";
-  height:1px;
-  flex:1;
-  background:linear-gradient(90deg,rgba(165,239,34,.55),rgba(255,255,255,.06));
+.wiki-categorie-compteur{
+  flex:none;
+  color:#9da1ad;
+  font:600 14px/1 "Oswald",sans-serif;
+  letter-spacing:0;
 }
 .wiki-categorie-canettes{
   display:grid;
-  grid-template-columns:repeat(5,minmax(0,1fr));
+  grid-template-columns:repeat(8,minmax(0,1fr));
   align-items:end;
-  gap:10px;
+  column-gap:4px;
+  row-gap:7px;
 }
 .wiki-canette{
   min-width:0;
-  height:190px;
+  height:112px;
   display:grid;
   place-items:center;
-  padding:8px;
+  padding:2px 0;
   border:0;
   border-radius:0;
   background:transparent;
@@ -184,20 +187,28 @@
   max-width:100%;
   max-height:100%;
   object-fit:contain;
-  filter:drop-shadow(0 13px 10px rgba(0,0,0,.5));
+  filter:drop-shadow(0 7px 6px rgba(0,0,0,.55));
 }
 .wiki-canette .photo-wiki .ph-vide{visibility:hidden}
+.wiki-canette .canette-simulee{
+  width:clamp(23px,74%,48px);
+  height:91%;
+  max-height:none;
+  transform:perspective(500px) rotateY(-7deg);
+}
 @media(hover:hover){
-  .wiki-canette:hover{transform:translateY(-5px);filter:drop-shadow(0 8px 12px rgba(165,239,34,.14))}
+  .wiki-canette:hover{transform:translateY(-3px);filter:drop-shadow(0 6px 8px rgba(125,243,59,.12))}
 }
 @media(max-width:700px){
-  .wiki-categorie{margin-bottom:25px}
-  .wiki-categorie>h2{font-size:23px;margin-bottom:10px}
-  .wiki-categorie-canettes{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-  .wiki-canette{height:155px;padding:5px}
+  .wiki-categorie{margin-bottom:23px}
+  .wiki-categorie>h2{font-size:16px;margin-bottom:9px}
+  .wiki-categorie-canettes{grid-template-columns:repeat(8,minmax(0,1fr));column-gap:3px;row-gap:5px}
+  .wiki-canette{height:104px}
 }
 @media(max-width:390px){
-  .wiki-canette{height:135px}
+  .wiki-categorie>h2{font-size:15px}
+  .wiki-canette{height:96px}
+  .wiki-canette .canette-simulee{width:clamp(21px,76%,42px)}
 }
 
 
