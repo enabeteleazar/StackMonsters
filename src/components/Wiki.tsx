@@ -142,7 +142,6 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
       <div className="collection-alt-inner">
         <section className="collection-alt-hero">
           <div className="collection-alt-hero-copy">
-            <span className="collection-alt-eyebrow">STACKMONSTERS / CATALOGUE COMMUN</span>
             <h1>Le <em>Wiki.</em></h1>
             <p>Toutes les canettes Monster réunies au même endroit.</p>
             <div className="collection-alt-total">
