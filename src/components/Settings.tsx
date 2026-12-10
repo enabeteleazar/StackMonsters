@@ -351,8 +351,6 @@ export default function Settings({
           )}
         </div>
 
-        <h2 className="reglages-titre">Compte et confidentialité</h2>
-        <div className="reglages-actions">
             </>
         )}
       {categorieActive === 'collection' && (
@@ -439,6 +437,7 @@ export default function Settings({
         )}
         {categorieActive === 'compte' && (
           <>
+          <div className="reglages-actions">
           <span className="reglages-espace" aria-hidden="true" />
           {/* Réservé au propriétaire : masqué pour les comptes ordinaires. */}
           {proprietaire === true && !vidage && (
