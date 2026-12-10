@@ -112,7 +112,7 @@ export default function Camera({ surCode, surFermeture, surErreur }: Props) {
       </header>
       <div className="viseur">
         <p className="camera-titre">
-          Scanne ta <b>canette.</b>
+          Scan ta <b>canette.</b>
         </p>
         <div className="fenetre">
           {/* Coins lumineux du cadre de visée. */}
@@ -164,14 +164,14 @@ export default function Camera({ surCode, surFermeture, surErreur }: Props) {
         }}
       >
         <span className="camera-manuel-titre">
-          {indisponible ? 'Caméra indisponible : saisis le code' : 'Code illisible ? Saisis-le'}
+          {indisponible ? 'Caméra indisponible' : 'Saisie manuelle'}
         </span>
         <div className="camera-manuel-ligne">
           <input
             value={saisie}
             name="code-manuel"
             inputMode="numeric"
-            placeholder="13 chiffres"
+            placeholder="Code-barres (8 à 13 chiffres)"
             aria-label="Code saisi à la main"
             onChange={(e) => setSaisie(e.target.value)}
           />
