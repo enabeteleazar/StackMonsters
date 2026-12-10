@@ -10,7 +10,7 @@ import {
 import { codeInhabituel, estCodeInterne, normaliserCodeBarres } from '../codeBarres'
 import { reduirePhoto } from '../photo'
 import { suivre } from '../suivi'
-import { CANETTE_VIDE, ETATS, type Canette, type FicheWiki } from '../types'
+import { CANETTE_VIDE, type Canette, type FicheWiki } from '../types'
 import { fichesCorrespondantes } from '../wiki'
 import PhotoWiki from './PhotoWiki'
 import { SuggestionsNom, useSuggestionsNom } from './SuggestionsNom'
@@ -42,7 +42,6 @@ type Etape =
   | { nom: 'carte'; carte: Carte }
   | { nom: 'inconnue' }
   | { nom: 'creation'; canette: Canette; photo: Carte['photo'] }
-  | { nom: 'ajoutee'; canette: Canette; apercu: string | null }
   | { nom: 'erreur' }
 
 const cartePossedee = (c: Canette): Carte => ({
@@ -226,7 +225,7 @@ export default function ResultatScan(p: Props) {
       )
       return
     }
-    const { canette, apercu } = issue.valeur
+    const { canette } = issue.valeur
     if (carte.cas === 'possedee') {
       await p.surCollectionChangee()
       p.surTermine(messageAjout('possedee', canette.nom, canette.nb))
@@ -235,15 +234,6 @@ export default function ResultatScan(p: Props) {
     suivre('can_added')
     await p.surCollectionChangee()
     p.surTermine(messageAjout('nouvelle', canette.nom, canette.nb))
-  }
-
-  /** Ajout nouveau enregistré : l'état se précise ensuite, facultativement. */
-  const afficherAjoutee = (envoyee: Canette, recue: Canette, apercu: string | null) => {
-    // Les mises à jour suivantes conservent la photo enregistrée (champ absent) et partent de la ligne du serveur.
-    const suite: Canette = { ...envoyee, ean: recue.ean, nb: recue.nb, photo_version: recue.photo_version }
-    delete suite.photo
-    setEtape({ nom: 'ajoutee', canette: suite, apercu })
-    void p.surCollectionChangee()
   }
 
   // Le code scanné rejoint la fiche (pour tous) : code principal si elle n'avait qu'un code interne,
@@ -271,12 +261,7 @@ export default function ResultatScan(p: Props) {
   const creer = (canette: Canette, photo: Carte['photo']) =>
     void valider({ cas: 'nouvelle', canette, photo })
 
-  const choisirEtat = (canette: Canette, etat: string) =>
-    proteger(async () => {
-      await api.enregistrer({ ...canette, etat })
-      await p.surCollectionChangee()
-      p.surTermine(messageAjout('nouvelle', canette.nom, canette.nb, etat))
-    }, 'État non enregistré')
+
 
   return (
     <div className="verdict" role="dialog" aria-modal="true" aria-label="Résultat du scan">
@@ -334,7 +319,7 @@ export default function ResultatScan(p: Props) {
             </section>
             <div className="actions scan-inconnu-actions">
               {codeValide && (
-                <button className="btn btn-primaire actions-principal" onClick={() => setEtape({ nom: 'creation' })}>
+                <button className="btn btn-primaire actions-principal" onClick={() => setEtape({ nom: 'creation', canette: CANETTE_VIDE(code), photo: { source: 'collection', version: null } })}>
                   <Plus size={18} /> Ajouter au Wiki
                 </button>
               )}
@@ -570,7 +555,6 @@ function NouvelAjout({
         </div>
       </section>
 
-      {erreur && <p className="suggestions-wiki-erreur" role="alert">{erreur}</p>}
       <button className="btn btn-primaire actions-principal scan-nouvel-ajout-publier" type="submit" disabled={occupe || !champs.nom.trim() || !dateAjout}>
         {occupe ? <><Loader2 size={18} className="anim-tourne" /> Publication…</> : 'Publier'}
       </button>
