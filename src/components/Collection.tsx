@@ -118,7 +118,6 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
       <div className="collection-alt-inner">
         <section className="collection-alt-hero">
           <div className="collection-alt-hero-copy">
-            <span className="collection-alt-eyebrow">STACKMONSTERS / TON ESPACE</span>
             <h1>Ma <em>collection.</em></h1>
             <p>{onglet === 'recherchees' ? 'Les canettes que tu souhaites retrouver.' : 'Toutes tes canettes réunies au même endroit.'}</p>
             <div className="collection-alt-total">
