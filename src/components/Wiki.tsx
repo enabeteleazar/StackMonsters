@@ -1,10 +1,9 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { BookOpen, Flag, Loader2, Plus, SearchCheck, ShieldQuestion, WifiOff } from 'lucide-react'
+import { BookOpen, Flag, Loader2, Plus, Search, SearchCheck, ShieldQuestion, SlidersHorizontal, WifiOff, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import { estCodeInterne, normaliserCodeBarres } from '../codeBarres'
 import type { FicheWiki as Fiche, ResultatRechercheWiki, TriWiki } from '../types'
 import FicheWiki from './FicheWiki'
-import BarreFiltres, { type Pastille } from './BarreFiltres'
 import FiltresWiki, { libelleGamme, NOUVEAUTES, SANS_CATEGORIE, TRIS } from './FiltresWiki'
 import PhotoWiki from './PhotoWiki'
 import PropositionWiki from './PropositionWiki'
@@ -52,6 +51,7 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
   const [aVerifierSeules, setAVerifierSeules] = useState(false)
   const [propositionOuverte, setPropositionOuverte] = useState(false)
   const [filtresOuverts, setFiltresOuverts] = useState(false)
+  const [rechercheOuverte, setRechercheOuverte] = useState(false)
   const [ouverte, setOuverte] = useState<string | null>(null)
   const requeteEnCours = useRef(0)
   // Fiches modifiées ici (« Je la cherche », modification, suppression) pendant qu'une recherche était en cours : la
@@ -115,17 +115,6 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
 
   const peutEditer = resultat?.peut_editer ?? false
   const filtresActifs = !!(qEnvoyee || gamme || region || variante || signaleesSeules || aVerifierSeules || jeChercheSeules || doublesSeules)
-  // Filtres du panneau en cours, affichés en pastilles sous la recherche (le tri par défaut n'en est pas un).
-  const pastilles = [
-    gamme && { cle: 'gamme', libelle: libelleGamme(gamme), retirer: () => setGamme('') },
-    region && { cle: 'region', libelle: region, retirer: () => setRegion('') },
-    variante && { cle: 'variante', libelle: variante, retirer: () => setVariante('') },
-    jeChercheSeules && { cle: 'je-cherche', libelle: 'Je cherche', retirer: () => setJeChercheSeules(false) },
-    doublesSeules && { cle: 'doubles', libelle: 'Doubles dispo', retirer: () => setDoublesSeules(false) },
-    tri !== 'pertinence' && {
-      cle: 'tri', libelle: TRIS.find((t) => t.valeur === tri)?.libelle ?? tri, retirer: () => setTri('pertinence'),
-    },
-  ].filter((p): p is Pastille => !!p)
   const effacerFiltres = () => {
     setGamme('')
     setRegion('')
@@ -134,6 +123,7 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
     setJeChercheSeules(false)
     setDoublesSeules(false)
   }
+  const filtresActifs = !!(qEnvoyee || gamme || region || variante || tri !== 'pertinence' || signaleesSeules || aVerifierSeules || jeChercheSeules || doublesSeules)
   const fiche = ouverte ? (fiches.find((f) => f.ean === ouverte) ?? null) : null
   const fermer = useCallback(() => setOuverte(null), [])
   const toutEffacer = () => {
@@ -151,28 +141,50 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
     <section className="collec wiki">
       <span className="lueur-page" aria-hidden="true" />
 
-      <div className="collec-contenu wiki-contenu">
-        <header className="wiki-hero">
-          <div className="wiki-hero-copy">
-            <span className="wiki-eyebrow"><BookOpen size={14} /> CATALOGUE COMMUN</span>
-            <h1>Le <em>Wiki</em></h1>
+      <div className="collec-contenu wiki-contenu collection-alt-inner">
+        <section className="wiki-hero collection-alt-hero">
+          <div className="wiki-hero-copy collection-alt-hero-copy">
+            <span className="collection-alt-eyebrow">STACKMONSTERS / CATALOGUE COMMUN</span>
+            <h1>Le <em>Wiki.</em></h1>
             <p>Toutes les canettes Monster réunies au même endroit.</p>
+            <div className="collection-alt-total">
+              <strong>{resultat ? resultat.total_catalogue : '—'}</strong>
+              <span>RÉFÉRENCES AU CATALOGUE</span>
+            </div>
           </div>
-          <div className="wiki-total" aria-label={resultat ? `${resultat.total_catalogue} références dans le catalogue` : 'Catalogue en chargement'}>
-            <strong>{resultat ? resultat.total_catalogue : '—'}</strong>
-            <span>RÉFÉRENCES</span>
+          <img className="collection-alt-hero-mark" src="/images/logo-badge.svg" alt="" />
+          <div className="collection-alt-actions" aria-label="Actions du Wiki">
+            <button type="button" className={rechercheOuverte ? 'is-active' : ''} aria-label="Ouvrir la recherche" title="Recherche" onClick={() => setRechercheOuverte(!rechercheOuverte)}>
+              <Search size={20} />
+            </button>
+            <button type="button" className={filtresOuverts ? 'is-active' : ''} aria-label="Ouvrir les filtres" aria-pressed={filtresOuverts} title="Filtres" onClick={() => setFiltresOuverts(true)}>
+              <SlidersHorizontal size={20} />
+              {!!(gamme || region || variante || tri !== 'pertinence' || jeChercheSeules || doublesSeules) && <i aria-label="Filtres sélectionnés" />}
+            </button>
           </div>
-        </header>
+        </section>
 
-        <BarreFiltres
-          q={q}
-          surSaisie={setQ}
-          nom="recherche-wiki"
-          libelle="Chercher dans le Wiki"
-          pastilles={pastilles}
-          surOuvrirFiltres={() => setFiltresOuverts(true)}
-          surEffacer={effacerFiltres}
-        />
+        {rechercheOuverte && (
+          <div className="collection-alt-tools">
+            <label className="collection-alt-search">
+              <Search size={19} aria-hidden="true" />
+              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une canette..." aria-label="Rechercher une canette dans le Wiki" />
+              {q && <button type="button" aria-label="Effacer la recherche" onClick={() => setQ('')}><X size={17} /></button>}
+            </label>
+          </div>
+        )}
+
+        {filtresActifs && (
+          <div className="collection-alt-active-filters">
+            <span>Filtres actifs</span>
+            {gamme && <button onClick={() => setGamme('')}>{libelleGamme(gamme)} <X size={13} /></button>}
+            {region && <button onClick={() => setRegion('')}>{region} <X size={13} /></button>}
+            {variante && <button onClick={() => setVariante('')}>{variante} <X size={13} /></button>}
+            {tri !== 'pertinence' && <button onClick={() => setTri('pertinence')}>{TRIS.find((t) => t.valeur === tri)?.libelle ?? tri} <X size={13} /></button>}
+            {qEnvoyee && <button onClick={() => setQ('')}>Recherche <X size={13} /></button>}
+            <button className="collection-alt-clear" onClick={toutEffacer}>Tout effacer</button>
+          </div>
+        )}
 
         {peutEditer && (resultat?.a_verifier ?? 0) > 0 && (
           <button
@@ -213,11 +225,7 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
         {!erreur && resultat &&
           (fiches.length ? (
             <>
-              {filtresActifs && (
-                <p className="wiki-resultats" aria-live="polite">
-                  {resultat.total} résultat{resultat.total > 1 ? 's' : ''}
-                </p>
-              )}
+              
               {/* Provenance des codes-barres : réservée au propriétaire, comme les codes eux-mêmes. */}
               {peutEditer && (
                 <p className="legende-codes" aria-hidden="true">
@@ -231,7 +239,6 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
               )}
               <div className="wiki-section-tete">
                 <div>
-                  <span className="wiki-section-kicker">EXPLORER</span>
                   <h2>{filtresActifs ? 'Résultats' : 'Toutes les canettes'}</h2>
                 </div>
                 <span className="wiki-section-count">{resultat.total} RÉF.</span>
