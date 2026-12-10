@@ -152,7 +152,7 @@ export default function ResultatScan(p: Props) {
       const { cas, canette } = etape.carte
       if (cas === 'nouvelle') conclure('nouvelle')
       else conclure('doublon', { total: canette.nb })
-
+    }
   }, [etape])
 
   const fermer = () => {
