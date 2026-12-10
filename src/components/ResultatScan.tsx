@@ -308,7 +308,6 @@ export default function ResultatScan(p: Props) {
             surAssocier={(fiche) => void associer(fiche)}
             surChoisir={(fiche) => void choisir(fiche)}
             surValider={creer}
-            surAnnuler={fermer}
           />
         )}
 
@@ -412,7 +411,6 @@ function NouvelAjout({
   surAssocier,
   surChoisir,
   surValider,
-  surAnnuler,
   depart,
   photoWiki,
 }: {
@@ -426,7 +424,6 @@ function NouvelAjout({
   surAssocier: (fiche: FicheWiki) => void
   surChoisir: (fiche: FicheWiki) => void
   surValider: (canette: Canette, photo: Carte['photo']) => void
-  surAnnuler: () => void
 }) {
   const [champs, setChamps] = useState<Canette>(() => ({ ...depart, ajout: depart.ajout || new Date().toISOString(), pays_ajout: depart.pays_ajout || '' }))
   const [erreurPhoto, setErreurPhoto] = useState<string | null>(null)
