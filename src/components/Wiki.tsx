@@ -246,7 +246,7 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
               )}
               <div className="collection-alt-results-head">
                 <div>
-                  <h2>{filtresActifs ? 'Résultats' : 'Toutes les canettes'}</h2>
+                  {filtresActifs && <h2>Résultats</h2>}
                 </div>
                 <span>{resultat.total} RÉF.</span>
               </div>
