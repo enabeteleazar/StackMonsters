@@ -199,7 +199,7 @@ export default function FicheWiki({
   return (
     <div ref={zoneFiche} className={`verdict fiche-wiki${lectureSeule ? " fiche-lecture-seule" : ""}`} role="dialog" aria-modal="true" aria-label={fiche.nom || 'Fiche de canette'}>
       <div ref={cadrePhoto} className="photo-hero photo-hero-plein photo-etirable">
-        <PhotoWiki ean={fiche.ean} version={fiche.photo} taille={34} legende="Pas de photo" publique={lectureSeule} />
+        <PhotoWiki ean={fiche.ean} version={fiche.photo} taille={34} legende="Pas de photo" publique={lectureSeule} simulerSansPhoto nom={fiche.nom || "Monster"} categorie={fiche.categorie || "Original"} />
         {fiche.status === 'Nouveauté' && <span className="bandeau-nouveaute">Nouveauté</span>}
         {/* Même badge que la fiche de collection : la canette est dans la collection du compte. */}
         {fiche.je_possede && !edition && (
