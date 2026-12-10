@@ -111,7 +111,6 @@ export default function Settings({
   // Partage des doubles (réglage du compte) : null tant que le serveur n'a pas répondu.
   const [partage, setPartage] = useState<boolean | null>(null)
   const [partageOccupe, setPartageOccupe] = useState(false)
-  const [partagePhotos, setPartagePhotos] = useState(true)
   const [nomPublic, setNomPublic] = useState('')
   const [communauteOccupe, setCommunauteOccupe] = useState(false)
   // Une seule requête (P-F-02) : /auth/moi donne le partage des doubles, le statut de propriétaire, la version du
@@ -123,7 +122,6 @@ export default function Settings({
       .moi()
       .then((m) => {
         setPartage(m.partage_doubles ?? true)
-        setPartagePhotos(m.partage_photos ?? true)
         setNomPublic(m.nom_public ?? '')
         setProprietaire(m.proprietaire ?? null)
         setSante(m.version !== undefined && m.references !== undefined
@@ -158,8 +156,7 @@ export default function Settings({
     setCommunauteOccupe(true)
     setCommunauteEnregistre(false)
     try {
-      const r = await api.reglerCommunaute(partagePhotos, nomPublic.trim())
-      setPartagePhotos(r.partage_photos)
+      const r = await api.reglerCommunaute(true, nomPublic.trim())
       setNomPublic(r.nom_public)
       setCommunauteEnregistre(true)
     } catch (e) {
@@ -403,17 +400,7 @@ export default function Settings({
               Pseudonyme affiché
               <input value={nomPublic} maxLength={40} placeholder="Ton pseudo (40 caractères max)" onChange={(e) => { setNomPublic(e.target.value); setCommunauteEnregistre(false) }} />
             </label>
-            <button
-              className={`accueil-co-secondaire reglages-bascule${partagePhotos ? ' actif' : ''}`}
-              role="switch"
-              aria-checked={partagePhotos}
-              disabled={communauteOccupe}
-              onClick={() => { setPartagePhotos((v) => !v); setCommunauteEnregistre(false) }}
-            >
-              Partager mes photos dans le fil
-              <span className="reglages-bascule-etat">{partagePhotos ? 'Activé' : 'Désactivé'}</span>
-            </button>
-            <p className="reglages-aide">Activé par défaut pour tous les comptes. Les photos personnelles de ta collection, ton pseudonyme et leur date d’ajout sont visibles par les membres connectés. Tu peux désactiver le partage à tout moment.</p>
+            <p className="reglages-aide">Le partage des photos est toujours activé : chaque photo ajoutée à ta collection est publiée automatiquement dans le fil Communauté, avec ton pseudonyme et sa date d’ajout.</p>
             <button className="accueil-co-secondaire reglages-enregistrer" disabled={communauteOccupe} onClick={() => void enregistrerPreferencesCommunaute()}>
               {communauteOccupe ? 'Enregistrement…' : 'Enregistrer les préférences'}
             </button>
