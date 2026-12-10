@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Facebook, Heart, Instagram, MessageCircle, RefreshCw, Share2, Users, X } from 'lucide-react'
+import { Bell, CheckCheck, Facebook, Heart, Instagram, MessageCircle, RefreshCw, Share2, Users, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
-import type { PublicationCommunaute } from '../types'
+import type { NotificationCommunaute, PublicationCommunaute } from '../types'
 
 function PhotoPublication({ publication }: { publication: PublicationCommunaute }) {
   const [url, setUrl] = useState<string | null>(null)
@@ -154,6 +154,37 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
   const [publications, setPublications] = useState<PublicationCommunaute[]>([])
   const [chargement, setChargement] = useState(true)
   const [erreur, setErreur] = useState(false)
+  const [notifications, setNotifications] = useState<NotificationCommunaute[]>([])
+  const [nonLues, setNonLues] = useState(0)
+  const [panneauNotifications, setPanneauNotifications] = useState(false)
+  const [chargementNotifications, setChargementNotifications] = useState(false)
+  const [marquage, setMarquage] = useState(false)
+  const chargerNotifications = useCallback(async () => {
+    if (visiteur) return
+    setChargementNotifications(true)
+    try {
+      const r = await api.notificationsCommunaute()
+      setNotifications(r.notifications)
+      setNonLues(r.non_lues)
+    } catch (e) {
+      if (e instanceof NonAutorise) surNonAutorise()
+    } finally {
+      setChargementNotifications(false)
+    }
+  }, [surNonAutorise, visiteur])
+  const toutMarquerCommeLu = async () => {
+    if (marquage || nonLues === 0) return
+    setMarquage(true)
+    try {
+      await api.marquerNotificationsCommunauteLues()
+      setNotifications((actuelles) => actuelles.map((n) => ({ ...n, lu: true })))
+      setNonLues(0)
+    } catch (e) {
+      if (e instanceof NonAutorise) surNonAutorise()
+    } finally {
+      setMarquage(false)
+    }
+  }
   const charger = useCallback(async () => {
     setChargement(true)
     setErreur(false)
@@ -171,8 +202,16 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
     const actualiser = () => { void charger() }
     window.addEventListener('stackmonsters:communaute-refresh', actualiser)
     void charger()
-    return () => window.removeEventListener('stackmonsters:communaute-refresh', actualiser)
-  }, [charger, visiteur])
+    void chargerNotifications()
+    const intervalle = window.setInterval(() => { void chargerNotifications() }, 30000)
+    const retourVisible = () => { if (document.visibilityState === 'visible') void chargerNotifications() }
+    document.addEventListener('visibilitychange', retourVisible)
+    return () => {
+      window.removeEventListener('stackmonsters:communaute-refresh', actualiser)
+      window.clearInterval(intervalle)
+      document.removeEventListener('visibilitychange', retourVisible)
+    }
+  }, [charger, chargerNotifications, visiteur])
 
   return (
     <section className="communaute-page">
@@ -182,11 +221,49 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
           <p>Les dernières canettes partagées par les collectionneurs.</p>
         </div>
         {!visiteur && (
-          <button className="communaute-refresh" onClick={() => void charger()} disabled={chargement} aria-label="Actualiser le fil">
-            <RefreshCw size={18} />
-          </button>
+          <div className="communaute-entete-actions">
+            <button
+              type="button"
+              className={'communaute-cloche' + (panneauNotifications ? ' est-active' : '')}
+              onClick={() => { setPanneauNotifications((ouvert) => !ouvert); void chargerNotifications() }}
+              aria-label={'Notifications' + (nonLues ? ', ' + nonLues + ' non lue(s)' : '')}
+              aria-expanded={panneauNotifications}
+            >
+              <Bell size={20} />
+              {nonLues > 0 && <span className="communaute-cloche-compteur">{nonLues > 99 ? '99+' : nonLues}</span>}
+            </button>
+            <button className="communaute-refresh" onClick={() => void charger()} disabled={chargement} aria-label="Actualiser le fil">
+              <RefreshCw size={18} />
+            </button>
+          </div>
         )}
       </div>
+
+      {!visiteur && panneauNotifications && (
+        <aside className="communaute-notifications" aria-label="Notifications">
+          <div className="communaute-notifications-entete">
+            <div><strong>Notifications</strong><span>{nonLues ? nonLues + ' non lue(s)' : 'Tout est à jour'}</span></div>
+            <button type="button" onClick={() => void toutMarquerCommeLu()} disabled={marquage || nonLues === 0}>
+              <CheckCheck size={16} /> Tout marquer comme lu
+            </button>
+          </div>
+          {chargementNotifications && notifications.length === 0 ? (
+            <p className="communaute-notifications-vide">Chargement…</p>
+          ) : notifications.length === 0 ? (
+            <p className="communaute-notifications-vide">Aucune notification pour le moment.</p>
+          ) : (
+            <ul>
+              {notifications.map((n) => (
+                <li key={n.id} className={n.lu ? '' : 'est-non-lue'}>
+                  <span className="communaute-notifications-pastille"><Heart size={16} /></span>
+                  <div><p>« <b>{n.acteur_pseudo}</b> » aime votre photo.</p><time dateTime={n.cree}>{new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(n.cree))}</time></div>
+                  {!n.lu && <i aria-label="Non lue" />}
+                </li>
+              ))}
+            </ul>
+          )}
+        </aside>
+      )}
 
       {!visiteur && chargement && publications.length === 0 && <p className="communaute-message">Chargement du fil…</p>}
       {!visiteur && erreur && <div className="communaute-message"><p>Impossible de charger le fil.</p><button onClick={() => void charger()}>Réessayer</button></div>}
