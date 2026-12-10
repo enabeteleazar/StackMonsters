@@ -2942,11 +2942,11 @@ def communaute_publique(cx: psycopg.Connection = Depends(connexion_publique)) ->
 @app.get("/public/communaute/{user_id}/{ean}/photo")
 @app.get("/api/public/communaute/{user_id}/{ean}/photo")
 def communaute_photo_publique(user_id: int, ean: str, cx: psycopg.Connection = Depends(connexion_publique)) -> Response:
-    """Photo de communauté uniquement si le partage du compte est actif."""
+    """Photo de communauté accessible publiquement pour chaque publication."""
     with cx.transaction():
         r = cx.execute(
             "SELECT c.photo FROM collection c JOIN users m ON m.id = c.user_id "
-            "WHERE c.user_id = %s AND c.ean = %s AND m.partage_photos = true "
+            "WHERE c.user_id = %s AND c.ean = %s "
             "AND m.suppression_prevue_le IS NULL AND m.bloque IS NULL",
             (user_id, ean),
         ).fetchone()
