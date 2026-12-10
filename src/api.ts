@@ -3,7 +3,7 @@ import * as stockage from './stockage'
 import { API_URL, CLE_JETON } from './config'
 import type {
   Canette, EtatEchanges, FicheWiki, MessageEchange, MiseEnRelation, ModifFicheWiki, PropositionWiki, ReponseWiki,
-  ResultatRechercheWiki, TriWiki, PublicationCommunaute,
+  ResultatRechercheWiki, TriWiki, PublicationCommunaute, NotificationCommunaute,
 } from './types'
 
 /** Levée quand le service répond 401 : jeton absent ou refusé. */
@@ -100,6 +100,10 @@ export const api = {
     requete<{ aime: boolean }>(`/communaute/${userId}/${encodeURIComponent(ean)}/like`),
   basculerLikeCommunaute: (userId: number, ean: string) =>
     requete<{ aime: boolean; aime_count: number }>(`/communaute/${userId}/${encodeURIComponent(ean)}/like`, { method: 'POST' }),
+  notificationsCommunaute: () =>
+    requete<{ notifications: NotificationCommunaute[]; non_lues: number }>('/communaute/notifications'),
+  marquerNotificationsCommunauteLues: () =>
+    requete<{ non_lues: number }>('/communaute/notifications/lues', { method: 'POST' }),
   communautePhoto: (userId: number, ean: string, version: string) => photoCommunauteLocale(userId, ean, version),
   communautePhotoBlob: (userId: number, ean: string, version: string) => photoCommunauteBlob(userId, ean, version),
   /** Échanges : notifications de mise en relation et conversations ouvertes (repère aussi les nouvelles paires). */
