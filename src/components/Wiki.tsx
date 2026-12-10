@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { BookOpen, ChevronRight, Flag, Loader2, Plus, Search, ShieldQuestion, SlidersHorizontal, WifiOff, X } from 'lucide-react'
+import { BookOpen, Flag, Loader2, Plus, Search, ShieldQuestion, SlidersHorizontal, WifiOff, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import { CATEGORIES } from '../categories'
 import type { FicheWiki as Fiche, ResultatRechercheWiki, TriWiki } from '../types'
@@ -254,32 +254,23 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
                 {groupes.map((groupe) => (
                   <section className="wiki-categorie" key={groupe.categorie}>
                     <h2>{groupe.categorie}</h2>
-                    <div className="collection-alt-grid">
+                    <div className="wiki-categorie-canettes">
                       {groupe.fiches.map((f) => (
                         <button
                           key={f.ean}
                           type="button"
-                          className="collection-alt-card wiki-canette-card"
+                          className="wiki-canette"
                           onClick={() => setOuverte(f.ean)}
                           aria-label={`Voir la fiche ${f.nom || 'Sans nom'}`}
                         >
-                          <span className="collection-alt-card-art">
-                            <PhotoWiki
-                              ean={f.ean}
-                              version={f.photo}
-                              publique={visiteur}
-                              simulerSansPhoto
-                              nom={f.nom || 'Monster'}
-                              categorie={f.categorie || 'Original'}
-                            />
-                            <span className="collection-alt-badge">{f.categorie || 'À classer'}</span>
-                            <span className="collection-alt-card-arrow"><ChevronRight size={19} /></span>
-                          </span>
-                          <span className="collection-alt-card-info">
-                            <strong>{f.nom || 'Sans nom'}</strong>
-                            <span>{[f.volume, f.flavor].filter(Boolean).join(' · ') || f.ean}</span>
-                            <small>{f.variante || f.region || 'Fiche du catalogue'}</small>
-                          </span>
+                          <PhotoWiki
+                            ean={f.ean}
+                            version={f.photo}
+                            publique={visiteur}
+                            simulerSansPhoto
+                            nom={f.nom || 'Monster'}
+                            categorie={f.categorie || 'Original'}
+                          />
                         </button>
                       ))}
                     </div>
