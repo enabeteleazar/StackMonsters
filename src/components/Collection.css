@@ -372,7 +372,7 @@
 }
 
 
-/* Ma collection — vignettes carrées, photos seules, sans légendes ni badges. */
+/* Ma collection — vignettes 1:1,25, photos seules, sans légendes ni badges. */
 .collection-alt-card{
   display:block;
   overflow:hidden;
@@ -386,7 +386,7 @@
   display:block;
   width:100%;
   height:auto;
-  aspect-ratio:1 / 1;
+  aspect-ratio:1 / 1.25;
   overflow:hidden;
   border:1px solid rgba(255,255,255,.10);
   border-radius:4px;
@@ -409,7 +409,7 @@
   height:100%;
   max-width:100%;
   max-height:100%;
-  object-fit:contain;
+  object-fit:cover;
   border-radius:3px;
 }
 .collection-alt-card-art .photo-wiki .ph-vide{
