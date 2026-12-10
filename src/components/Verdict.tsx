@@ -24,10 +24,11 @@ type Props = {
   surFermeture: () => void
   /** Après un changement fait ici sans passer par le formulaire (doubles proposés…) : recharger la collection. */
   surCollectionChangee: () => Promise<void>
+  lectureSeule?: boolean
 }
 
 export default function Verdict(p: Props) {
-  const [edition, setEdition] = useState(!p.existante)
+  const [edition, setEdition] = useState(p.lectureSeule ? false : !p.existante)
   // Création décidée à l'ouverture (SM-036) : si la canette arrive entre-temps dans la liste, le formulaire
   // reste une création et le serveur refuse d'écraser la ligne existante.
   const [creation, setCreation] = useState(!p.existante)
@@ -225,6 +226,7 @@ export default function Verdict(p: Props) {
               </div>
             )}
 
+            {!p.lectureSeule && (
             <div className="actions">
               <input
                 ref={photoInput}
@@ -272,6 +274,8 @@ export default function Verdict(p: Props) {
                 Retirer de la collection
               </button>
             </div>
+            )}
+
           </>
         )}
       </div>
