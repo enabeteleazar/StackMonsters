@@ -354,19 +354,22 @@ export default function ResultatScan(p: Props) {
 
         {etape.nom === 'inconnue' && (
           <>
-            <div className="scan-inconnu">
-              <Sparkles size={42} />
-              <h2>Canette inconnue&nbsp;!</h2>
+            <section className="scan-inconnu scan-inconnu-nouveau" aria-labelledby="scan-inconnu-titre">
+              <div className="scan-inconnu-sur-titre"><Sparkles size={15} /> RÉSULTAT DU SCAN</div>
+              <div className="scan-inconnu-embleme" aria-hidden="true"><span>?</span></div>
+              <span className="scan-inconnu-statut">Référence absente du Wiki</span>
+              <h2 id="scan-inconnu-titre">Canette inconnue</h2>
               <p>
                 {codeValide
-                  ? 'Sois le premier à l’ajouter au Wiki Monster.'
-                  : 'Ce code-barres n’a pas pu être lu correctement. Vérifie-le dans le formulaire complet.'}
+                  ? 'Cette canette ne figure pas encore dans le catalogue. Tu peux créer sa fiche et enrichir le Wiki Monster.'
+                  : 'Le code-barres n’a pas pu être identifié. Vérifie-le ou complète les informations manuellement.'}
               </p>
-            </div>
-            <div className="actions">
+              <div className="scan-inconnu-code"><span>CODE DÉTECTÉ</span><b>{code}</b></div>
+            </section>
+            <div className="actions scan-inconnu-actions">
               {codeValide && (
                 <button className="btn btn-primaire actions-principal" onClick={() => setEtape({ nom: 'creation' })}>
-                  Ajouter au Wiki
+                  <Plus size={18} /> Ajouter au Wiki
                 </button>
               )}
               <button className="btn btn-fantome" onClick={p.surFicheComplete}>Formulaire complet</button>
