@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Ban, CheckCircle2, Droplet, EyeOff, Info, Flag, ImageOff, ImagePlus, SearchCheck, ShieldQuestion, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Ban, CheckCircle2, EyeOff, Info, Flag, ImageOff, ImagePlus, SearchCheck, ShieldQuestion, Trash2, X } from 'lucide-react'
 import { api, ErreurAPI, NonAutorise } from '../api'
 import { CATEGORIES, libelleStatut, REGIONS, STATUTS } from '../categories'
 import { ChampSaveur, ChampVariante, ChampVolume } from './ChampsFiche'
