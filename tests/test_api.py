@@ -1344,6 +1344,22 @@ def test_wiki_exige_une_session(env):
     assert c.put("/api/wiki/2000000000015", json={"description": "x"}).status_code == 401
 
 
+def test_wiki_public_est_accessible_sans_session(env):
+    c, codes = env
+    h = connecter(c, codes, B)
+    c.put("/api/cans", json=canette(nom="Mango", photo=PNG_1PX), headers=h)
+
+    r = c.get("/api/public/wiki/recherche")
+    assert r.status_code == 200
+    resultat = r.json()
+    assert resultat["total_catalogue"] == 1
+    assert resultat["fiches"][0]["nom"] == "Mango"
+
+    photo = c.get("/api/public/wiki/2000000000015/photo")
+    assert photo.status_code == 200
+    assert photo.headers["content-type"] == "image/png"
+
+
 def test_wiki_recoit_les_canettes_ajoutees_sans_donnees_de_collection(env):
     c, codes = env
     ha, hb = connecter(c, codes, A), connecter(c, codes, B)
