@@ -2222,3 +2222,79 @@ body:has(nav.nav-bas) header .logo-marque{display:none}
   overflow:visible;
   touch-action:pan-y;
 }
+
+/* Fiche Wiki — informations regroupées en grille lisible, sans répéter les trois
+   attributs déjà présentés sous le visuel. */
+.verdict.fiche-wiki .fiche-infos{
+  margin:0 0 14px;
+  padding:0;
+  overflow:hidden;
+  border:1px solid rgba(165,239,34,.16);
+  border-radius:16px;
+  background:linear-gradient(145deg,rgba(27,34,24,.92),rgba(14,18,13,.96));
+}
+.verdict.fiche-wiki .fiche-infos .etiquette{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  padding:14px 15px 8px;
+  color:#a5ef22;
+  font:600 14px "Oswald",sans-serif;
+  letter-spacing:.08em;
+}
+.verdict.fiche-wiki .fiche-infos dl{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+  margin:0;
+  padding:4px 12px 12px;
+}
+.verdict.fiche-wiki .fiche-infos dl>div{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  gap:4px;
+  min-width:0;
+  min-height:58px;
+  padding:9px 10px;
+  border:1px solid rgba(255,255,255,.055);
+  border-radius:10px;
+  background:rgba(255,255,255,.025);
+}
+.verdict.fiche-wiki .fiche-infos dt{
+  color:#aeb0b9;
+  font:400 11px "Oswald",sans-serif;
+  letter-spacing:.03em;
+  text-transform:uppercase;
+}
+.verdict.fiche-wiki .fiche-infos dd{
+  margin:0;
+  color:#f5f5f7;
+  text-align:left;
+  font:600 14px/1.25 "Oswald",sans-serif;
+  overflow-wrap:anywhere;
+}
+.verdict.fiche-wiki .fiche-description{
+  margin:0 0 16px;
+  padding:14px 15px 16px;
+  border:1px solid rgba(165,239,34,.16);
+  border-radius:16px;
+  background:linear-gradient(145deg,rgba(27,34,24,.92),rgba(14,18,13,.96));
+}
+.verdict.fiche-wiki .fiche-description .etiquette{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  margin:0 0 9px;
+  color:#a5ef22;
+  font:600 14px "Oswald",sans-serif;
+  letter-spacing:.08em;
+}
+.verdict.fiche-wiki .fiche-description p{
+  margin:0;
+  color:#f2f5ed;
+  font:400 14px/1.55 "Oswald",sans-serif;
+  white-space:pre-line;
+  overflow-wrap:anywhere;
+}
