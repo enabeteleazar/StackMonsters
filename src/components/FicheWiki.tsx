@@ -244,12 +244,7 @@ export default function FicheWiki({
         ) : (
           <>
             {/* La saveur seule, puis toutes les autres informations réunies dans un seul bloc compact. */}
-            <div className="fiche-saveur">
-              <span className="etiquette"><Droplet size={15} /> Parfums</span>
-              <b>{fiche.flavor || '—'}</b>
-            </div>
             <div className="fiche-infos">
-              <span className="etiquette"><Info size={15} /> Informations</span>
               <dl>
                 {(
                   [
