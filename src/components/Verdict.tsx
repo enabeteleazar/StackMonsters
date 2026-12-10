@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, Camera as CameraIcon, CheckCircle2, ImageOff, ImagePlus, Repeat2, SearchCheck, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, AlertTriangle, Camera as CameraIcon, CheckCircle2, ImageOff, ImagePlus, Repeat2, SearchCheck, Sparkles, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import { CATEGORIES, categorieDuNom, libelleStatut, REGIONS, STATUTS_COLLECTION, varianteDuNom } from '../categories'
 import { ChampSaveur, ChampVariante, ChampVolume } from './ChampsFiche'
@@ -108,6 +108,13 @@ export default function Verdict(p: Props) {
       )}
 
       <div className="verdict-scroll">
+        {connue && (
+          <div className="fiche-wiki-entete">
+            <button type="button" className="fiche-wiki-retour" onClick={p.surFermeture}>
+              <ArrowLeft size={21} /> Retour à la collection
+            </button>
+          </div>
+        )}
         <div className="bandeau-info">
           {/* Un code LOCAL- n'est qu'un identifiant technique : il n'est jamais montré. */}
           {!eanAffiche.startsWith('LOCAL-') && <div className="ean">{eanAffiche}</div>}
