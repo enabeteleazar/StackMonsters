@@ -1231,7 +1231,7 @@ def photo_communaute(user_id: int, ean: str, cx: psycopg.Connection = Depends(co
     with cx.transaction():
         r = cx.execute(
             "SELECT c.photo FROM collection c JOIN users m ON m.id = c.user_id "
-            "WHERE c.user_id = %s AND c.ean = %s AND m.partage_photos = true "
+            "WHERE c.user_id = %s AND c.ean = %s "
             "AND m.suppression_prevue_le IS NULL AND m.bloque IS NULL",
             (user_id, ean),
         ).fetchone()
@@ -2926,7 +2926,7 @@ app = FastAPI(title="StackMonsters", version=VERSION, docs_url=None, redoc_url=N
 
 @app.get("/public/communaute")
 @app.get("/api/public/communaute")
-def communaute_publique(cx: psycopg.Connection = Depends(connexion)) -> list[dict]:
+def communaute_publique(cx: psycopg.Connection = Depends(connexion_publique)) -> list[dict]:
     """Fil des photos explicitement partagées, accessible sans compte."""
     with cx.transaction():
         return cx.execute(
@@ -2941,7 +2941,7 @@ def communaute_publique(cx: psycopg.Connection = Depends(connexion)) -> list[dic
 
 @app.get("/public/communaute/{user_id}/{ean}/photo")
 @app.get("/api/public/communaute/{user_id}/{ean}/photo")
-def communaute_photo_publique(user_id: int, ean: str, cx: psycopg.Connection = Depends(connexion)) -> Response:
+def communaute_photo_publique(user_id: int, ean: str, cx: psycopg.Connection = Depends(connexion_publique)) -> Response:
     """Photo de communauté uniquement si le partage du compte est actif."""
     with cx.transaction():
         r = cx.execute(
