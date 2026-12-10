@@ -1907,3 +1907,234 @@ body:has(.attente-session) header .accueil-public-marque{width:34px;height:34px;
   .verdict.fiche-wiki .photo-hero .canette-simulee{width:clamp(68px,24vw,100px);height:90%}
   .verdict.fiche-wiki .verdict-scroll{padding-left:17px;padding-right:17px}
 }
+
+
+/* Fiche Wiki — présentation inspirée du modèle fourni : fiche produit compacte et hiérarchisée. */
+.verdict.fiche-wiki{
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  background:radial-gradient(ellipse at 50% 0%,rgba(90,110,80,.12),transparent 38%),#101116;
+}
+.fiche-wiki .verdict-scroll{
+  width:100%;
+  max-width:620px;
+  min-height:0;
+  flex:1 1 auto;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  margin:0 auto;
+  padding:calc(12px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));
+}
+.fiche-wiki-entete{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  min-height:42px;
+  margin-bottom:13px;
+}
+.fiche-wiki-retour{
+  display:inline-flex;
+  align-items:center;
+  gap:9px;
+  padding:6px 4px;
+  border:0;
+  background:transparent;
+  color:#f5f5f7;
+  font:600 16px "Oswald",sans-serif;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+.fiche-wiki-retour svg{flex:none}
+.fiche-wiki-categorie{
+  padding:6px 15px;
+  border:1px solid #65df39;
+  border-radius:999px;
+  background:rgba(57,180,40,.2);
+  color:#f5f5f7;
+  font:600 14px "Oswald",sans-serif;
+}
+.fiche-wiki-hero{
+  display:grid;
+  grid-template-columns:minmax(112px,38%) minmax(0,1fr);
+  align-items:center;
+  gap:16px;
+  min-height:238px;
+  margin-bottom:17px;
+}
+.fiche-wiki-photo{
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  height:230px;
+  min-width:0;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.07);
+  border-radius:16px;
+  background:linear-gradient(145deg,#191a20,#101116);
+}
+.fiche-wiki-photo .photo-wiki{
+  display:flex;
+  width:100%;
+  height:100%;
+  align-items:center;
+  justify-content:center;
+  padding:10px;
+}
+.fiche-wiki-photo .photo-wiki img{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  padding:0;
+  filter:drop-shadow(0 10px 12px rgba(0,0,0,.5));
+}
+.fiche-wiki-photo .canette-simulee{
+  width:clamp(76px,24vw,128px);
+  height:88%;
+  max-height:none;
+}
+.fiche-wiki-photo .ph-vide{display:none}
+.fiche-wiki-photo .badge{
+  position:absolute;
+  left:6px;
+  bottom:6px;
+  font-size:10px;
+}
+.fiche-wiki .bandeau-info{
+  min-width:0;
+  padding:0;
+  border:0;
+}
+.fiche-wiki .bandeau-info h2{
+  margin:0 0 12px;
+  color:#f5f5f7;
+  font:700 clamp(26px,7vw,37px)/1.04 "Oswald",sans-serif;
+  overflow-wrap:anywhere;
+}
+.fiche-wiki .bandeau-info .ean{
+  margin-bottom:5px;
+  color:#a5ef22;
+  font:600 10px "Oswald",sans-serif;
+  letter-spacing:.12em;
+}
+.fiche-wiki .fiche-saveur{
+  display:block;
+  margin:0;
+  padding:0;
+  border:0;
+  background:transparent;
+  box-shadow:none;
+}
+.fiche-wiki .fiche-saveur .etiquette{
+  display:flex;
+  align-items:center;
+  gap:5px;
+  margin-bottom:5px;
+  color:#aeb0b9;
+  font:500 12px "Oswald",sans-serif;
+  letter-spacing:0;
+}
+.fiche-wiki .fiche-saveur .etiquette svg{color:#f5f5f7}
+.fiche-wiki .fiche-saveur b{
+  color:#f5f5f7;
+  font:500 14px/1.35 "Oswald",sans-serif;
+  overflow-wrap:anywhere;
+}
+.fiche-wiki-attributs{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:6px;
+  margin:0 0 24px;
+  padding:7px;
+  border:1px solid rgba(255,255,255,.05);
+  border-radius:19px;
+  background:#1b1c22;
+}
+.fiche-wiki-attributs>div{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+  min-height:62px;
+  padding:8px;
+  border-radius:14px;
+  background:#22232a;
+}
+.fiche-wiki-attributs>div svg{flex:none;color:#f0f1f4}
+.fiche-wiki-attributs>div span{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  min-width:0;
+  color:#aeb0b9;
+  font:400 11px/1.2 "Oswald",sans-serif;
+}
+.fiche-wiki-attributs>div b{
+  color:#f5f5f7;
+  font:600 12px/1.2 "Oswald",sans-serif;
+  overflow-wrap:anywhere;
+}
+.fiche-wiki .fiche-infos{
+  margin:0 0 16px;
+  padding:0;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.06);
+  border-radius:13px;
+  background:#1b1c22;
+  box-shadow:none;
+}
+.fiche-wiki .fiche-infos .etiquette{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  padding:12px 13px 5px;
+  color:#f4f4f6;
+  font:600 17px "Oswald",sans-serif;
+  letter-spacing:0;
+}
+.fiche-wiki .fiche-infos .etiquette svg{color:#f5f5f7}
+.fiche-wiki .fiche-infos dl{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:0;
+  margin:0;
+  padding:0 12px 8px;
+}
+.fiche-wiki .fiche-infos dl>div{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+  padding:8px 5px;
+  border-top:1px solid rgba(255,255,255,.045);
+}
+.fiche-wiki .fiche-infos dt{
+  min-width:0;
+  color:#aeb0b9;
+  font:400 11px "Oswald",sans-serif;
+  letter-spacing:0;
+  text-transform:none;
+}
+.fiche-wiki .fiche-infos dd{
+  min-width:0;
+  margin:0;
+  color:#f5f5f7;
+  text-align:right;
+  font:600 12px "Oswald",sans-serif;
+  overflow-wrap:anywhere;
+}
+.fiche-wiki .fiche-provenance{font-size:11px}
+.fiche-wiki .autres-codes{margin-top:8px}
+.fiche-wiki .fiche-infos+.fiche-echanges{margin-top:12px}
+.fiche-wiki .actions{gap:9px}
+@media(max-width:390px){
+  .fiche-wiki .verdict-scroll{padding-left:11px;padding-right:11px}
+  .fiche-wiki-hero{grid-template-columns:minmax(104px,37%) minmax(0,1fr);gap:12px;min-height:214px}
+  .fiche-wiki-photo{height:210px}
+  .fiche-wiki-attributs>div{gap:5px;padding:7px 5px}
+  .fiche-wiki-attributs>div svg{width:16px;height:16px}
+  .fiche-wiki-attributs>div span{font-size:10px}
+  .fiche-wiki-attributs>div b{font-size:11px}
+}
