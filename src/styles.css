@@ -2368,3 +2368,17 @@ body:has(nav.nav-bas) header .logo-marque{display:none}
   .verdict.fiche-wiki .fiche-collection-stats>div{padding:10px}
   .verdict.fiche-wiki .fiche-collection-stats strong{font-size:24px}
 }
+
+
+/* Fiche Wiki — photo carrée sans panneau autour ; contour discret directement sur l’image. */
+.verdict.fiche-wiki .fiche-wiki-photo{
+  border:0;
+  border-radius:0;
+  background:transparent;
+  overflow:visible;
+}
+.verdict.fiche-wiki .fiche-wiki-photo .photo-wiki img{
+  box-sizing:border-box;
+  border:1px solid rgba(255,255,255,.14);
+  border-radius:4px;
+}
