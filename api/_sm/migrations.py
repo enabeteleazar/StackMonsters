@@ -353,4 +353,8 @@ CREATE TABLE IF NOT EXISTS communaute_likes (
 );
 CREATE INDEX IF NOT EXISTS communaute_likes_publication ON communaute_likes (auteur_id, ean);
 """),
+    # Pays où le membre a ajouté physiquement sa canette, distinct du pays/région de la fiche Wiki.
+    (30, """
+ALTER TABLE collection ADD COLUMN IF NOT EXISTS pays_ajout TEXT NOT NULL DEFAULT '';
+"""),
 ]
