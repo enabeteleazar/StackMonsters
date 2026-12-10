@@ -129,7 +129,7 @@ export default function ResultatScan(p: Props) {
         if (e instanceof NonAutorise) p.surNonAutorise()
         else {
           setErreur('Le Wiki est injoignable. Tu peux compléter les informations et publier quand même.')
-          setEtape({ nom: 'creation', canette: CANETTE_VIDE(code), photo: { source: 'collection', version: null } })
+          setEtape({ nom: 'creation', cas: 'nouvelle', canette: CANETTE_VIDE(code), photo: { source: 'collection', version: null } })
         }
       }
     })()
@@ -172,8 +172,6 @@ export default function ResultatScan(p: Props) {
           apercu: photo,
         }
       }
-      // La photo de la fiche rejoint la collection au moment de l'ajout seulement.
-      // Formulaire court : la photo prise par l'utilisateur, déjà dans la canette.
       // Seule une photo prise/choisie par le collectionneur est enregistrée dans sa collection.
       // L'image du Wiki reste un aperçu et ne déclenche jamais une publication communautaire.
       const photo = carte.canette.photo ?? null
@@ -201,7 +199,7 @@ export default function ResultatScan(p: Props) {
       return
     }
     const { canette } = issue.valeur
-    if (canette.photo) window.dispatchEvent(new Event('stackmonsters:communaute-refresh'))
+    if (carte.canette.photo) window.dispatchEvent(new Event('stackmonsters:communaute-refresh'))
     if (carte.cas === 'possedee') {
       await p.surCollectionChangee()
       p.surTermine(messageAjout('possedee', canette.nom, canette.nb))
