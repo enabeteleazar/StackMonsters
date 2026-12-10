@@ -372,7 +372,7 @@
 }
 
 
-/* Ma collection — vignettes 1:1,25, photos seules, sans légendes ni badges. */
+/* Ma collection — vignettes 1:1,25, trois canettes par rangée. */
 .collection-alt-card{
   display:block;
   overflow:hidden;
@@ -428,5 +428,16 @@
   }
   .collection-alt-card:hover .collection-alt-card-art{
     border-color:rgba(125,243,59,.45);
+  }
+}
+
+/* Ma collection — trois canettes par ligne, sur mobile comme sur grand écran. */
+.collection-alt-grid{
+  grid-template-columns:repeat(3,minmax(0,1fr));
+}
+@media(max-width:700px){
+  .collection-alt-grid{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:8px;
   }
 }
