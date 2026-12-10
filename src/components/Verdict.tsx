@@ -188,7 +188,7 @@ export default function Verdict(p: Props) {
                 <div>
                   <small>Mes doublons</small>
                   <strong>{Math.max(0, p.existante!.nb - 1)}</strong>
-                  <span>{p.existante!.nb > 2 ? 'exemplaires en double' : 'exemplaire en double'}</span>
+                  <span>{p.existante!.nb > 1 ? (p.existante!.nb - 1 > 1 ? 'exemplaires en double' : 'exemplaire en double') : 'aucun doublon'}</span>
                 </div>
               </div>
               <div className="fiche-collection-etat">
