@@ -100,16 +100,6 @@ export default function Camera({ surCode, surFermeture, surErreur }: Props) {
     // Tout toucher dans l'écran relance le son si Safari l'a interrompu en ouvrant la caméra (voir preparerSon).
     <div className="camera" onPointerDown={() => preparerSon()}>
       <video ref={video} playsInline muted autoPlay />
-      <header className="camera-entete">
-        <div className="logo">
-          <span className="accueil-public-marque">
-            <img src="/favicon.svg" alt="" />
-          </span>
-          <div className="logo-marque">
-            Stack<em>Monsters</em>
-          </div>
-        </div>
-      </header>
       <div className="viseur">
         <p className="camera-titre">
           Scan ta <b>canette.</b>
