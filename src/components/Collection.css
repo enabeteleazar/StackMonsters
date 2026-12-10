@@ -84,7 +84,7 @@
 
 
 /* En-tête collection — inspiration Wiki Monster */
-.collection-alt-hero{height:218px;min-height:218px;padding:30px clamp(20px,4vw,42px);border-radius:20px;background:radial-gradient(ellipse at 82% 55%,rgba(125,243,59,.22),transparent 38%),linear-gradient(112deg,#151923 0%,#10151a 58%,#14200f 100%)}
+.collection-alt-hero{height:218px;min-height:218px;align-items:flex-start;padding:30px clamp(20px,4vw,42px);border-radius:20px;background:radial-gradient(ellipse at 82% 55%,rgba(125,243,59,.22),transparent 38%),linear-gradient(112deg,#151923 0%,#10151a 58%,#14200f 100%)}
 .collection-alt-hero-copy{max-width:72%}
 .collection-alt-hero h1{font-size:clamp(38px,5vw,58px);letter-spacing:-.8px}
 .collection-alt-hero h1 em{color:#a5ef22}
