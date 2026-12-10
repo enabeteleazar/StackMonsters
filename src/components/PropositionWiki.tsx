@@ -59,7 +59,38 @@ export default function PropositionWiki({ proprietaire, surFermeture, surPropose
         )
         .catch(() => setProches([]))
     }, 300)
-    return (
+    return () => window.clearTimeout(t)
+  }, [p.nom])
+
+  // Suggestions de fiches proches sous le champ de nom.
+  const listeNom = useSuggestionsNom('p-nom-suggestions', p.nom, proches, () => {})
+
+  useEffect(() => {
+    const touche = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && surFermeture()
+    window.addEventListener('keydown', touche)
+    return () => window.removeEventListener('keydown', touche)
+  }, [surFermeture])
+
+  const codeInvalide = !!p.ean.trim() && normaliserCodeBarres(p.ean.trim()) === null
+
+  const envoyer = async (confirmer = false) => {
+    setOccupe(true)
+    setErreur(null)
+    try {
+      const fiche = await api.wikiProposer({ ...p, ean: p.ean.trim(), confirmer_doublon: confirmer })
+      setEnvoyee(fiche)
+      surProposee(fiche)
+    } catch (e) {
+      if (e instanceof NonAutorise) surNonAutorise()
+      else if (e instanceof ErreurAPI && e.status === 409 && e.detail.startsWith('doublon probable')) {
+        setDoublon(e.detail.replace(/^doublon probable\\s*:\\s*/, ''))
+      } else setErreur(e instanceof ErreurAPI ? e.detail : 'Proposition non envoyée, réessaie.')
+    } finally {
+      setOccupe(false)
+    }
+  }
+
+  return (
     <div className="verdict proposition-canette" role="dialog" aria-modal="true" aria-label="Proposer une canette">
       <button className="btn-icone fermer" onClick={surFermeture} aria-label="Fermer"><X size={20} /></button>
       <div className="verdict-scroll proposition-canette-scroll">
