@@ -972,8 +972,6 @@ def regler_partage_doubles(e: Echange, u: dict = Depends(utilisateur), cx: psyco
 def regler_communaute(p: PreferencesCommunaute, u: dict = Depends(utilisateur),
                       cx: psycopg.Connection = Depends(connexion)) -> dict:
     """Le partage des photos est permanent : seules les préférences de pseudonyme restent modifiables."""
-    if len(p.nom_public) < 2:
-        raise HTTPException(422, "Choisis un pseudonyme avant de publier tes photos.")
     with cx.transaction():
         cx.execute("UPDATE users SET partage_photos = true, nom_public = %s WHERE id = %s",
                    (p.nom_public, u["id"]))
