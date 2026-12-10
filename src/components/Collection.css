@@ -121,3 +121,81 @@
   .collection-alt-actions{right:9px;top:9px;gap:5px}
   .collection-alt-actions button{width:32px;height:32px}
 }
+
+
+/* Alignement commun et stable du compteur sur Wiki et Collection. */
+.collection-alt-total{
+  display:grid;
+  grid-template-columns:max-content max-content;
+  align-items:center;
+  justify-content:start;
+  column-gap:12px;
+}
+.collection-alt-total strong{display:block;line-height:1}
+.collection-alt-total span{display:block;align-self:center;line-height:1.15;white-space:nowrap}
+
+/* Wiki : catégories en galerie, avec uniquement les photos détourées des canettes. */
+.wiki-categorie{margin:0 0 30px}
+.wiki-categorie>h2{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin:0 0 14px;
+  color:#f4f6f1;
+  font:700 25px/1.1 "Oswald",sans-serif;
+  letter-spacing:.2px;
+}
+.wiki-categorie>h2:after{
+  content:"";
+  height:1px;
+  flex:1;
+  background:linear-gradient(90deg,rgba(165,239,34,.55),rgba(255,255,255,.06));
+}
+.wiki-categorie-canettes{
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  align-items:end;
+  gap:10px;
+}
+.wiki-canette{
+  min-width:0;
+  height:190px;
+  display:grid;
+  place-items:center;
+  padding:8px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  cursor:pointer;
+  transition:transform .18s ease,filter .18s ease;
+}
+.wiki-canette .photo-wiki{
+  width:100%;
+  height:100%;
+  display:grid;
+  place-items:center;
+  padding:0;
+  background:transparent;
+}
+.wiki-canette .photo-wiki img{
+  display:block;
+  width:100%;
+  height:100%;
+  max-width:100%;
+  max-height:100%;
+  object-fit:contain;
+  filter:drop-shadow(0 13px 10px rgba(0,0,0,.5));
+}
+.wiki-canette .photo-wiki .ph-vide{visibility:hidden}
+@media(hover:hover){
+  .wiki-canette:hover{transform:translateY(-5px);filter:drop-shadow(0 8px 12px rgba(165,239,34,.14))}
+}
+@media(max-width:700px){
+  .wiki-categorie{margin-bottom:25px}
+  .wiki-categorie>h2{font-size:23px;margin-bottom:10px}
+  .wiki-categorie-canettes{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .wiki-canette{height:155px;padding:5px}
+}
+@media(max-width:390px){
+  .wiki-canette{height:135px}
+}
