@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './app-vitrine.css'
-import { BookOpen, Home, LayoutGrid, MessagesSquare, ScanLine, Settings2 } from 'lucide-react'
+import { BookOpen, Home, LayoutGrid, ScanLine, Settings2 } from 'lucide-react'
 import { avecDelai, reessayer } from './delai'
 import { api, ErreurAPI, jeton, NonAutorise, renouvelerJeton } from './api'
 import AccueilPublic from './components/AccueilPublic'
@@ -349,21 +349,9 @@ export default function App() {
 
   if (etatAcces === 'verification') {
     return (
-      <>
-        <header>
-          <div className="logo">
-            <span className="accueil-public-marque">
-              <img src="/images/logo-badge.svg" alt="" />
-            </span>
-            <div className="logo-marque">
-              Stack<em>Monsters</em>
-            </div>
-          </div>
-        </header>
-        <main className="attente-session" aria-live="polite">
-          Vérification de la session…
-        </main>
-      </>
+      <main className="attente-session" aria-live="polite">
+        Vérification de la session…
+      </main>
     )
   }
 
