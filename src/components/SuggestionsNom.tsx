@@ -17,7 +17,9 @@ export function useSuggestionsNom(
   const [actif, setActif] = useState({ cle: '', index: -1 })
   // Échap : la liste reste fermée tant que la saisie n'a pas changé.
   const [fermeePour, setFermeePour] = useState<string | null>(null)
-  const ouverte = suggestions.length > 0 && fermeePour !== valeur
+  const [champActif, setChampActif] = useState(false)
+  // La liste n'est visible que tant que le champ de saisie est actif.
+  const ouverte = champActif && suggestions.length > 0 && fermeePour !== valeur
   // Proposition active oubliée dès que la liste change (nouvelle frappe).
   const cle = `${valeur}|${suggestions.map((f) => f.ean).join('|')}`
   const index = actif.cle === cle ? actif.index : -1
@@ -27,6 +29,8 @@ export function useSuggestionsNom(
     'aria-autocomplete': 'list' as const,
     'aria-expanded': ouverte,
     'aria-controls': id,
+    onFocus: () => setChampActif(true),
+    onBlur: () => setChampActif(false),
     'aria-activedescendant': ouverte && index >= 0 ? `${id}-${index}` : undefined,
     onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
       if (!ouverte) return
