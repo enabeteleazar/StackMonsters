@@ -11,7 +11,6 @@ import PropositionWiki from './PropositionWiki'
 
 type Props = {
   surNonAutorise: () => void
-  visiteur?: boolean
 }
 
 type TypeCode = 'reel' | 'genere' | 'autre'
@@ -26,7 +25,7 @@ const LIBELLES_CODE: Record<TypeCode, string> = {
  * Catalogue global : toutes les canettes répertoriées, tous comptes confondus. La recherche, les filtres,
  * le tri et la pagination se font côté serveur (le catalogue peut compter beaucoup de fiches).
  */
-function Wiki({ surNonAutorise, visiteur = false }: Props) {
+function Wiki({ surNonAutorise }: Props) {
   const [resultat, setResultat] = useState<ResultatRechercheWiki | null>(null)
   const [fiches, setFiches] = useState<Fiche[]>([])
   const [erreur, setErreur] = useState(false)
@@ -85,7 +84,7 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
               ? { nouveautes: true }
               : { categorie: gamme }),
           region, variante, tri, page, signalees: signaleesSeules, a_verifier: aVerifierSeules,
-          je_cherche: visiteur ? false : jeChercheSeules, doubles: visiteur ? false : doublesSeules, public: visiteur,
+          je_cherche: jeChercheSeules, doubles: doublesSeules,
         })
         if (numero !== requeteEnCours.current) return // une recherche plus récente a pris le relais
         const recues = corrigerResultat(numero, r.fiches)
@@ -101,7 +100,7 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
         if (numero === requeteEnCours.current) setChargement(false)
       }
     },
-    [qEnvoyee, gamme, region, variante, tri, signaleesSeules, aVerifierSeules, jeChercheSeules, doublesSeules, surNonAutorise, visiteur],
+    [qEnvoyee, gamme, region, variante, tri, signaleesSeules, aVerifierSeules, jeChercheSeules, doublesSeules, surNonAutorise],
   )
 
   useEffect(() => {
@@ -266,7 +265,6 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
                           <PhotoWiki
                             ean={f.ean}
                             version={f.photo}
-                            publique={visiteur}
                             simulerSansPhoto
                             nom={f.nom || 'Monster'}
                             categorie={f.categorie || 'Original'}
@@ -321,9 +319,9 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
       </div>
 
       {/* Proposer une canette : bouton rond flottant, au-dessus de la barre de navigation. */}
-      {!visiteur && <button className="wiki-fab" aria-label="Proposer une canette" title="Proposer une canette" onClick={() => setPropositionOuverte(true)}>
+      <button className="wiki-fab" aria-label="Proposer une canette" title="Proposer une canette" onClick={() => setPropositionOuverte(true)}>
         <Plus size={26} />
-      </button>}
+      </button>
 
       {filtresOuverts && (
         <FiltresWiki
@@ -331,8 +329,8 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
           region={region}
           variante={variante}
           tri={tri}
-          jeCherche={visiteur ? false : jeChercheSeules}
-          doubles={visiteur ? false : doublesSeules}
+          jeCherche={jeChercheSeules}
+          doubles={doublesSeules}
           nbJeCherche={resultat?.je_cherche ?? 0}
           proprietaire={peutEditer}
           total={chargement ? null : (resultat?.total ?? null)}
@@ -361,7 +359,6 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
       {fiche && (
         <FicheWiki
           fiche={fiche}
-          lectureSeule={visiteur}
           surFermeture={fermer}
           surNonAutorise={surNonAutorise}
           surEnregistree={(eanOriginal, maj) => {
