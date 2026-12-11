@@ -68,7 +68,6 @@ export default function App() {
   // Invitation à installer l'appli : une seule fois par appareil, juste après la première connexion.
   const [invitation, setInvitation] = useState(false)
   const [serviceIndisponible, setServiceIndisponible] = useState(false)
-  const [visiteur, setVisiteur] = useState(false)
   const [confidentialite, setConfidentialite] = useState(() => window.location.hash === '#confidentialite')
 
   useEffect(() => {
@@ -355,35 +354,11 @@ export default function App() {
     )
   }
 
-  if (visiteur && etatAcces === 'accueil') {
-    return (
-      <>
-        <main className="large">
-          {vue === 'accueil' && <Communaute surNonAutorise={() => ouvrirAcces('connexion')} visiteur />}
-          {vue === 'collec' && <Collection canettes={[]} surOuvrir={() => ouvrirAcces('inscription')} surNonAutorise={() => ouvrirAcces('inscription')} visiteur />}
-          {vue === 'wiki' && <Wiki surNonAutorise={() => ouvrirAcces('inscription')} visiteur />}
-          {vue === 'reglages' && <Settings emailUtilisateur="" joignable={false} surVerrouiller={() => {}} surNouveautes={() => {}} nbCanettes={0} surCollectionVidee={() => {}} surPreferencesChangees={async () => {}} lectureSeule surInscription={() => ouvrirAcces('inscription')} surNotifications={() => ouvrirAcces('inscription')} />}
-        </main>
-        <nav className="nav-bas">
-          <button aria-current={vue === "accueil"} onClick={() => setVue("accueil")}><Home size={19} />Communauté</button>
-          <button aria-current={vue === "collec"} onClick={() => setVue("collec")}><LayoutGrid size={19} />Collection</button>
-          <button className="nav-scan" onClick={() => ouvrirAcces('inscription')} aria-label="Scanner une canette">
-            <span className="nav-scan-rond"><ScanLine size={22} strokeWidth={2.4} /></span>
-          </button>
-          <button aria-current={vue === "wiki"} onClick={() => setVue("wiki")}><BookOpen size={19} />Wiki</button>
-          <button aria-current={vue === 'reglages'} onClick={() => setVue('reglages')}><Settings2 size={19} />Réglages</button>
-        </nav>
-      </>
-    )
-  }
-
-
   if (etatAcces === 'accueil') {
     return (
       <AccueilPublic
         surInscription={() => ouvrirAcces('inscription')}
         surConnexion={() => ouvrirAcces('connexion')}
-        surVisite={() => setVisiteur(true)}
         serviceIndisponible={serviceIndisponible}
         information={infoAccueil}
       />
