@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, CheckCircle2, Info, Flag, SearchCheck } from 'lucide-react'
+import { ArrowLeft, Info, Flag, SearchCheck } from 'lucide-react'
 import { api, ErreurAPI, NonAutorise } from '../api'
 import type { FicheWiki as Fiche } from '../types'
 import PhotoWiki from './PhotoWiki'
@@ -86,7 +86,6 @@ export default function FicheWiki({
         <div className="fiche-wiki-hero">
           <div className="fiche-wiki-photo">
             <PhotoWiki ean={fiche.ean} version={fiche.photo} taille={34} legende="Pas de photo" publique={lectureSeule} simulerSansPhoto nom={fiche.nom || "Monster"} categorie={fiche.categorie || "Original"} />
-            {fiche.je_possede && <span className="badge badge-possede"><CheckCircle2 size={13} /> Possédée</span>}
           </div>
           <div className="bandeau-info">
           <h2>{fiche.nom || 'Sans nom'}</h2>
@@ -165,7 +164,7 @@ export default function FicheWiki({
               </section>
             )}
 
-            {(lectureSeule || fiche.partage_doubles === false || fiche.je_possede) && (
+            {(lectureSeule || fiche.je_possede) && (
               <section className="fiche-description fiche-recherche fiche-signaler-seul" aria-label="Signalement">
                 <button
                   type="button"
