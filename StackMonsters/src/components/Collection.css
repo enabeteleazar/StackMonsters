@@ -1,0 +1,443 @@
+/* Collection personnelle — déclinaison de l'univers Wiki Monster */
+.collection-alt{position:relative;isolation:isolate;color:#f5f6fa;padding:8px 0 34px}
+.collection-alt:before{content:"";position:absolute;z-index:-1;inset:-20px -18px 0;background:radial-gradient(ellipse at 75% 0,rgba(102,184,48,.13),transparent 38%),linear-gradient(180deg,#0b0d12 0%,#090a0f 65%);pointer-events:none}
+.collection-alt-inner{width:100%;max-width:1160px;margin:0 auto}
+.collection-alt-hero{position:relative;min-height:210px;overflow:hidden;display:flex;align-items:center;justify-content:space-between;padding:28px clamp(22px,4vw,48px);border:1px solid rgba(255,255,255,.08);border-radius:20px;background:radial-gradient(ellipse at 82% 45%,rgba(88,166,45,.26),transparent 42%),linear-gradient(110deg,#151923 0%,#111710 70%,#111b0e 100%)}
+.collection-alt-hero-copy{position:relative;z-index:1;max-width:660px}
+.collection-alt-eyebrow{display:block;color:#a0a5b0;font-size:10px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase}
+.collection-alt-hero h1{margin:12px 0 7px;font:800 clamp(38px,5vw,62px)/.98 "Oswald",sans-serif;letter-spacing:-.7px}
+.collection-alt-hero h1 em{font-style:normal;color:#7df33b}
+.collection-alt-hero p{margin:0;color:#d0d2d7;font:500 15px/1.5 "Oswald",sans-serif}
+.collection-alt-total{display:flex;align-items:center;gap:11px;margin-top:20px}
+.collection-alt-total strong{font:800 30px/1 "Oswald",sans-serif;color:#7df33b}
+.collection-alt-total span{color:#c4c7ce;font-size:10px;font-weight:700;letter-spacing:1.2px}
+.collection-alt-hero-mark{position:absolute;right:7%;top:50%;width:145px;height:145px;transform:translateY(-50%);display:grid;place-items:center;opacity:.22;filter:drop-shadow(0 0 28px rgba(125,243,59,.55))}
+.collection-alt-hero-mark img{width:100%;height:100%;object-fit:contain}
+.collection-alt-tabs{display:flex;gap:8px;margin:18px 0 14px;padding:5px;border:1px solid rgba(255,255,255,.07);border-radius:999px;background:#171922}
+.collection-alt-tabs button{min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:9px;flex:1;padding:8px 14px;border:1px solid transparent;border-radius:999px;color:#c7c9d1;font:600 13px "Oswald",sans-serif}
+.collection-alt-tabs button[aria-selected="true"]{background:#7df33b;color:#0b1008;font-weight:800;box-shadow:0 0 22px rgba(125,243,59,.14)}
+.collection-alt-tabs button b{min-width:21px;padding:2px 6px;border-radius:999px;background:rgba(0,0,0,.15);font-size:11px}
+.collection-alt-tools{display:flex;gap:10px;align-items:center;margin:0 0 24px}
+.collection-alt-search{min-width:0;min-height:54px;display:flex;align-items:center;gap:12px;flex:1;margin:0;padding:0 16px;border:1px solid #444751;border-radius:999px;background:#242630;color:#e6e8ed;box-shadow:inset 0 1px 3px rgba(255,255,255,.04)}
+.collection-alt-search>svg{flex:0 0 auto;color:#e6e8ed}
+.collection-alt-search input{width:100%;min-width:0;padding:0;border:0;border-radius:0;background:transparent;color:#fff;font:500 15px "Oswald",sans-serif;box-shadow:none}
+.collection-alt-search input:focus{border:0;outline:0}
+.collection-alt-search input::placeholder{color:#a7aab4}
+.collection-alt-search button{display:grid;place-items:center;color:#c7c9d0}
+.collection-alt-filter{min-height:52px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 18px;border:1px solid rgba(255,255,255,.08);border-radius:999px;background:#20222c;color:#e5e6eb;font:600 13px "Oswald",sans-serif;white-space:nowrap}
+.collection-alt-filter.is-active{border-color:rgba(125,243,59,.55);color:#9af66b}
+.collection-alt-filter i{width:7px;height:7px;border-radius:50%;background:#7df33b}
+.collection-alt-results-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:0 0 14px}
+.collection-alt-results-head h2{margin:5px 0 0;font:700 27px "Oswald",sans-serif}
+.collection-alt-results-head>span{padding-bottom:4px;color:#9da1ad;font-size:11px}
+.collection-alt-active-filters{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:-3px 0 15px}
+.collection-alt-active-filters>span{color:#999eaa;font-size:10px;text-transform:uppercase;letter-spacing:1px}
+.collection-alt-active-filters button{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid rgba(125,243,59,.25);border-radius:999px;background:rgba(125,243,59,.07);color:#b4f78e;font-size:11px}
+.collection-alt-active-filters button.collection-alt-clear{border-color:transparent;background:transparent;color:#a7aab4;text-decoration:underline}
+.collection-alt-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.collection-alt-card{min-width:0;overflow:hidden;position:relative;display:flex;flex-direction:column;text-align:left;padding:0;border:1px solid rgba(255,255,255,.07);border-radius:16px;background:linear-gradient(145deg,#22242e,#151720);color:#fff;cursor:pointer;transition:transform .2s,border-color .2s,box-shadow .2s}
+.collection-alt-card:hover{transform:translateY(-3px);border-color:rgba(125,243,59,.58);box-shadow:0 12px 30px rgba(0,0,0,.24)}
+.collection-alt-card-art{height:190px;position:relative;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 70%,rgba(125,243,59,.12),transparent 60%),linear-gradient(150deg,#292c37,#171922)}
+.collection-alt-card-art>img,.collection-alt-card-art picture,.collection-alt-card-art .photo-wiki{max-width:100%;max-height:100%;object-fit:contain}
+.collection-alt-card-art .collection-alt-badge{position:absolute;right:10px;top:10px;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 9px;border:1px solid rgba(125,243,59,.65);border-radius:999px;background:rgba(13,20,12,.88);color:#9af66b;font:700 10px "Oswald",sans-serif}
+.collection-alt-card-arrow{position:absolute;right:10px;bottom:10px;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:rgba(8,10,14,.72);color:#f3f5f8}
+.collection-alt-card-info{min-height:88px;display:flex;flex-direction:column;gap:4px;padding:11px 13px 13px}
+.collection-alt-card-info strong{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;font:700 16px/1.18 "Oswald",sans-serif}
+.collection-alt-card-info>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#c5c7ce;font:400 12px "Oswald",sans-serif}
+.collection-alt-card-info small{margin-top:3px;color:#9da1ad;font-size:10px}
+.collection-alt-empty{min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;margin:0;padding:26px 18px;border:1px dashed #414451;border-radius:16px;background:#171922;color:#b9bdc7;text-align:center;font-size:13px}
+.collection-alt-empty svg{color:#7df33b}
+@media(max-width:1000px){.collection-alt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.collection-alt-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.collection-alt-card-art{height:165px}.collection-alt-hero{min-height:190px}.collection-alt-hero-mark{right:3%;width:112px;height:112px}}
+@media(max-width:520px){.collection-alt{padding-top:2px}.collection-alt:before{inset:-12px -18px 0}.collection-alt-hero{min-height:175px;padding:22px 18px;border-radius:15px}.collection-alt-hero-copy{max-width:76%}.collection-alt-hero h1{font-size:42px}.collection-alt-hero p{font-size:12px}.collection-alt-hero-mark{right:-2%;width:105px;height:105px;opacity:.16}.collection-alt-total{margin-top:15px}.collection-alt-total strong{font-size:26px}.collection-alt-tabs{margin:13px 0 11px}.collection-alt-tabs button{min-height:39px;padding:7px 8px;font-size:11px}.collection-alt-tools{gap:7px;margin-bottom:20px}.collection-alt-search{min-height:49px;gap:9px;padding:0 12px}.collection-alt-search input{font-size:13px}.collection-alt-filter{min-height:48px;padding:0 13px;font-size:12px}.collection-alt-results-head h2{font-size:23px}.collection-alt-card{border-radius:13px}.collection-alt-card-art{height:145px}.collection-alt-card-info{min-height:78px;padding:9px 10px 11px}.collection-alt-card-info strong{font-size:14px}.collection-alt-card-info>span{font-size:10px}.collection-alt-card-info small{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.collection-alt-card{transition:none}}
+
+/* Les photos sont chargées à la demande par PhotoWiki : garder la canette entière dans sa carte. */
+.collection-alt-card-art .photo-wiki{width:100%;height:100%;display:grid;place-items:center;padding:12px}
+.collection-alt-card-art .photo-wiki img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 14px 12px rgba(0,0,0,.5))}
+.collection-alt-card-art .photo-wiki .ph-vide{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#8e949f}
+
+/* En-tête minimal : souhaits, recherche et filtres */
+.collection-alt-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:2px 0 22px;padding:4px 2px}
+.collection-alt-heading h1{margin:5px 0 3px;font:700 clamp(30px,4vw,42px)/1 "Oswald",sans-serif;letter-spacing:-.4px}
+.collection-alt-heading h1 em{font-style:normal;color:#7df33b}
+.collection-alt-heading p{margin:6px 0 0;color:#aeb2bc;font:400 12px "Oswald",sans-serif}
+.collection-alt-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.collection-alt-actions button{position:relative;width:42px;height:42px;display:grid;place-items:center;border:0;border-radius:0;background:transparent;color:#e5e8ed;transition:color .15s}
+.collection-alt-actions button.is-active{color:#a5ef22}
+.collection-alt-actions button.is-active svg{fill:currentColor}
+@media(hover:hover){.collection-alt-actions button:hover:not(.is-active){color:#a5ef22}}
+.collection-alt-actions button>i{position:absolute;right:-4px;top:-5px;min-width:16px;height:16px;padding:0 4px;display:grid;place-items:center;border-radius:20px;background:#7df33b;color:#10150c;font:700 9px "Oswald",sans-serif}
+.collection-alt-tools{margin:12px 0 20px;animation:collection-search-in .16s ease-out}
+@keyframes collection-search-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+.collection-alt-results-head{margin-top:0}
+@media(max-width:520px){.collection-alt-heading{margin:0 0 18px}.collection-alt-heading h1{font-size:34px}.collection-alt-heading p{font-size:11px}.collection-alt-actions{gap:6px}.collection-alt-actions button{width:38px;height:38px}.collection-alt-tools{margin-bottom:17px}}
+
+
+/* Mode visiteur : fiche Wiki consultable, toutes les actions de compte restent masquées. */
+.fiche-lecture-seule button:not(.fermer),
+.fiche-lecture-seule input,
+.fiche-lecture-seule textarea,
+.fiche-lecture-seule select {
+  display: none !important;
+}
+
+
+/* En-tête collection — inspiration Wiki Monster */
+.collection-alt-hero{height:218px;min-height:218px;align-items:flex-start;padding:30px clamp(20px,4vw,42px);border-radius:20px;background:radial-gradient(ellipse at 82% 55%,rgba(125,243,59,.22),transparent 38%),linear-gradient(112deg,#151923 0%,#10151a 58%,#14200f 100%)}
+.collection-alt-hero-copy{max-width:72%}
+.collection-alt-hero h1{font-size:clamp(38px,5vw,58px);letter-spacing:-.8px}
+.collection-alt-hero h1 em{color:#a5ef22}
+.collection-alt-hero p{max-width:430px;color:#d4d8d1;font-size:15px}
+.collection-alt-total{align-items:baseline;gap:12px;margin-top:18px}
+.collection-alt-total strong{font-size:32px;color:#a5ef22}
+.collection-alt-total span{display:inline-block;max-width:none;white-space:nowrap;line-height:1;font-size:9px;letter-spacing:.9px;align-self:baseline}
+.collection-alt-hero-mark{right:7%;width:155px;height:155px;opacity:.16}
+.collection-alt-actions{position:absolute;z-index:2;right:18px;top:16px;gap:7px}
+.collection-alt-actions button{width:39px;height:39px;background:transparent;backdrop-filter:none}
+.collection-alt-quick-filters{display:flex;gap:9px;overflow-x:auto;overscroll-behavior-x:contain;margin:16px 0 18px;padding:2px 1px 5px;scrollbar-width:none}
+.collection-alt-quick-filters::-webkit-scrollbar{display:none}
+.collection-alt-quick-filters button{flex:0 0 auto;min-height:40px;padding:8px 17px;border:1px solid rgba(255,255,255,.08);border-radius:999px;background:#1b1e27;color:#e5e8ed;font:600 13px "Oswald",sans-serif;white-space:nowrap}
+.collection-alt-quick-filters button.is-active{border-color:#a5ef22;background:#a5ef22;color:#10150a;box-shadow:0 0 20px rgba(165,239,34,.16)}
+.collection-alt-results-head h2{font-size:27px}
+@media(max-width:700px){
+  .collection-alt-hero{height:204px;min-height:204px;padding:27px 20px;border-radius:17px}
+  .collection-alt-hero-copy{max-width:78%}
+  .collection-alt-hero h1{font-size:43px}
+  .collection-alt-hero p{font-size:13px;max-width:280px}
+  .collection-alt-hero-mark{right:2%;width:125px;height:125px}
+  .collection-alt-actions{right:12px;top:12px}
+  .collection-alt-actions button{width:35px;height:35px}
+  .collection-alt-quick-filters{gap:7px;margin:13px 0 16px}
+  .collection-alt-quick-filters button{min-height:38px;padding:7px 14px;font-size:12px}
+}
+@media(max-width:520px){
+  .collection-alt-hero{height:190px;min-height:190px;padding:25px 16px}
+  .collection-alt-hero-copy{max-width:82%}
+  .collection-alt-hero h1{font-size:39px}
+  .collection-alt-total{margin-top:14px}
+  .collection-alt-total strong{font-size:28px}
+  .collection-alt-hero-mark{right:-2%;width:110px;height:110px;opacity:.13}
+  .collection-alt-actions{right:9px;top:9px;gap:5px}
+  .collection-alt-actions button{width:32px;height:32px}
+}
+
+
+/* Alignement commun et stable du compteur sur Wiki et Collection. */
+.collection-alt-total{
+  display:grid;
+  grid-template-columns:max-content max-content;
+  align-items:center;
+  justify-content:start;
+  column-gap:12px;
+}
+.collection-alt-total strong{display:block;line-height:1}
+.collection-alt-total span{display:block;align-self:center;line-height:1.15;white-space:nowrap}
+
+/* Wiki : galerie compacte inspirée de l'aperçu Collection. Le bandeau supérieur reste indépendant. */
+.wiki-categorie{margin:0 0 25px}
+.wiki-categorie>h2{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin:0 0 10px;
+  color:#f5f6fa;
+  font:700 17px/1.1 "Oswald",sans-serif;
+  letter-spacing:.045em;
+  text-transform:uppercase;
+}
+.wiki-categorie-compteur{
+  flex:none;
+  color:#9da1ad;
+  font:600 14px/1 "Oswald",sans-serif;
+  letter-spacing:0;
+}
+.wiki-categorie-canettes{
+  display:grid;
+  grid-template-columns:repeat(8,minmax(0,1fr));
+  align-items:end;
+  column-gap:4px;
+  row-gap:7px;
+}
+.wiki-canette{
+  min-width:0;
+  height:112px;
+  display:grid;
+  place-items:center;
+  padding:2px 0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  cursor:pointer;
+  transition:transform .18s ease,filter .18s ease;
+}
+.wiki-canette .photo-wiki{
+  width:100%;
+  height:100%;
+  display:grid;
+  place-items:center;
+  padding:0;
+  background:transparent;
+}
+.wiki-canette .photo-wiki img{
+  display:block;
+  width:100%;
+  height:100%;
+  max-width:100%;
+  max-height:100%;
+  object-fit:contain;
+  filter:drop-shadow(0 7px 6px rgba(0,0,0,.55));
+}
+.wiki-canette .photo-wiki .ph-vide{visibility:hidden}
+.wiki-canette .canette-simulee{
+  width:clamp(23px,74%,48px);
+  height:91%;
+  max-height:none;
+  transform:perspective(500px) rotateY(-7deg);
+}
+@media(hover:hover){
+  .wiki-canette:hover{transform:translateY(-3px);filter:drop-shadow(0 6px 8px rgba(125,243,59,.12))}
+}
+@media(max-width:700px){
+  .wiki-categorie{margin-bottom:23px}
+  .wiki-categorie>h2{font-size:16px;margin-bottom:9px}
+  .wiki-categorie-canettes{grid-template-columns:repeat(8,minmax(0,1fr));column-gap:3px;row-gap:5px}
+  .wiki-canette{height:104px}
+}
+@media(max-width:390px){
+  .wiki-categorie>h2{font-size:15px}
+  .wiki-canette{height:96px}
+  .wiki-canette .canette-simulee{width:clamp(21px,76%,42px)}
+}
+
+
+/* Canettes illustrées du Wiki : rendu de secours tant qu'aucune photo réelle n'est disponible. */
+.wiki-canette .photo-wiki{overflow:visible}
+.canette-simulee{--canette-accent:#a5ef22;position:relative;width:clamp(54px,72%,104px);height:94%;max-height:178px;display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 13px 10px rgba(0,0,0,.52));transform:perspective(500px) rotateY(-7deg)}
+.canette-simulee-couvercle{z-index:2;width:72%;height:7px;margin-bottom:-1px;border:1px solid #aeb3b7;border-radius:50% 50% 2px 2px;background:linear-gradient(90deg,#555b60,#e4e8e9 28%,#777e83 55%,#e0e3e4 80%,#50565a)}
+.canette-simulee-corps{position:relative;flex:1;width:100%;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:12px 5px 9px;border:1px solid rgba(255,255,255,.36);border-radius:13px 13px 11px 11px;background:radial-gradient(ellipse at 25% 20%,rgba(255,255,255,.34),transparent 25%),linear-gradient(90deg,#17191c 0%,#565b60 9%,#17191d 22%,#080a0c 72%,#41464a 91%,#111316 100%);box-shadow:inset 4px 0 7px rgba(255,255,255,.12),inset -5px 0 8px rgba(0,0,0,.65)}
+.canette-simulee-corps:before{content:"";position:absolute;inset:0;background:linear-gradient(160deg,transparent 35%,color-mix(in srgb,var(--canette-accent) 24%,transparent) 58%,transparent 78%);pointer-events:none}
+.canette-simulee-marque,.canette-simulee-griffe,.canette-simulee-nom,.canette-simulee-gamme{position:relative;z-index:1;text-align:center}
+.canette-simulee-marque{color:#f3f5f2;font:800 clamp(6px,1vw,9px)/1 "Oswald",sans-serif;letter-spacing:1px}
+.canette-simulee-griffe{color:var(--canette-accent);font:900 clamp(34px,5vw,55px)/.95 "Oswald",sans-serif;text-shadow:0 0 13px color-mix(in srgb,var(--canette-accent) 45%,transparent);transform:scaleX(.82)}
+.canette-simulee-nom{max-width:100%;overflow:hidden;color:#fff;font:700 clamp(7px,1vw,10px)/1.1 "Oswald",sans-serif;text-overflow:ellipsis;white-space:nowrap}
+.canette-simulee-gamme{color:var(--canette-accent);font:700 clamp(6px,.9vw,8px)/1 "Oswald",sans-serif;letter-spacing:1px;text-transform:uppercase}
+.canette-simulee-base{width:72%;height:6px;margin-top:-1px;border:1px solid #aeb3b7;border-radius:0 0 50% 50%;background:linear-gradient(90deg,#53595d,#d7dcde 30%,#6b7175 65%,#e0e4e5 85%,#4c5256)}
+.canette-ultra{--canette-accent:#a5ef22}.canette-rehab{--canette-accent:#f0d44c}.canette-java{--canette-accent:#bd8a55}.canette-juice{--canette-accent:#ff8a36}.canette-reserve{--canette-accent:#d5b16a}.canette-nitro{--canette-accent:#8cb7ff}.canette-original{--canette-accent:#a5ef22}
+@media(max-width:700px){.canette-simulee{width:72%;max-height:146px}}
+
+
+/* Wiki — galerie de canettes détourées, 8 par rangée comme la référence. */
+.wiki-categorie{margin:0 0 16px}
+.wiki-categorie>h2{margin-bottom:5px}
+.wiki-categorie-canettes{
+  grid-template-columns:repeat(8,minmax(0,1fr));
+  column-gap:2px;
+  row-gap:0;
+  align-items:end;
+}
+.wiki-canette{
+  width:100%;
+  height:clamp(104px,25vw,176px);
+  padding:0;
+  overflow:visible;
+  background:transparent;
+}
+.wiki-canette .photo-wiki{
+  width:100%;
+  height:100%;
+  padding:0;
+  overflow:visible;
+  background:transparent;
+}
+.wiki-canette .photo-wiki img{
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  object-position:center bottom;
+  background:transparent;
+  filter:drop-shadow(0 5px 4px rgba(0,0,0,.42));
+}
+.wiki-canette .canette-simulee{
+  width:74%;
+  height:94%;
+  max-height:none;
+}
+@media(max-width:700px){
+  .wiki-categorie{margin-bottom:14px}
+  .wiki-categorie>h2{margin-bottom:4px}
+  .wiki-categorie-canettes{grid-template-columns:repeat(8,minmax(0,1fr));column-gap:1px;row-gap:0}
+  .wiki-canette{height:clamp(100px,26vw,142px)}
+}
+@media(max-width:390px){
+  .wiki-canette{height:clamp(96px,26vw,126px)}
+}
+
+
+/* Wiki — titres de catégories Monster plus discrets, avec respiration avant les canettes. */
+.wiki-categorie>h2{
+  margin-bottom:12px;
+  color:#a5ef22;
+  font-size:15px;
+}
+.wiki-categorie-compteur{color:#9da1ad}
+@media(max-width:700px){
+  .wiki-categorie>h2{margin-bottom:11px;font-size:14px}
+}
+
+
+/* Proposition de canette — formulaire éditorial, compact et adapté au mobile. */
+.verdict.proposition-canette{
+  position:fixed;inset:0;display:block;overflow-x:hidden;overflow-y:auto;
+  height:100dvh;min-height:0;padding:0;
+  background:radial-gradient(ellipse at 50% 0%,rgba(125,243,59,.10),transparent 34%),#101116;
+  -webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;touch-action:pan-y;
+}
+.verdict.proposition-canette .fermer{position:fixed;z-index:5;top:calc(12px + env(safe-area-inset-top));right:14px;width:40px;height:40px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:#20222b;color:#f5f6fa}
+.proposition-canette-scroll{width:100%;max-width:620px;margin:0 auto;padding:calc(24px + env(safe-area-inset-top)) 18px calc(34px + env(safe-area-inset-bottom))}
+.proposition-hero{position:relative;padding:26px 4px 23px;border-bottom:1px solid rgba(255,255,255,.08)}
+.proposition-kicker{color:#a5ef22;font:600 10px var(--display);letter-spacing:.18em}
+.proposition-hero h2{max-width:420px;margin:12px 0 8px;color:#f5f6fa;font:700 clamp(34px,9vw,48px)/.98 var(--display);letter-spacing:-.02em;text-transform:uppercase}
+.proposition-hero h2 em{color:#a5ef22;font-style:normal}
+.proposition-hero>p{max-width:330px;margin:0;color:#aeb3bd;font-size:13px;line-height:1.5}
+.proposition-etapes{display:flex;align-items:center;gap:8px;margin-top:22px}
+.proposition-etapes span{display:grid;place-items:center;width:25px;height:25px;border:1px solid rgba(165,239,34,.5);border-radius:50%;color:#c7ff83;font:600 11px var(--display)}
+.proposition-etapes i{width:35px;height:1px;background:rgba(165,239,34,.35)}
+.proposition-etapes small{margin-left:4px;color:#747b88;font:500 9px var(--display);letter-spacing:.12em}
+.proposition-section{margin-top:22px;padding:17px 15px 18px;border:1px solid rgba(255,255,255,.07);border-radius:17px;background:linear-gradient(145deg,#20222b,#171820)}
+.proposition-section-titre{display:flex;align-items:center;gap:11px;margin-bottom:17px}
+.proposition-section-titre>span{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border:1px solid rgba(165,239,34,.3);border-radius:10px;background:rgba(165,239,34,.08);color:#a5ef22;font:600 13px var(--display)}
+.proposition-section-titre h3{margin:0;color:#f5f6fa;font:600 18px var(--display)}
+.proposition-section-titre p{margin:2px 0 0;color:#858b97;font-size:11px}
+.proposition-champ{display:grid;gap:7px;min-width:0;margin-top:14px}
+.proposition-section-titre+.proposition-champ{margin-top:0}
+.proposition-champ label{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#e8eaf0;font:500 13px var(--display)}
+.proposition-champ label b{color:#a5ef22}
+.proposition-champ label span{color:#858b97;font:500 9px var(--display);letter-spacing:.1em}
+.proposition-champ input:not([type=file]),.proposition-champ select{
+  box-sizing:border-box;width:100%;min-width:0;min-height:48px;padding:0 13px;border:1px solid rgba(255,255,255,.10);border-radius:11px;
+  outline:none;background:#11131a;color:#f5f6fa;font:400 14px var(--display);color-scheme:dark
+}
+.proposition-champ input:focus,.proposition-champ select:focus{border-color:rgba(165,239,34,.7);box-shadow:0 0 0 3px rgba(165,239,34,.08)}
+.proposition-champ input::placeholder{color:#68707d}
+.proposition-champ>small{color:#858b97;font-size:10px}
+.proposition-grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px}
+.proposition-grille .proposition-champ{margin-top:0}
+.proposition-grille .proposition-large{grid-column:1/-1}
+.proposition-photo{display:flex;align-items:center;gap:12px;min-height:76px;padding:10px 12px;border:1px dashed rgba(165,239,34,.34);border-radius:13px;background:rgba(165,239,34,.035);cursor:pointer}
+.proposition-photo>img{width:54px;height:54px;flex:0 0 54px;border-radius:9px;object-fit:cover}
+.proposition-photo-icone{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:12px;background:rgba(165,239,34,.10);color:#a5ef22}
+.proposition-photo-texte{display:grid;gap:4px;flex:1;min-width:0}
+.proposition-photo-texte b{color:#f5f6fa;font:600 14px var(--display)}
+.proposition-photo-texte small{color:#9298a4;font-size:11px}
+.proposition-photo-action{color:#a5ef22;font:600 9px var(--display);letter-spacing:.1em}
+.proposition-photo input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.proposition-note{display:flex;align-items:flex-start;gap:9px;margin:18px 2px 14px;color:#aeb3bd;font-size:11px;line-height:1.45}
+.proposition-note svg{flex:none;color:#a5ef22}
+.proposition-actions{display:grid;gap:9px;margin-top:18px}
+.proposition-actions .btn{min-height:50px;border-radius:12px;font:600 14px var(--display)}
+.proposition-actions .actions-principal{box-shadow:0 8px 24px rgba(165,239,34,.16)}
+.proposition-succes{display:grid;justify-items:center;gap:12px;padding:48px 20px;text-align:center}
+.proposition-succes-icone{display:grid;place-items:center;width:72px;height:72px;border:1px solid rgba(165,239,34,.35);border-radius:22px;background:rgba(165,239,34,.09);color:#a5ef22}
+.proposition-succes h3{margin:0;color:#f5f6fa;font:600 26px var(--display)}
+.proposition-succes p{max-width:300px;margin:0 0 10px;color:#aeb3bd;font-size:13px;line-height:1.5}
+.proposition-succes .btn{width:100%;min-height:48px}
+@media(max-width:390px){.proposition-canette-scroll{padding-left:13px;padding-right:13px}.proposition-section{padding:15px 12px}.proposition-grille{column-gap:9px}}
+
+
+/* Proposition — reprendre exactement le bandeau du Wiki / Catalogue, adapté à la largeur du formulaire. */
+.verdict.proposition-canette .proposition-hero{
+  min-height:178px;
+  margin:0 0 22px;
+  padding:24px 20px;
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:16px;
+  background:radial-gradient(ellipse at 82% 45%,rgba(88,166,45,.26),transparent 42%),linear-gradient(110deg,#151923 0%,#111710 70%,#111b0e 100%);
+}
+.verdict.proposition-canette .proposition-hero h1{
+  max-width:390px;
+  margin:0 0 8px;
+  font:800 clamp(34px,8vw,46px)/.98 "Oswald",sans-serif;
+  letter-spacing:-.7px;
+}
+.verdict.proposition-canette .proposition-hero p{max-width:290px;font:500 13px/1.5 "Oswald",sans-serif}
+.verdict.proposition-canette .proposition-hero .collection-alt-total{margin-top:16px}
+.verdict.proposition-canette .proposition-hero .collection-alt-total strong{font-size:25px}
+.verdict.proposition-canette .proposition-hero .collection-alt-hero-mark{right:2%;width:112px;height:112px}
+@media(max-width:520px){
+  .verdict.proposition-canette .proposition-hero{min-height:164px;padding:22px 16px}
+  .verdict.proposition-canette .proposition-hero h1{font-size:37px}
+  .verdict.proposition-canette .proposition-hero .collection-alt-hero-mark{right:-3%;width:100px;height:100px}
+}
+
+
+/* Ma collection — vignettes 1:1,25, trois canettes par rangée. */
+.collection-alt-card{
+  display:block;
+  overflow:hidden;
+  padding:0;
+  border:0;
+  border-radius:4px;
+  background:transparent;
+  box-shadow:none;
+}
+.collection-alt-card-art{
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:1 / 1.25;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.10);
+  border-radius:4px;
+  background:radial-gradient(ellipse at 50% 70%,rgba(125,243,59,.10),transparent 62%),linear-gradient(145deg,#22242e,#151720);
+}
+.collection-alt-card-art .photo-wiki{
+  box-sizing:border-box;
+  width:100%;
+  height:100%;
+  display:grid;
+  place-items:center;
+  padding:0;
+  overflow:hidden;
+  border-radius:3px;
+  background:transparent;
+}
+.collection-alt-card-art .photo-wiki img{
+  display:block;
+  width:100%;
+  height:100%;
+  max-width:100%;
+  max-height:100%;
+  object-fit:cover;
+  border-radius:3px;
+}
+.collection-alt-card-art .photo-wiki .ph-vide{
+  width:100%;
+  height:100%;
+  border-radius:3px;
+}
+.collection-alt-card-info,
+.collection-alt-badge,
+.collection-alt-card-arrow{display:none !important}
+@media(hover:hover){
+  .collection-alt-card:hover{
+    transform:translateY(-2px);
+    border:0;
+    box-shadow:0 8px 20px rgba(0,0,0,.24);
+  }
+  .collection-alt-card:hover .collection-alt-card-art{
+    border-color:rgba(125,243,59,.45);
+  }
+}
+
+/* Ma collection — trois canettes par ligne, sur mobile comme sur grand écran. */
+.collection-alt-grid{
+  grid-template-columns:repeat(3,minmax(0,1fr));
+}
+@media(max-width:700px){
+  .collection-alt-grid{
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:8px;
+  }
+}

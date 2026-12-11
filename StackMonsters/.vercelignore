@@ -1,0 +1,34 @@
+# Fichiers exclus de l'envoi à Vercel (0.7.3, I-19). Ni le build (Vite) ni la fonction api/index.py ne les lisent.
+# NE JAMAIS exclure : CHANGELOG.md (importé au build par src/nouveautes.ts, « ?raw »), convert.py et package.json
+# (lus par api/index.py, voir « includeFiles » de vercel.json), requirements.txt, .python-version, public/, src/, api/,
+# index.html, maintenance.html, vite.config.ts, tsconfig.json, pnpm-lock.yaml.
+# Validation : Preview Ready, page Nouveautés affichée, taille de « λ api/index » (vercel inspect).
+
+# Secrets locaux
+vercel.env
+.env*
+.venv/
+
+# Tests, outillage et documentation
+/e2e/
+/tests/
+/scripts/*
+!/scripts/generate-seo-pages.mjs
+/docs/
+/.github/
+/.githooks/
+/playwright.config.ts
+/tsconfig.e2e.json
+/e2e-results/
+/test-results/
+/requirements-dev.txt
+/dev.sh
+/AGENTS.md
+/README.md
+/ROADMAP.md
+/PROJECT-BOARD.md
+__pycache__/
+
+# Restes locaux de Capacitor (non suivis, 31 Mo) : utile pour un « vercel deploy » lancé depuis le dossier
+/android/
+/ios/

@@ -1,0 +1,66 @@
+{
+  "_avertissement": "FICHIER RECONSTITUÉ PAR L'ANALYSE : l'original était absent du zip. Remplacer toutes les valeurs « À COMPLÉTER » par les vraies informations légales avant toute mise en production.",
+  "site": {
+    "url": "https://stackmonsters.fr",
+    "contactEmail": "contact@stackmonsters.fr"
+  },
+  "legalNotice": {
+    "publisher": {
+      "name": "À COMPLÉTER (nom de l’éditeur)",
+      "capacity": "À COMPLÉTER (qualité : particulier, association…)",
+      "publicationDirector": "À COMPLÉTER",
+      "postalAddress": "",
+      "email": "contact@stackmonsters.fr"
+    },
+    "hosting": {
+      "name": "Vercel Inc.",
+      "postalAddress": "440 N Barranca Ave #4133, Covina, CA 91723, États-Unis"
+    },
+    "independence": "À COMPLÉTER : mention d’indépendance vis-à-vis de la marque Monster Energy."
+  },
+  "privacy": {
+    "lastUpdated": "À COMPLÉTER",
+    "sections": [
+      {
+        "title": "Politique de confidentialité",
+        "paragraphs": [
+          "À COMPLÉTER : texte de la politique de confidentialité ({{responsable}}, contact : contact@stackmonsters.fr)."
+        ]
+      }
+    ]
+  },
+  "seo": {
+    "pages": [
+      {
+        "path": "/",
+        "title": "StackMonsters — collectionne les canettes qui te ressemblent",
+        "description": "Découvre StackMonsters, l’espace des collectionneurs de canettes : identifie tes trouvailles, organise ta collection et explore le catalogue.",
+        "ogDescription": "Identifie tes trouvailles, organise ta collection et explore le catalogue StackMonsters."
+      },
+      {
+        "path": "/top-des-canettes",
+        "title": "Top des canettes — StackMonsters",
+        "description": "À COMPLÉTER : description de la page Top des canettes.",
+        "ogDescription": "À COMPLÉTER"
+      },
+      {
+        "path": "/tier-list",
+        "title": "Tier list des canettes — StackMonsters",
+        "description": "À COMPLÉTER : description de la page Tier list.",
+        "ogDescription": "À COMPLÉTER"
+      },
+      {
+        "path": "/a-propos",
+        "title": "À propos — StackMonsters",
+        "description": "À COMPLÉTER : description de la page À propos.",
+        "ogDescription": "À COMPLÉTER"
+      },
+      {
+        "path": "/confidentialite",
+        "title": "Confidentialité et mentions légales — StackMonsters",
+        "description": "Informations de confidentialité et mentions légales de StackMonsters.",
+        "ogDescription": "Confidentialité et mentions légales."
+      }
+    ]
+  }
+}
