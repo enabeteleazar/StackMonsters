@@ -361,7 +361,6 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
       {fiche && (
         <FicheWiki
           fiche={fiche}
-          peutEditer={peutEditer}
           lectureSeule={visiteur}
           surFermeture={fermer}
           surNonAutorise={surNonAutorise}
@@ -370,11 +369,6 @@ function Wiki({ surNonAutorise, visiteur = false }: Props) {
             majLocales.current.set(eanOriginal, { numero: requeteEnCours.current, fiche: maj })
             setFiches((liste) => liste.map((f) => (f.ean === eanOriginal ? { ...f, ...maj } : f)))
             setOuverte(maj.ean)
-          }}
-          surSupprimee={(ean) => {
-            majLocales.current.set(ean, { numero: requeteEnCours.current, fiche: null })
-            setFiches((liste) => liste.filter((f) => f.ean !== ean))
-            fermer()
           }}
         />
       )}
