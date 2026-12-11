@@ -117,10 +117,9 @@ export default function FicheWiki({
               <p>{fiche.description?.trim() || 'Aucune description renseignée pour cette canette.'}</p>
             </section>
 
-            {/* Bloc Échanges : « Je la cherche » reste disponible pour toute fiche non possédée. */}
+            {/* Action de recherche et signalement, présentés comme les autres blocs de la fiche. */}
             {(!lectureSeule && !fiche.je_possede) && (
-              <div className="fiche-echanges" role="region" aria-label="Échanges">
-                <span className="etiquette">Échanges</span>
+              <section className="fiche-description fiche-recherche" role="region" aria-label="Recherche de cette canette">
                 <div className="fiche-echanges-ligne">
                   <button
                     className={`btn ${fiche.je_cherche ? 'btn-fantome' : 'btn-primaire'}`}
@@ -163,11 +162,11 @@ export default function FicheWiki({
                 {etatSignalement && (
                   <p className={etatSignalement.ok ? 'sous' : 'sous fiche-alerte'} role="status">{etatSignalement.texte}</p>
                 )}
-              </div>
+              </section>
             )}
 
             {(lectureSeule || fiche.partage_doubles === false || fiche.je_possede) && (
-              <div className="fiche-signaler fiche-signaler-seul">
+              <section className="fiche-description fiche-recherche fiche-signaler-seul" aria-label="Signalement">
                 <button
                   type="button"
                   className="fiche-signaler-rond"
@@ -190,7 +189,7 @@ export default function FicheWiki({
                   </div>
                 )}
                 {etatSignalement && <p className={etatSignalement.ok ? 'sous' : 'sous fiche-alerte'} role="status">{etatSignalement.texte}</p>}
-              </div>
+              </section>
             )}
       </div>
     </div>
