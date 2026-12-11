@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeft, Bell, ChevronRight, Cpu, Database, Eraser, Lock, Radio, Repeat2, ShieldCheck, Sparkles, UserCog, Trash2, UserRound, Users } from 'lucide-react'
 import { api, ErreurAPI, jeton, NonAutorise } from '../api'
 import { CONTACT, URL_ADMINISTRATION } from '../config'
@@ -203,7 +203,7 @@ export default function Settings({
     confidentialite: 'Confidentialité',
   }
 
-  const rubrique = (id: NonNullable<typeof categorieActive>, titre: string, description: string, icone: React.ReactNode, groupe: string) => (
+  const rubrique = (id: NonNullable<typeof categorieActive>, titre: string, description: string, icone: ReactNode, groupe: string) => (
     <button type="button" className="reglages-categorie" onClick={() => setCategorieActive(id)}>
       <span className="reglages-categorie-icone">{icone}</span>
       <span className="reglages-categorie-texte">
@@ -392,5 +392,4 @@ export default function Settings({
       </div>
     </section>
   )
-}
 }
