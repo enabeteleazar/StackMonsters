@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, AlertTriangle, Camera as CameraIcon, CheckCircle2, ImageOff, ImagePlus, Repeat2, SearchCheck, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, AlertTriangle, Camera as CameraIcon, CheckCircle2, ImageOff, Repeat2, SearchCheck, Sparkles, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import { CATEGORIES, categorieDuNom, libelleStatut, REGIONS, STATUTS_COLLECTION, varianteDuNom } from '../categories'
 import { ChampSaveur, ChampVariante, ChampVolume } from './ChampsFiche'
@@ -34,9 +34,7 @@ export default function Verdict(p: Props) {
   const [creation, setCreation] = useState(!p.existante)
   const [dejaPossedee, setDejaPossedee] = useState<string | null>(null)
   const [occupe, setOccupe] = useState(false)
-  const [erreurPhoto, setErreurPhoto] = useState<string | null>(null)
   const [eanAffiche, setEanAffiche] = useState(p.ean)
-  const photoInput = useRef<HTMLInputElement>(null)
 
   const connue = !creation && !!p.existante
   const titre = connue ? p.existante!.nom || 'Déjà dans la collection' : 'Nouvelle canette'
@@ -45,21 +43,6 @@ export default function Verdict(p: Props) {
     setOccupe(true)
     try {
       await action()
-    } finally {
-      setOccupe(false)
-    }
-  }
-
-  const remplacerPhoto = async (fichier: File) => {
-    setErreurPhoto(null)
-    setOccupe(true)
-    try {
-      const photo = await reduirePhoto(fichier)
-      await p.surEnregistrer({ ...p.existante!, photo })
-    } catch (erreur) {
-      setErreurPhoto(
-        erreur instanceof Error ? `Photo non modifiée : ${erreur.message}` : 'Photo non modifiée.',
-      )
     } finally {
       setOccupe(false)
     }
