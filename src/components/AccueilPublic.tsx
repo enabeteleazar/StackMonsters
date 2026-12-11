@@ -4,17 +4,15 @@ import PiedPublic from './PiedPublic'
 type Props = {
   surInscription: () => void
   surConnexion: () => void
-  surVisite: () => void
   serviceIndisponible: boolean
   /** Information à montrer en arrivant (m2 : confirmation de la demande de suppression). */
   information?: string | null
 }
 
-/** Page d'accueil des visiteurs sans session : accroche puis inscription. */
+/** Écran d'accès à l'application : inscription ou connexion obligatoire. */
 export default function AccueilPublic({
   surInscription,
   surConnexion,
-  surVisite,
   serviceIndisponible,
   information = null,
 }: Props) {
@@ -70,15 +68,8 @@ export default function AccueilPublic({
                 </button>
               </>
             )}
-            <button className="accueil-public-cta accueil-public-cta-secondaire app-public-secondary" onClick={surVisite}>
-              <span className="accueil-public-cta-separateur" aria-hidden="true" />
-              Continuer en visiteur
-              <ArrowRight size={22} />
-            </button>
             <p className="accueil-public-acces-note app-public-note">
-              {serviceIndisponible
-                ? 'La visite reste accessible pendant cette interruption.'
-                : 'Découvre StackMonsters sans créer de compte.'}
+Accès réservé aux membres de StackMonsters.
             </p>
           </div>
         </div>
