@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Bell, ChevronRight, Eraser, Lock, MessagesSquare, Repeat2, ShieldCheck, Sparkles, UserCog, Trash2, UserRound, Users } from 'lucide-react'
+import { ArrowLeft, Bell, ChevronRight, Cpu, Database, Eraser, Lock, Radio, Repeat2, ShieldCheck, Sparkles, UserCog, Trash2, UserRound, Users } from 'lucide-react'
 import { api, ErreurAPI, jeton, NonAutorise } from '../api'
 import { CONTACT, URL_ADMINISTRATION } from '../config'
 import { consentement, definirConsentement, EVENEMENT_CONSENTEMENT } from '../suivi'
@@ -7,6 +7,9 @@ import { activerNotifications, desactiverNotifications, notificationsActives, no
 import LienInstagram from './LienInstagram'
 import { oublierDonneesLocales } from '../notificationsVues'
 import { dateSuppression, dateSuppressionSiDemandee, DELAI_SUPPRESSION_JOURS } from '../suppression'
+
+// Le navigateur utilise BarcodeDetector lorsqu'il est disponible, sinon le lecteur ZXing.
+const moteurNatif = () => typeof window !== 'undefined' && 'BarcodeDetector' in window
 
 type Props = {
   emailUtilisateur: string
