@@ -92,7 +92,6 @@ export default function FicheWiki({
           <h2>{fiche.nom || 'Sans nom'}</h2>
           </div>
         </div>
-        <>
             {/* La saveur seule, puis toutes les autres informations réunies dans un seul bloc compact. */}
             <div className="fiche-infos">
               <dl>
@@ -194,8 +193,6 @@ export default function FicheWiki({
                 {etatSignalement && <p className={etatSignalement.ok ? 'sous' : 'sous fiche-alerte'} role="status">{etatSignalement.texte}</p>}
               </div>
             )}
-          </>
-        </>
       </div>
     </div>
   )
