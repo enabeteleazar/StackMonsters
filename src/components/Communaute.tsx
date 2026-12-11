@@ -27,28 +27,25 @@ function PhotoPublication({ publication }: { publication: PublicationCommunaute 
   return <div className="communaute-photo-attente">{erreur ? 'Photo indisponible — actualise le fil' : 'Chargement de la photo…'}</div>
 }
 
-function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, obtenirPhoto, surNonAutorise, visiteur = false }: {
+function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, obtenirPhoto, surNonAutorise }: {
   userId: number; ean: string; nom: string; pseudo: string; aimeInitial?: number;
-  obtenirPhoto: () => Promise<Blob>; surNonAutorise: () => void; visiteur?: boolean
+  obtenirPhoto: () => Promise<Blob>; surNonAutorise: () => void
 }) {
   const [aime, setAime] = useState(false)
   const [compte, setCompte] = useState(aimeInitial)
   const [envoi, setEnvoi] = useState(false)
   const [menuPartage, setMenuPartage] = useState(false)
   const [partageErreur, setPartageErreur] = useState('')
-  const [invitationConnexion, setInvitationConnexion] = useState(false)
 
   useEffect(() => {
-    if (visiteur) return
     let actif = true
     api.etatLikeCommunaute(userId, ean)
       .then((r) => { if (actif) setAime(r.aime) })
       .catch(() => {})
     return () => { actif = false }
-  }, [userId, ean, visiteur])
+  }, [userId, ean])
 
   const basculer = async () => {
-    if (visiteur) { setInvitationConnexion(true); return }
     if (envoi) return
     const aimeAvant = aime
     const compteAvant = compte
@@ -106,13 +103,6 @@ function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, obtenir
       <button type="button" className="communaute-action-partage" onClick={() => void partager()} aria-label="Partager cette photo">
         <Share2 size={20} />
       </button>
-      {invitationConnexion && (
-        <div className="communaute-like-invitation" role="status">
-          <span>Connecte-toi pour aimer cette photo.</span>
-          <button type="button" onClick={surNonAutorise}>Se connecter</button>
-          <button type="button" className="communaute-like-fermer" onClick={() => setInvitationConnexion(false)} aria-label="Fermer"><X size={16} /></button>
-        </div>
-      )}
       {menuPartage && (
         <div className="communaute-partage-fond" role="presentation" onClick={() => setMenuPartage(false)}>
           <section className="communaute-partage-menu" role="dialog" aria-modal="true" aria-label="Partager cette publication" onClick={(e) => e.stopPropagation()}>
@@ -131,26 +121,21 @@ function ActionsPublication({ userId, ean, nom, pseudo, aimeInitial = 0, obtenir
   )
 }
 
-type Props = { surNonAutorise: () => void; visiteur?: boolean }
+type Props = { surNonAutorise: () => void }
 
-const PUBLICATIONS_DEMO = [
-  { id: 'demo-1', avatar: 'L', pseudo: 'LimeCollector', nom: 'Original', date: '2026-12-08T18:42:00.000Z', photo: '/images/original.jpeg' },
-  { id: 'demo-2', avatar: 'M', pseudo: 'MonsterAddict', nom: 'Mango Loco', date: '2026-12-07T14:16:00.000Z', photo: '/images/mango_loco.jpeg' },
-]
-
-function EntetePublication({ pseudo, date, nom, demo = false }: { pseudo: string; date: string; nom: string; demo?: boolean }) {
+function EntetePublication({ pseudo, date, nom }: { pseudo: string; date: string; nom: string }) {
   return (
     <div className="communaute-publication-meta">
       <div className="communaute-publication-ligne">
         <b className="communaute-auteur">{pseudo}</b>
-        <time dateTime={date}>{new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', ...(demo ? {} : { year: 'numeric' }), hour: '2-digit', minute: '2-digit' }).format(new Date(date))}</time>
+        <time dateTime={date}>{new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(date))}</time>
       </div>
       <strong className="communaute-publication-nom">{nom}</strong>
     </div>
   )
 }
 
-export default function Communaute({ surNonAutorise, visiteur = false }: Props) {
+export default function Communaute({ surNonAutorise }: Props) {
   const [publications, setPublications] = useState<PublicationCommunaute[]>([])
   const [chargement, setChargement] = useState(true)
   const [erreur, setErreur] = useState(false)
@@ -160,7 +145,6 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
   const [chargementNotifications, setChargementNotifications] = useState(false)
   const [marquage, setMarquage] = useState(false)
   const chargerNotifications = useCallback(async () => {
-    if (visiteur) return
     setChargementNotifications(true)
     try {
       const r = await api.notificationsCommunaute()
@@ -171,7 +155,7 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
     } finally {
       setChargementNotifications(false)
     }
-  }, [surNonAutorise, visiteur])
+  }, [surNonAutorise])
   const toutMarquerCommeLu = async () => {
     if (marquage || nonLues === 0) return
     setMarquage(true)
@@ -198,7 +182,6 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
     }
   }, [surNonAutorise])
   useEffect(() => {
-    if (visiteur) return
     const actualiser = () => { void charger() }
     window.addEventListener('stackmonsters:communaute-refresh', actualiser)
     void charger()
@@ -211,7 +194,7 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
       window.clearInterval(intervalle)
       document.removeEventListener('visibilitychange', retourVisible)
     }
-  }, [charger, chargerNotifications, visiteur])
+  }, [charger, chargerNotifications])
 
   return (
     <section className="communaute-page">
@@ -220,7 +203,7 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
           <h1>La <b>communauté.</b></h1>
           <p>Les dernières canettes partagées par les collectionneurs.</p>
         </div>
-        {!visiteur && (
+        {(
           <div className="communaute-entete-actions">
             <button
               type="button"
@@ -239,7 +222,7 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
         )}
       </div>
 
-      {!visiteur && panneauNotifications && (
+      {panneauNotifications && (
         <aside className="communaute-notifications" aria-label="Notifications">
           <div className="communaute-notifications-entete">
             <div><strong>Notifications</strong><span>{nonLues ? nonLues + ' non lue(s)' : 'Tout est à jour'}</span></div>
@@ -265,30 +248,17 @@ export default function Communaute({ surNonAutorise, visiteur = false }: Props) 
         </aside>
       )}
 
-      {!visiteur && chargement && publications.length === 0 && <p className="communaute-message">Chargement du fil…</p>}
-      {!visiteur && erreur && <div className="communaute-message"><p>Impossible de charger le fil.</p><button onClick={() => void charger()}>Réessayer</button></div>}
-      {!visiteur && !chargement && !erreur && publications.length === 0 && (
+      {chargement && publications.length === 0 && <p className="communaute-message">Chargement du fil…</p>}
+      {erreur && <div className="communaute-message"><p>Impossible de charger le fil.</p><button onClick={() => void charger()}>Réessayer</button></div>}
+      {!chargement && !erreur && publications.length === 0 && (
         <div className="communaute-vide">
           <span><Users size={30} /></span>
           <h2>Le fil commence ici.</h2>
           <p>Aucune photo n’a encore été partagée. Ajoute une photo à une canette de ta collection pour alimenter le fil.</p>
         </div>
       )}
-      <div className={`communaute-fil${visiteur ? ' communaute-fil-demo' : ''}`}>
-        {visiteur && PUBLICATIONS_DEMO.map((p) => (
-          <article className="communaute-publication" key={p.id}>
-            <EntetePublication pseudo={p.pseudo} date={p.date} nom={p.nom} demo />
-            <div className="communaute-publication-photo">
-              <img src={p.photo} alt={`Photo de ${p.nom}`} loading="lazy" />
-            </div>
-            <ActionsPublication userId={0} ean={p.id} nom={p.nom} pseudo={p.pseudo} obtenirPhoto={async () => {
-              const reponse = await fetch(p.photo)
-              if (!reponse.ok) throw new Error('Photo indisponible')
-              return reponse.blob()
-            }} surNonAutorise={surNonAutorise} visiteur />
-          </article>
-        ))}
-        {!visiteur && publications.map((p) => (
+      <div className="communaute-fil">
+        {publications.map((p) => (
           <article className="communaute-publication" key={`${p.user_id}-${p.ean}-${p.ajout}`}>
             <EntetePublication pseudo={p.nom_public || 'Collectionneur'} date={p.ajout} nom={p.nom || 'Canette Monster'} />
             <div className="communaute-publication-photo"><PhotoPublication publication={p} /></div>
