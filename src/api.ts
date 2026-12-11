@@ -95,7 +95,7 @@ async function requete<T>(chemin: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   liste: () => requete<Canette[]>('/cans'),
-  communaute: () => requete<PublicationCommunaute[]>('/public/communaute'),
+  communaute: () => requete<PublicationCommunaute[]>('/communaute'),
   etatLikeCommunaute: (userId: number, ean: string) =>
     requete<{ aime: boolean }>(`/communaute/${userId}/${encodeURIComponent(ean)}/like`),
   basculerLikeCommunaute: (userId: number, ean: string) =>
@@ -216,13 +216,10 @@ export const api = {
     je_cherche?: boolean
     doubles?: boolean
     par_page?: number
-    public?: boolean
   }) => {
     const params = new URLSearchParams()
     for (const [cle, valeur] of Object.entries(p)) if (valeur) params.set(cle, String(valeur))
-    const publicMode = p.public === true
-    params.delete('public')
-    return requete<ResultatRechercheWiki>(`${publicMode ? '/public/wiki/recherche' : '/wiki/recherche'}?${params}`)
+    return requete<ResultatRechercheWiki>(`/wiki/recherche?${params}`)
   },
   wikiModifier: (ean: string, f: ModifFicheWiki) =>
     requete<FicheWiki>(`/wiki/${encodeURIComponent(ean)}`, { method: 'PUT', body: JSON.stringify(f) }),
@@ -259,7 +256,6 @@ export const api = {
   wikiPhotoRetirer: (ean: string) =>
     requete<FicheWiki>(`/wiki/${encodeURIComponent(ean)}/photo`, { method: 'DELETE' }),
   wikiPhoto: (ean: string, version: string) => photoLocale('wiki', ean, version),
-  wikiPhotoPublique: (ean: string, version: string) => photoPubliqueLocale(ean, version),
   wikiPhotoData: (ean: string, version: string) => photoEnDataUrl('wiki', ean, version),
   photo: (ean: string, version: string) => photoLocale('cans', ean, version),
 }
@@ -282,7 +278,7 @@ const photoEnDataUrl = async (espace: 'wiki' | 'cans', ean: string, version: str
 
 
 async function photoCommunauteBlob(userId: number, ean: string, version: string): Promise<Blob> {
-  const r = await fetch(`${API_URL}/public/communaute/${userId}/${encodeURIComponent(ean)}/photo?v=${encodeURIComponent(version)}`, { cache: 'no-store' })
+  const r = await fetch(`${API_URL}/communaute/${userId}/${encodeURIComponent(ean)}/photo?v=${encodeURIComponent(version)}`, { cache: 'no-store', headers: { Authorization: `Bearer ${jeton.lire()}` } })
   if (r.status === 401) throw new NonAutorise()
   if (!r.ok) throw new ErreurAPI(r.status, 'photo indisponible')
   return r.blob()
@@ -292,8 +288,3 @@ async function photoCommunauteLocale(userId: number, ean: string, version: strin
   return URL.createObjectURL(await photoCommunauteBlob(userId, ean, version))
 }
 
-async function photoPubliqueLocale(ean: string, version: string): Promise<string> {
-  const r = await fetch(`${API_URL}/public/wiki/${encodeURIComponent(ean)}/photo?v=${encodeURIComponent(version)}`)
-  if (!r.ok) throw new ErreurAPI(r.status, 'photo indisponible')
-  return URL.createObjectURL(await r.blob())
-}
