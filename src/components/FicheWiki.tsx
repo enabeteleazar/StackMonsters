@@ -272,19 +272,53 @@ export default function FicheWiki({
 
             {/* Bloc Échanges : seulement « Je la cherche », sans aucun compteur. Absent quand la canette est déjà
                 dans la collection, ou quand le partage des doubles est désactivé dans les Réglages. */}
-            {!lectureSeule && fiche.partage_doubles !== false && !fiche.je_possede && (
+            {(!lectureSeule && fiche.partage_doubles !== false && !fiche.je_possede) && (
               <div className="fiche-echanges" role="region" aria-label="Échanges">
                 <span className="etiquette">Échanges</span>
-                <button
-                  className={`btn ${fiche.je_cherche ? 'btn-fantome' : 'btn-primaire'}`}
-                  aria-pressed={!!fiche.je_cherche}
-                  disabled={rechercheOccupee}
-                  onClick={() => void basculerRecherche()}
-                >
-                  <SearchCheck size={18} />
-                  {fiche.je_cherche ? 'Je ne la cherche plus' : 'Je la cherche'}
-                </button>
+                <div className="fiche-echanges-ligne">
+                  <button
+                    className={`btn ${fiche.je_cherche ? 'btn-fantome' : 'btn-primaire'}`}
+                    aria-pressed={!!fiche.je_cherche}
+                    disabled={rechercheOccupee}
+                    onClick={() => void basculerRecherche()}
+                  >
+                    <SearchCheck size={18} />
+                    {fiche.je_cherche ? 'Je ne la cherche plus' : 'Je la cherche'}
+                  </button>
+                  {!peutEditer && (
+                    <button
+                      type="button"
+                      className="fiche-signaler-rond"
+                      aria-label="Signaler une erreur sur cette fiche"
+                      title="Signaler une erreur"
+                      onClick={() => { setSignalementOuvert(true); setEtatSignalement(null) }}
+                    >
+                      <Flag size={15} />
+                    </button>
+                  )}
+                </div>
                 {erreurRecherche && <p className="sous" role="alert">{erreurRecherche}</p>}
+                {!peutEditer && signalementOuvert && (
+                  <div className="fiche-signaler-form champs">
+                    <div>
+                      <label htmlFor="w-signalement">Quelle erreur as-tu repérée ?</label>
+                      <textarea
+                        id="w-signalement"
+                        maxLength={500}
+                        placeholder="Ex. : le volume est 355 ml, pas 500 ml."
+                        value={motif}
+                        onChange={(e) => setMotif(e.target.value)}
+                      />
+                    </div>
+                    <button className="btn btn-primaire actions-principal" disabled={signalementOccupe || motif.trim().length < 3} onClick={() => void signaler()}>
+                      {signalementOccupe ? 'Envoi…' : 'Envoyer le signalement'}
+                    </button>
+                    <button className="btn btn-fantome" onClick={() => setSignalementOuvert(false)}>Annuler</button>
+                  </div>
+                )}
+                {!peutEditer && etatSignalement && (
+                  <p className={etatSignalement.ok ? 'sous' : 'sous fiche-alerte'} role="status">{etatSignalement.texte}</p>
+                )}
               </div>
             )}
 
@@ -436,41 +470,30 @@ export default function FicheWiki({
               </div>
             )}
 
-            {!peutEditer && (
-              <div className="actions fiche-signaler">
-                {signalementOuvert ? (
-                  <div className="champs">
+            {!peutEditer && (lectureSeule || fiche.partage_doubles === false || fiche.je_possede) && (
+              <div className="fiche-signaler fiche-signaler-seul">
+                <button
+                  type="button"
+                  className="fiche-signaler-rond"
+                  aria-label="Signaler une erreur sur cette fiche"
+                  title="Signaler une erreur"
+                  onClick={() => { setSignalementOuvert(true); setEtatSignalement(null) }}
+                >
+                  <Flag size={15} />
+                </button>
+                {signalementOuvert && (
+                  <div className="fiche-signaler-form champs">
                     <div>
                       <label htmlFor="w-signalement">Quelle erreur as-tu repérée ?</label>
-                      <textarea
-                        id="w-signalement"
-                        maxLength={500}
-                        placeholder="Ex. : le volume est 355 ml, pas 500 ml."
-                        value={motif}
-                        onChange={(e) => setMotif(e.target.value)}
-                      />
+                      <textarea id="w-signalement" maxLength={500} placeholder="Ex. : le volume est 355 ml, pas 500 ml." value={motif} onChange={(e) => setMotif(e.target.value)} />
                     </div>
-                    <button
-                      className="btn btn-primaire actions-principal"
-                      disabled={signalementOccupe || motif.trim().length < 3}
-                      onClick={() => void signaler()}
-                    >
+                    <button className="btn btn-primaire actions-principal" disabled={signalementOccupe || motif.trim().length < 3} onClick={() => void signaler()}>
                       {signalementOccupe ? 'Envoi…' : 'Envoyer le signalement'}
                     </button>
-                    <button className="btn btn-fantome" onClick={() => setSignalementOuvert(false)}>
-                      Annuler
-                    </button>
+                    <button className="btn btn-fantome" onClick={() => setSignalementOuvert(false)}>Annuler</button>
                   </div>
-                ) : (
-                  <button className="btn btn-fantome" onClick={() => { setSignalementOuvert(true); setEtatSignalement(null) }}>
-                    <Flag size={17} /> Signaler une erreur
-                  </button>
                 )}
-                {etatSignalement && (
-                  <p className={etatSignalement.ok ? 'sous' : 'sous fiche-alerte'} role="status">
-                    {etatSignalement.texte}
-                  </p>
-                )}
+                {etatSignalement && <p className={etatSignalement.ok ? 'sous' : 'sous fiche-alerte'} role="status">{etatSignalement.texte}</p>}
               </div>
             )}
           </>
