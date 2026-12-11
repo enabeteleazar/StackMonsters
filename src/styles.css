@@ -2938,7 +2938,7 @@ body:has(nav.nav-bas) header .logo-marque{display:none}
 
 
 /* Fiche Wiki — bloc recherche assorti aux cartes Description/Informations. */
-.verdict.fiche-wiki .fiche-recherche{display:block}
+.verdict.fiche-wiki .fiche-recherche:not(.fiche-signaler-seul){display:block}
 .verdict.fiche-wiki .fiche-recherche .fiche-echanges-ligne{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0}
 .verdict.fiche-wiki .fiche-recherche .fiche-echanges-ligne>.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 18px;white-space:normal}
 .verdict.fiche-wiki .fiche-recherche .fiche-echanges-ligne>.fiche-signaler-rond{flex:0 0 30px}
@@ -2950,5 +2950,5 @@ body:has(nav.nav-bas) header .logo-marque{display:none}
   border:1px solid rgba(255,255,255,.16);border-radius:50%;background:rgba(255,255,255,.045);color:#aeb5bf;cursor:pointer}
 .fiche-signaler-rond:active,.fiche-signaler-rond:focus-visible{border-color:var(--acide);color:var(--acide);outline:none}
 .fiche-signaler-form{display:grid;gap:10px;width:100%;margin-top:8px}
-.fiche-signaler-seul{display:flex;flex-direction:column;align-items:flex-end;gap:10px;margin:0 0 12px}
+.fiche-signaler-seul{display:flex;flex-direction:column;align-items:flex-end;gap:10px;width:100%;min-height:0;margin:0 0 12px;padding:0;border:0;background:transparent;box-shadow:none}
 .fiche-signaler-seul .fiche-signaler-form{align-items:stretch}
