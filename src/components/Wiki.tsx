@@ -181,7 +181,9 @@ function Wiki({ surNonAutorise }: Props) {
         )}
 
         {filtresActifs && (
-          <div className="collection-alt-active-filters">
+          <>
+            <div aria-hidden="true" style={{ display: 'block', width: '100%', height: 24, minHeight: 24, flex: '0 0 24px' }} />
+            <div className="collection-alt-active-filters">
             <span>Filtres actifs</span>
             {gamme && <button onClick={() => setGamme('')}>{libelleGamme(gamme)} <X size={13} /></button>}
             {region && <button onClick={() => setRegion('')}>{region} <X size={13} /></button>}
@@ -189,7 +191,8 @@ function Wiki({ surNonAutorise }: Props) {
             {tri !== 'pertinence' && <button onClick={() => setTri('pertinence')}>{TRIS.find((t) => t.valeur === tri)?.libelle ?? tri} <X size={13} /></button>}
             {qEnvoyee && <button onClick={() => setQ('')}>Recherche <X size={13} /></button>}
             <button className="collection-alt-clear" onClick={toutEffacer}>Tout effacer</button>
-          </div>
+            </div>
+          </>
         )}
 
         {peutEditer && (resultat?.a_verifier ?? 0) > 0 && (
