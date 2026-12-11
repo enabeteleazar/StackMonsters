@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Bell, ChevronRight, Cpu, Database, Eraser, Lock, MessagesSquare, Radio, Repeat2, ShieldCheck, Sparkles, UserCog, Trash2, UserRound, Users } from 'lucide-react'
+import { ArrowLeft, Bell, ChevronRight, Eraser, Lock, MessagesSquare, Repeat2, ShieldCheck, Sparkles, UserCog, Trash2, UserRound, Users } from 'lucide-react'
 import { api, ErreurAPI, jeton, NonAutorise } from '../api'
 import { CONTACT, URL_ADMINISTRATION } from '../config'
 import { consentement, definirConsentement, EVENEMENT_CONSENTEMENT } from '../suivi'
-import { moteurNatif } from '../scanner'
 import { activerNotifications, desactiverNotifications, notificationsActives, notificationsPossibles } from '../notifications'
 import LienInstagram from './LienInstagram'
 import { oublierDonneesLocales } from '../notificationsVues'
@@ -22,9 +21,6 @@ type Props = {
   surPreferencesChangees: () => Promise<void>
   /** Suppression demandée (m2) : date d'effacement (JJ/MM/AAAA), annoncée sur l'accueil public après la déconnexion. */
   surSuppressionDemandee?: (date: string) => void
-  /** Affichage de démonstration accessible sans compte, sans lecture ni écriture de préférences. */
-  lectureSeule?: boolean
-  surInscription?: () => void
   /** Ouvre le centre des notifications et des échanges. */
   surNotifications?: () => void
 }
@@ -33,8 +29,6 @@ type Props = {
 export default function Settings({
   emailUtilisateur, joignable, surVerrouiller, surNouveautes, nbCanettes, surCollectionVidee, surPreferencesChangees,
   surSuppressionDemandee,
-  lectureSeule = false,
-  surInscription,
   surNotifications,
 }: Props) {
   const [sante, setSante] = useState<{ status: string; version: string; references: number } | null>(null)
@@ -117,7 +111,6 @@ export default function Settings({
   // service et le nombre de canettes (avant : /auth/moi, /health et /stats). Sans réponse (hors ligne…) : on ne
   // sait pas, rien n'est affiché.
   useEffect(() => {
-    if (lectureSeule) return
     api
       .moi()
       .then((m) => {
@@ -133,7 +126,7 @@ export default function Settings({
         setSante(null)
         setProprietaire(null)
       })
-  }, [joignable, lectureSeule])
+  }, [joignable])
 
   const basculerPartage = async () => {
     if (partage === null) return
@@ -172,8 +165,8 @@ export default function Settings({
   const [notifs, setNotifs] = useState<boolean | null>(null)
   const [notifsOccupe, setNotifsOccupe] = useState(false)
   useEffect(() => {
-    if (!lectureSeule && possibles) notificationsActives().then(setNotifs).catch(() => setNotifs(false))
-  }, [possibles, lectureSeule])
+    if (possibles) notificationsActives().then(setNotifs).catch(() => setNotifs(false))
+  }, [possibles])
 
   const basculerNotifs = async () => {
     setErreurCompte(null)
@@ -199,73 +192,6 @@ export default function Settings({
     }
   }
 
-  if (lectureSeule) {
-    const categories = [
-      { id: 'compte' as const, titre: 'Compte et application', detail: 'Informations générales et version', icon: <UserRound size={20} /> },
-      { id: 'collection' as const, titre: 'Ma collection', detail: 'Partage des doubles', icon: <Repeat2 size={20} /> },
-      { id: 'communaute' as const, titre: 'Communauté', detail: 'Pseudonyme et partage des photos', icon: <Users size={20} /> },
-      { id: 'notifications' as const, titre: 'Notifications', detail: 'Alertes et messages StackMonsters', icon: <Bell size={20} /> },
-      { id: 'confidentialite' as const, titre: 'Confidentialité', detail: 'Données personnelles et préférences', icon: <ShieldCheck size={20} /> },
-    ]
-    const titreCategorie = categories.find((c) => c.id === categorieActive)?.titre
-    return (
-      <section className="collec reglages">
-        <span className="lueur-page" aria-hidden="true" />
-        <div className="collec-contenu">
-          <div className="collec-tete reglages-entete">
-            {categorieActive && <button type="button" className="reglages-retour" onClick={() => setCategorieActive(null)}><ArrowLeft size={18} /> Tous les réglages</button>}
-            <h1 className="collec-titre">{categorieActive ? <><span>Mes réglages / </span><b>{titreCategorie}</b></> : <>Mes <b>réglages.</b></>}</h1>
-          </div>
-          <span className="accueil-public-trait" aria-hidden="true" />
-          {!categorieActive ? (
-            <>
-              <div className="reglages-compte reglages-compte-visiteur">
-                <span className="reglages-avatar"><UserRound size={24} /></span>
-                <div className="reglages-compte-texte"><span className="reglages-etiquette">Mode visiteur</span><b>Aperçu des réglages</b></div>
-              </div>
-              <p className="reglages-aide">Explore les différentes catégories. Les préférences sont présentées à titre d’aperçu et ne sont pas modifiables sans compte.</p>
-              <div className="reglages-categories">
-                {categories.map((c) => (
-                  <button type="button" className="reglages-categorie" key={c.id} onClick={() => setCategorieActive(c.id)}>
-                    <span className="reglages-categorie-icone">{c.icon}</span>
-                    <span className="reglages-categorie-texte"><b>{c.titre}</b><small>{c.detail}</small></span>
-                    <ChevronRight size={19} />
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <div className="reglages-page-categorie">
-              <div className="reglages-apercu-badge">APERÇU VISITEUR · LECTURE SEULE</div>
-              {categorieActive === 'compte' && <>
-                <div className="reglages-carte"><div className="reglages-info"><span className="libelle"><Database size={17} /> Fiches du Wiki</span><span className="valeur">Catalogue partagé</span></div><div className="reglages-info"><span className="libelle"><Radio size={17} /> Version</span><span className="valeur">{__VERSION_APP__}</span></div><div className="reglages-info"><span className="libelle"><Cpu size={17} /> Lecteur de code-barres</span><span className="valeur">{moteurNatif() ? 'Natif' : 'ZXing'}</span></div></div>
-                <p className="reglages-aide">Les informations de compte et les fonctions personnelles apparaîtront ici après inscription.</p>
-              </>}
-              {categorieActive === 'collection' && <>
-                <h2 className="reglages-titre">Partage des doubles</h2>
-                <div className="reglages-carte"><div className="reglages-info"><span className="libelle"><Repeat2 size={17} /> Partager mes doubles</span><span className="valeur">Activé ou désactivé</span></div><p className="reglages-aide">Lorsque le partage est activé, les autres collectionneurs peuvent être informés qu’un exemplaire est disponible pour un échange, sans voir ton identité.</p></div>
-              </>}
-              {categorieActive === 'communaute' && <>
-                <h2 className="reglages-titre">Profil communautaire</h2>
-                <div className="reglages-carte"><label className="reglages-champ">Pseudonyme affiché<input value="Ton pseudonyme" readOnly disabled /></label><div className="reglages-info"><span className="libelle"><Users size={17} /> Partage des photos</span><span className="valeur">Selon tes préférences</span></div><p className="reglages-aide">Choisis le nom visible par les autres membres et décide si les photos de ta collection apparaissent dans le fil.</p></div>
-              </>}
-              {categorieActive === 'notifications' && <>
-                <h2 className="reglages-titre">Notifications</h2>
-                <div className="reglages-carte"><div className="reglages-info"><span className="libelle"><Bell size={17} /> Notifications système</span><span className="valeur">Selon appareil</span></div><p className="reglages-aide">Les messages importants de StackMonsters peuvent être reçus dans l’application et, si ton appareil le permet, sous forme de notification système.</p><div className="reglages-info"><span className="libelle"><MessagesSquare size={17} /> Centre de notifications</span><span className="valeur">Réservé aux membres</span></div></div>
-              </>}
-              {categorieActive === 'confidentialite' && <>
-                <h2 className="reglages-titre">Tes données</h2>
-                <div className="reglages-carte"><p className="reglages-aide">Retrouve les informations sur les données personnelles, les échanges et la gestion de ton compte dans la politique de confidentialité.</p><button type="button" className="accueil-co-secondaire" onClick={() => { window.location.hash = 'confidentialite' }}><ShieldCheck size={18} /> Lire la politique de confidentialité</button></div>
-              </>}
-              <div className="reglages-carte reglages-creer-compte"><h2 className="reglages-titre">Tes réglages, à toi</h2><p className="reglages-aide">Crée un compte pour enregistrer tes préférences et retrouver tes réglages sur tes appareils.</p><button type="button" className="accueil-co-secondaire reglages-enregistrer" onClick={surInscription}>Créer un compte</button></div>
-            </div>
-          )}
-          <LienInstagram />
-        </div>
-      </section>
-    )
-  }
-
   return (
     <section className="collec reglages">
       <span className="lueur-page" aria-hidden="true" />
@@ -278,7 +204,7 @@ export default function Settings({
         <span className="accueil-public-trait" aria-hidden="true" />
         {!categorieActive && (
           <div className="reglages-categories">
-            <div className="reglages-compte reglages-compte-visiteur">
+            <div className="reglages-compte reglages-compte-entete">
               <span className="reglages-avatar"><UserRound size={24} /></span>
               <div className="reglages-compte-texte"><span className="reglages-etiquette">Compte</span><b>{emailUtilisateur || '—'}</b></div>
             </div>
