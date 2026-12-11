@@ -165,7 +165,7 @@ export default function FicheWiki({
             )}
 
             {(lectureSeule || fiche.je_possede) && (
-              <section className="fiche-description fiche-recherche fiche-signaler-seul" aria-label="Signalement">
+              <div className="fiche-recherche fiche-signaler-seul" aria-label="Signalement">
                 <button
                   type="button"
                   className="fiche-signaler-rond"
@@ -188,7 +188,7 @@ export default function FicheWiki({
                   </div>
                 )}
                 {etatSignalement && <p className={etatSignalement.ok ? 'sous' : 'sous fiche-alerte'} role="status">{etatSignalement.texte}</p>}
-              </section>
+              </div>
             )}
       </div>
     </div>
