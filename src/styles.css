@@ -2935,3 +2935,14 @@ body:has(nav.nav-bas) header .logo-marque{display:none}
 .communaute-notifications li>i{flex:0 0 7px;width:7px;height:7px;border-radius:50%;background:#7df33b}
 .communaute-notifications-vide{margin:0;padding:20px 8px;color:#9da1ad;text-align:center;font-size:12px}
 @media(max-width:420px){.communaute-notifications{padding:11px}.communaute-notifications-entete{align-items:flex-start;flex-direction:column}.communaute-notifications-entete button{align-self:flex-end}}
+
+
+/* Fiche Wiki — signalement discret, intégré à la ligne « Je la cherche ». */
+.fiche-echanges-ligne{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0}
+.fiche-echanges-ligne .btn{justify-self:start;min-width:0}
+.fiche-signaler-rond{flex:0 0 30px;width:30px;height:30px;display:grid;place-items:center;margin-left:auto;padding:0;
+  border:1px solid rgba(255,255,255,.16);border-radius:50%;background:rgba(255,255,255,.045);color:#aeb5bf;cursor:pointer}
+.fiche-signaler-rond:active,.fiche-signaler-rond:focus-visible{border-color:var(--acide);color:var(--acide);outline:none}
+.fiche-signaler-form{display:grid;gap:10px;width:100%;margin-top:8px}
+.fiche-signaler-seul{display:flex;flex-direction:column;align-items:flex-end;gap:10px;margin:0 0 12px}
+.fiche-signaler-seul .fiche-signaler-form{align-items:stretch}
