@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, CheckCircle2, Info, Flag, SearchCheck } from 'lucide-react'
 import { api, ErreurAPI, NonAutorise } from '../api'
-import { CATEGORIES, libelleStatut, REGIONS, STATUTS } from '../categories'
-import { ChampSaveur, ChampVariante, ChampVolume } from './ChampsFiche'
-import type { FicheWiki as Fiche, ModifFicheWiki } from '../types'
+import type { FicheWiki as Fiche } from '../types'
 import PhotoWiki from './PhotoWiki'
 
 type Props = {
@@ -22,12 +20,10 @@ export default function FicheWiki({
   peutEditer,
   surFermeture,
   surEnregistree,
-  surSupprimee,
   surNonAutorise,
   lectureSeule = false,
   libelleRetour = 'Retour au Wiki',
 }: Props) {
-  const [edition, setEdition] = useState(false)
   const [rechercheOccupee, setRechercheOccupee] = useState(false)
   const [erreurRecherche, setErreurRecherche] = useState<string | null>(null)
   // Signalement d'une erreur (tous les comptes) et traitement des signalements (propriétaire).
@@ -93,26 +89,13 @@ export default function FicheWiki({
         <div className="fiche-wiki-hero">
           <div className="fiche-wiki-photo">
             <PhotoWiki ean={fiche.ean} version={fiche.photo} taille={34} legende="Pas de photo" publique={lectureSeule} simulerSansPhoto nom={fiche.nom || "Monster"} categorie={fiche.categorie || "Original"} />
-            {fiche.je_possede && !edition && <span className="badge badge-possede"><CheckCircle2 size={13} /> Possédée</span>}
+            {fiche.je_possede && <span className="badge badge-possede"><CheckCircle2 size={13} /> Possédée</span>}
           </div>
           <div className="bandeau-info">
           <h2>{fiche.nom || 'Sans nom'}</h2>
           </div>
-          )}
-          </div>
         </div>
-        {edition ? (
-          <Formulaire
-            fiche={fiche}
-            surAnnuler={() => setEdition(false)}
-            surEnregistree={(f) => {
-              surEnregistree(fiche.ean, f)
-              setEdition(false)
-            }}
-            surNonAutorise={surNonAutorise}
-          />
-        ) : (
-          <>
+        <>
             {/* La saveur seule, puis toutes les autres informations réunies dans un seul bloc compact. */}
             <div className="fiche-infos">
               <dl>
@@ -217,142 +200,8 @@ export default function FicheWiki({
               </div>
             )}
           </>
-        )}
       </div>
     </div>
   )
 }
 
-function Formulaire({
-  fiche,
-  surAnnuler,
-  surEnregistree,
-  surNonAutorise,
-}: {
-  fiche: Fiche
-  surAnnuler: () => void
-  surEnregistree: (f: Fiche) => void
-  surNonAutorise: () => void
-}) {
-  const [f, setF] = useState<ModifFicheWiki>({
-    ean: fiche.ean,
-    nom: fiche.nom,
-    volume: fiche.volume,
-    categorie: fiche.categorie,
-    flavor: fiche.flavor,
-    status: fiche.status,
-    region: fiche.region,
-    variante: fiche.variante ?? '',
-    description: fiche.description,
-  })
-  const [occupe, setOccupe] = useState(false)
-  const [erreur, setErreur] = useState<string | null>(null)
-  const champ = <K extends keyof ModifFicheWiki>(k: K, v: ModifFicheWiki[K]) => setF((p) => ({ ...p, [k]: v }))
-
-  const valider = async () => {
-    setOccupe(true)
-    setErreur(null)
-    try {
-      surEnregistree(await api.wikiModifier(fiche.ean, f))
-    } catch (e) {
-      if (e instanceof NonAutorise) surNonAutorise()
-      else setErreur(e instanceof ErreurAPI ? `Enregistrement refusé — ${e.detail}` : 'Enregistrement impossible, réessaie.')
-      setOccupe(false)
-    }
-  }
-
-  return (
-    <>
-      <div className="champs">
-        <div>
-          <label htmlFor="w-ean">Code-barres</label>
-          <input
-            id="w-ean"
-            value={f.ean}
-            maxLength={64}
-            required
-            onChange={(e) => champ('ean', e.target.value.trim())}
-          />
-        </div>
-        <div>
-          <label htmlFor="w-nom">Nom</label>
-          <input id="w-nom" value={f.nom} maxLength={200} onChange={(e) => champ('nom', e.target.value)} />
-        </div>
-        <div>
-          <label htmlFor="w-volume">Volume</label>
-          <ChampVolume id="w-volume" valeur={f.volume} surChange={(v) => champ('volume', v)} />
-        </div>
-        <div>
-          <label htmlFor="w-categorie">Catégorie</label>
-          <select
-            id="w-categorie"
-            value={f.categorie}
-            onChange={(e) => champ('categorie', e.target.value)}
-          >
-            <option value="">Non renseignée</option>
-            {CATEGORIES.map((categorie) => (
-              <option key={categorie} value={categorie}>{categorie}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="w-flavor">Saveur</label>
-          <ChampSaveur id="w-flavor" valeur={f.flavor} surChange={(v) => champ('flavor', v)} />
-        </div>
-        <div>
-          <label htmlFor="w-variante">Variante</label>
-          <ChampVariante id="w-variante" valeur={f.variante} surChange={(v) => champ('variante', v)} />
-        </div>
-        <div>
-          <label htmlFor="w-status">Status</label>
-          <select
-            id="w-status"
-            value={f.status}
-            onChange={(e) => champ('status', e.target.value)}
-          >
-            <option value="">Non renseigné</option>
-            {STATUTS.map((status) => (
-              <option key={status} value={status}>{libelleStatut(status)}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="w-region">Pays</label>
-          <select
-            id="w-region"
-            value={f.region}
-            onChange={(e) => champ('region', e.target.value)}
-          >
-            <option value="">Non renseignée</option>
-            {REGIONS.map((region) => (
-              <option key={region} value={region}>{region}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="w-description">Description</label>
-          <textarea
-            id="w-description"
-            rows={7}
-            value={f.description}
-            maxLength={4000}
-            onChange={(e) => champ('description', e.target.value)}
-          />
-        </div>
-      </div>
-      {erreur && (
-        <p className="sous" role="alert">
-          {erreur}
-        </p>
-      )}
-      <div className="actions">
-        <button className="btn btn-primaire actions-principal" disabled={occupe} onClick={valider}>
-          {occupe ? 'Enregistrement…' : 'Enregistrer'}
-        </button>
-        <button className="btn btn-fantome" disabled={occupe} onClick={surAnnuler}>
-          Annuler
-        </button>
-      </div>
-    </>
-  )
-}
