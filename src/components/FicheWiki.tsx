@@ -117,9 +117,8 @@ export default function FicheWiki({
               <p>{fiche.description?.trim() || 'Aucune description renseignée pour cette canette.'}</p>
             </section>
 
-            {/* Bloc Échanges : seulement « Je la cherche », sans aucun compteur. Absent quand la canette est déjà
-                dans la collection, ou quand le partage des doubles est désactivé dans les Réglages. */}
-            {(!lectureSeule && fiche.partage_doubles !== false && !fiche.je_possede) && (
+            {/* Bloc Échanges : « Je la cherche » reste disponible pour toute fiche non possédée. */}
+            {(!lectureSeule && !fiche.je_possede) && (
               <div className="fiche-echanges" role="region" aria-label="Échanges">
                 <span className="etiquette">Échanges</span>
                 <div className="fiche-echanges-ligne">
