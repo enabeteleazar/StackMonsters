@@ -131,7 +131,7 @@ DEMANDES_MAX_IP, VERIFICATIONS_MAX_IP = 20, 60  # par IP et par heure ; SM_DEMAN
 FENETRE_JOUR = 86400
 DEMANDES_MAX_IP_JOUR = 60  # demandes de code par IP sur 24 h ; SM_DEMANDES_MAX_IP(_JOUR) pour l'heure et le jour
 COMPTES_MAX_IP_JOUR = 5  # nouveaux comptes par IP sur 24 h ; SM_COMPTES_MAX_IP_JOUR
-DEMANDES_MAX_HEURE, COMPTES_MAX_HEURE = 300, 30  # tous visiteurs confondus ; SM_DEMANDES_MAX_HEURE, SM_COMPTES_MAX_HEURE
+DEMANDES_MAX_HEURE, COMPTES_MAX_HEURE = 300, 30  # tous appels confondus ; SM_DEMANDES_MAX_HEURE, SM_COMPTES_MAX_HEURE
 INSCRIPTIONS_LIMITEES = "inscriptions limitées"
 DUREE_EMPREINTES_IP = 395 * 86400  # 13 mois : durée de conservation annoncée dans la politique de confidentialité
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -771,10 +771,6 @@ def connexion(request: Request) -> Iterator[psycopg.Connection]:
         yield cx
 
 
-def connexion_publique() -> Iterator[psycopg.Connection]:
-    """Connexion en lecture pour les routes publiques ; aucun jeton de session n'est requis."""
-    with base() as cx:
-        yield cx
 
 
 # Routes ouvertes à un compte en attente de suppression (#3) : savoir qu'il l'est, annuler, se déconnecter.
@@ -1158,8 +1154,8 @@ def liste(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(conne
 
 
 @router.get("/communaute")
-def fil_communaute(cx: psycopg.Connection = Depends(connexion)) -> list[dict]:
-    """Fil public : photos partagées par les membres, visibles sans compte, les plus récentes d'abord."""
+def fil_communaute(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> list[dict]:
+    """Fil communautaire réservé aux membres connectés, avec les photos partagées."""
     with cx.transaction():
         return cx.execute(
             "SELECT c.user_id, c.ean, COALESCE(NULLIF(w.nom, ''), c.nom) AS nom, c.ajout, "
@@ -1293,8 +1289,8 @@ def basculer_like_communaute(
 
 
 @router.get("/communaute/{user_id}/{ean}/photo")
-def photo_communaute(user_id: int, ean: str, cx: psycopg.Connection = Depends(connexion)) -> Response:
-    """Photo partagée publiquement : accessible sans compte tant que le partage du membre est actif."""
+def photo_communaute(user_id: int, ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> Response:
+    """Photo partagée accessible aux membres connectés tant que le partage du membre est actif."""
     with cx.transaction():
         r = cx.execute(
             "SELECT c.photo FROM collection c JOIN users m ON m.id = c.user_id "
@@ -2990,97 +2986,6 @@ def cron_purge_comptes(authorization: str | None = Header(default=None)) -> dict
 
 
 app = FastAPI(title="StackMonsters", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
-
-@app.get("/public/communaute")
-@app.get("/api/public/communaute")
-def communaute_publique(cx: psycopg.Connection = Depends(connexion_publique)) -> list[dict]:
-    """Fil des photos explicitement partagées, accessible sans compte."""
-    with cx.transaction():
-        return cx.execute(
-            "SELECT c.user_id, c.ean, COALESCE(NULLIF(w.nom, ''), c.nom) AS nom, c.ajout, "
-            "u.nom_public, c.maj AS photo_version, "
-            "(SELECT COUNT(*) FROM communaute_likes l WHERE l.auteur_id = c.user_id AND l.ean = c.ean) AS aime_count FROM collection c "
-            "JOIN users u ON u.id = c.user_id LEFT JOIN wiki w ON w.ean = c.ean "
-            "WHERE u.suppression_prevue_le IS NULL AND u.bloque IS NULL "
-            "AND c.photo IS NOT NULL ORDER BY c.ajout DESC, c.maj DESC LIMIT 100"
-        ).fetchall()
-
-
-@app.get("/public/communaute/{user_id}/{ean}/photo")
-@app.get("/api/public/communaute/{user_id}/{ean}/photo")
-def communaute_photo_publique(user_id: int, ean: str, cx: psycopg.Connection = Depends(connexion_publique)) -> Response:
-    """Photo de communauté accessible publiquement pour chaque publication."""
-    with cx.transaction():
-        r = cx.execute(
-            "SELECT c.photo FROM collection c JOIN users m ON m.id = c.user_id "
-            "WHERE c.user_id = %s AND c.ean = %s "
-            "AND m.suppression_prevue_le IS NULL AND m.bloque IS NULL",
-            (user_id, ean),
-        ).fetchone()
-    return _reponse_photo(r["photo"] if r else None)
-
-
-@app.get("/public/wiki/recherche")
-@app.get("/api/public/wiki/recherche")
-def wiki_recherche_publique(
-    q: str = Query(default="", max_length=120),
-    categorie: str = Query(default="", max_length=80),
-    region: str = Query(default="", max_length=80),
-    variante: str = Query(default="", max_length=40),
-    tri: Literal["pertinence", "nom", "recent"] = "pertinence",
-    page: int = Query(default=1, ge=1, le=10_000),
-    par_page: int = Query(default=24, ge=1, le=PAR_PAGE_MAX),
-    cx: psycopg.Connection = Depends(connexion_publique),
-) -> dict:
-    """Catalogue public en lecture seule : aucune donnée de collection ou de recherche personnelle."""
-    q = " ".join(q.split())
-    conditions, params = ["moderation <> 'refusee'"], []
-    for mot in (q.split() if q else []):
-        conditions.append(f"({DOC_RECHERCHE} LIKE sm_texte(%s) OR EXISTS (SELECT 1 FROM wiki_codes k WHERE k.fiche = wiki.ean AND k.ean = %s))")
-        params.extend([_motif_like(mot), mot])
-    if categorie:
-        conditions.append("COALESCE(NULLIF(categorie, ''), gamme) = %s")
-        params.append(categorie)
-    if region:
-        conditions.append("region = %s")
-        params.append(region)
-    if variante:
-        conditions.append("variante = %s")
-        params.append(variante)
-    ordre = "cree DESC, ean" if tri == "recent" else "(nom = ''), lower(nom), ean"
-    where = " WHERE " + " AND ".join(conditions)
-    with cx.transaction():
-        lignes = cx.execute(
-            f"SELECT {_colonnes_fiche(False)}, COUNT(*) OVER () AS total_filtre FROM wiki{where} ORDER BY {ordre} LIMIT %s OFFSET %s",
-            (*params, par_page, (page - 1) * par_page),
-        ).fetchall()
-        total = lignes[0]["total_filtre"] if lignes else (
-            cx.execute(f"SELECT COUNT(*) AS n FROM wiki{where}", params).fetchone()["n"] if page > 1 else 0
-        )
-        total_catalogue = cx.execute("SELECT COUNT(*) AS n FROM wiki WHERE moderation <> 'refusee'").fetchone()["n"]
-    return {
-        "peut_editer": False,
-        "fiches": [_fiche(r, False) for r in lignes],
-        "je_cherche": 0,
-        "total": total,
-        "total_catalogue": total_catalogue,
-        "page": page,
-        "pages": max(1, -(-total // par_page)),
-        "suggestions": [],
-        "signalees": 0,
-        "a_verifier": 0,
-    }
-
-
-@app.get("/public/wiki/{ean}/photo")
-@app.get("/api/public/wiki/{ean}/photo")
-def wiki_photo_publique(ean: str, cx: psycopg.Connection = Depends(connexion_publique)) -> Response:
-    """Photo publique uniquement si la fiche est visible dans le catalogue."""
-    with cx.transaction():
-        r = cx.execute("SELECT photo FROM wiki WHERE ean = %s AND moderation <> 'refusee'", (ean,)).fetchone()
-    return _reponse_photo(r["photo"] if r else None)
-
-
 
 @app.middleware("http")
 async def _cache_prive(request: Request, call_next):
