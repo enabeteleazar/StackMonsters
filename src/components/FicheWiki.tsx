@@ -97,25 +97,7 @@ export default function FicheWiki({
           </div>
           <div className="bandeau-info">
           <h2>{fiche.nom || 'Sans nom'}</h2>
-          {peutEditer && fiche.provenance && (
-            <p className="fiche-provenance">
-              {fiche.provenance.cree ? `Créée le ${dateCourte(fiche.provenance.cree)}` : 'Créée'} —{' '}
-              {SOURCES[fiche.provenance.source] ?? 'avant le suivi de la provenance'}
-              {fiche.provenance.corrigee && ` · corrigée le ${dateCourte(fiche.provenance.corrigee)}`}
-            </p>
-          )}
-          {peutEditer && fiche.codes.length > 0 && (
-            <div className="autres-codes">
-              <span>Autres codes-barres</span>
-              {fiche.codes.map((code) => (
-                <span key={code} className="autre-code">
-                  {code}
-                  <button disabled={codeOccupe} onClick={() => void retirerCode(code)} aria-label={`Retirer le code ${code}`}>
-                    <X size={13} />
-                  </button>
-                </span>
-              ))}
-            </div>
+          </div>
           )}
           </div>
         </div>
