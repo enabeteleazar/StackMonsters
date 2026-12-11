@@ -2952,3 +2952,41 @@ body:has(nav.nav-bas) header .logo-marque{display:none}
 .fiche-signaler-form{display:grid;gap:10px;width:100%;margin-top:8px}
 .fiche-signaler-seul{display:flex;flex-direction:column;align-items:flex-end;gap:10px;width:100%;min-height:0;margin:0 0 12px;padding:0;border:0;background:transparent;box-shadow:none}
 .fiche-signaler-seul .fiche-signaler-form{align-items:stretch}
+
+
+/* Réglages — même direction artistique que Collection, Wiki et Communauté. */
+.reglages .reglages-hero{
+  position:relative;
+  display:flex;
+  align-items:center;
+  height:auto;
+  min-height:184px;
+  margin:0 0 16px;
+  padding:25px clamp(18px,4vw,30px);
+  overflow:hidden;
+  border:1px solid rgba(165,239,34,.16);
+  border-radius:18px;
+  background:
+    radial-gradient(ellipse at 82% 55%,rgba(125,243,59,.18),transparent 39%),
+    linear-gradient(112deg,#151923 0%,#10151a 58%,#14200f 100%);
+}
+.reglages .reglages-hero .collection-alt-hero-copy{max-width:78%}
+.reglages .reglages-hero .collection-alt-eyebrow{color:#a5ef22}
+.reglages .reglages-hero h1{margin:10px 0 7px;font:800 clamp(34px,5vw,48px)/1 "Oswald",sans-serif;letter-spacing:-.5px}
+.reglages .reglages-hero h1 em{color:#a5ef22}
+.reglages .reglages-hero p{max-width:360px;color:#c7cbd0;font:500 13px/1.5 "Oswald",sans-serif}
+.reglages .reglages-hero .collection-alt-hero-mark{right:5%;width:122px;height:122px;opacity:.15}
+.reglages .reglages-retour{margin:0 0 5px}
+.reglages .reglages-categorie{min-height:78px}
+.reglages .reglages-categorie:hover{border-color:rgba(165,239,34,.32);background:linear-gradient(145deg,#272b30,#171b1c)}
+.reglages .reglages-categorie:focus-visible{outline:2px solid var(--acide);outline-offset:3px}
+.reglages .reglages-page-categorie{margin-top:12px}
+@media(max-width:520px){
+  .reglages .reglages-hero{min-height:158px;margin-bottom:13px;padding:20px 16px;border-radius:15px}
+  .reglages .reglages-hero .collection-alt-hero-copy{max-width:82%}
+  .reglages .reglages-hero h1{font-size:35px}
+  .reglages .reglages-hero p{font-size:12px}
+  .reglages .reglages-hero .collection-alt-hero-mark{right:-2%;width:106px;height:106px;opacity:.13}
+  .reglages .reglages-categories{gap:9px;margin-top:14px}
+  .reglages .reglages-categorie{min-height:72px;padding:11px 12px}
+}
