@@ -242,17 +242,12 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
       {ficheOuverte && (
         <FicheWiki
           fiche={ficheOuverte}
-          peutEditer={false}
           libelleRetour="Retour à la collection"
           surFermeture={fermer}
           surNonAutorise={surNonAutorise}
           surEnregistree={(eanOriginal, maj) =>
             setRecherchees((liste) => liste?.map((f) => (f.ean === eanOriginal ? { ...f, ...maj } : f)) ?? null)
           }
-          surSupprimee={(ean) => {
-            setRecherchees((liste) => liste?.filter((f) => f.ean !== ean) ?? null)
-            setOuverte(null)
-          }}
         />
       )}
     </section>
