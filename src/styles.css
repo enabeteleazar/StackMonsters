@@ -1755,7 +1755,7 @@ body:has(.attente-session) header .accueil-public-marque{width:34px;height:34px;
 .wiki.collection-alt .wiki-section-tete{margin:0 0 14px}
 .wiki.collection-alt .wiki-section-tete h2{font:700 27px "Oswald",sans-serif;text-transform:none;letter-spacing:0}
 .wiki.collection-alt .wiki-section-count{font:400 11px "Oswald",sans-serif;color:#9da1ad;letter-spacing:0}
-.wiki.collection-alt .collection-alt-active-filters{margin:0 0 15px}
+.wiki.collection-alt .collection-alt-active-filters{margin:10px 0 15px}
 .wiki.collection-alt .collection-alt-active-filters>span{font:500 10px "Oswald",sans-serif}
 .wiki.collection-alt .collection-alt-active-filters button{font:500 11px "Oswald",sans-serif}
 .wiki.collection-alt .wiki-grille{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
