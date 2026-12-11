@@ -9,7 +9,6 @@ type Props = {
   surFermeture: () => void
   surEnregistree: (eanOriginal: string, f: Fiche) => void
   surNonAutorise: () => void
-  lectureSeule?: boolean
   libelleRetour?: string
 }
 
@@ -18,7 +17,6 @@ export default function FicheWiki({
   surFermeture,
   surEnregistree,
   surNonAutorise,
-  lectureSeule = false,
   libelleRetour = 'Retour au Wiki',
 }: Props) {
   const [rechercheOccupee, setRechercheOccupee] = useState(false)
@@ -75,7 +73,7 @@ export default function FicheWiki({
   }, [surFermeture])
 
   return (
-    <div className={`verdict fiche-wiki${lectureSeule ? " fiche-lecture-seule" : ""}`} role="dialog" aria-modal="true" aria-label={fiche.nom || 'Fiche de canette'}>
+    <div className="verdict fiche-wiki" role="dialog" aria-modal="true" aria-label={fiche.nom || 'Fiche de canette'}>
       <div className="verdict-scroll">
         <div className="fiche-wiki-entete">
           <button type="button" className="fiche-wiki-retour" onClick={surFermeture}>
@@ -85,7 +83,7 @@ export default function FicheWiki({
         </div>
         <div className="fiche-wiki-hero">
           <div className="fiche-wiki-photo">
-            <PhotoWiki ean={fiche.ean} version={fiche.photo} taille={34} legende="Pas de photo" publique={lectureSeule} simulerSansPhoto nom={fiche.nom || "Monster"} categorie={fiche.categorie || "Original"} />
+            <PhotoWiki ean={fiche.ean} version={fiche.photo} taille={34} legende="Pas de photo" simulerSansPhoto nom={fiche.nom || "Monster"} categorie={fiche.categorie || "Original"} />
           </div>
           <div className="bandeau-info">
           <h2>{fiche.nom || 'Sans nom'}</h2>
@@ -117,7 +115,7 @@ export default function FicheWiki({
             </section>
 
             {/* Action de recherche et signalement, présentés comme les autres blocs de la fiche. */}
-            {(!lectureSeule && !fiche.je_possede) && (
+            {!fiche.je_possede && (
               <section className="fiche-description fiche-recherche" role="region" aria-label="Recherche de cette canette">
                 <div className="fiche-echanges-ligne">
                   <button
@@ -164,7 +162,7 @@ export default function FicheWiki({
               </section>
             )}
 
-            {(lectureSeule || fiche.je_possede) && (
+            {fiche.je_possede && (
               <div className="fiche-recherche fiche-signaler-seul" aria-label="Signalement">
                 <button
                   type="button"
