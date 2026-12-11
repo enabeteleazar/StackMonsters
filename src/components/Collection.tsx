@@ -4,7 +4,6 @@ import { api, NonAutorise } from '../api'
 import type { Canette, FicheWiki as Fiche } from '../types'
 import { sansAccents } from '../categories'
 import FicheWiki from './FicheWiki'
-import Verdict from './Verdict'
 import FiltresWiki, { libelleGamme } from './FiltresWiki'
 import PhotoWiki from './PhotoWiki'
 import './Collection.css'
@@ -13,7 +12,6 @@ type Props = {
   canettes: Canette[]
   surOuvrir: (ean: string) => void
   surNonAutorise: () => void
-  visiteur?: boolean
 }
 
 type Onglet = 'possedees' | 'recherchees'
@@ -34,23 +32,7 @@ function correspond(c: Filtrable, mots: string[], gamme: string, region: string,
   return mots.every((m) => texte.includes(m))
 }
 
-const CANETTES_DEMO: Canette[] = [
-  {
-    ean: '5060166690000', nom: 'Original', volume: '500 ml',
-    categorie: 'Energy', flavor: 'Original', status: '', region: 'Europe',
-    etat: 'Exemple', nb: 1, notes: '', photo: null, photo_version: null,
-    pays_ajout: '', ajout: '2026-01-01T00:00:00.000Z',
-  },
-  {
-    ean: '5060166690512', nom: 'Monster Ultra White', volume: '500 ml',
-    categorie: 'Ultra', flavor: 'White', status: '', region: 'Europe',
-    etat: 'Exemple', nb: 1, notes: '', photo: null, photo_version: null,
-    pays_ajout: '', ajout: '2026-01-02T00:00:00.000Z',
-  },
-]
-
-function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: Props) {
-  const canettesAffichees = visiteur ? CANETTES_DEMO : canettes;
+function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   const [q, setQ] = useState('')
   const [tri, setTri] = useState<Tri>('recent')
   const [gamme, setGamme] = useState('')
@@ -63,7 +45,6 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
   const chargementRechercheesLance = useRef(false)
   const [erreurRecherchees, setErreurRecherchees] = useState(false)
   const [ouverte, setOuverte] = useState<string | null>(null)
-  const [canetteDemoOuverte, setCanetteDemoOuverte] = useState<Canette | null>(null)
 
   const chargerRecherchees = useCallback(async () => {
     try {
@@ -82,10 +63,10 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
   }, [surNonAutorise])
 
   useEffect(() => {
-    if (visiteur || chargementRechercheesLance.current) return
+    if (chargementRechercheesLance.current) return
     chargementRechercheesLance.current = true
     void chargerRecherchees()
-  }, [chargerRecherchees, visiteur])
+  }, [chargerRecherchees])
 
   const fermer = useCallback(() => setOuverte(null), [])
   const ficheOuverte = ouverte ? (recherchees?.find((f) => f.ean === ouverte) ?? null) : null
@@ -101,9 +82,9 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
   }, [cherchees, mots, gamme, region, variante, tri])
 
   const vues = useMemo(() => {
-    const filtrees = canettesAffichees.filter((c) => correspond(c, mots, gamme, region, variante))
+    const filtrees = canettes.filter((c) => correspond(c, mots, gamme, region, variante))
     return filtrees.sort((a, b) => (tri === 'nom' ? a.nom.localeCompare(b.nom) : b.ajout.localeCompare(a.ajout)))
-  }, [canettesAffichees, mots, gamme, region, variante, tri])
+  }, [canettes, mots, gamme, region, variante, tri])
 
   const effacerFiltres = () => {
     setGamme('')
@@ -123,7 +104,7 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
             <h1>Ma <em>collection.</em></h1>
             <p>{onglet === 'recherchees' ? 'Les canettes que tu souhaites retrouver.' : 'Toutes tes canettes réunies au même endroit.'}</p>
             <div className="collection-alt-total">
-              <strong>{onglet === 'recherchees' ? (visiteur ? 0 : (cherchees?.length ?? '—')) : canettesAffichees.length}</strong>
+              <strong>{onglet === 'recherchees' ? (cherchees?.length ?? '—') : canettes.length}</strong>
               <span>{onglet === 'recherchees' ? 'CANETTES SOUHAITÉES' : 'CANETTES COLLECTIONNÉES'}</span>
             </div>
           </div>
@@ -176,7 +157,7 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
           vues.length ? (
             <div className="collection-alt-grid">
               {vues.map((c) => (
-                <button className="collection-alt-card" key={c.ean} onClick={() => (visiteur ? setCanetteDemoOuverte(c) : surOuvrir(c.ean))}>
+                <button className="collection-alt-card" key={c.ean} onClick={() => surOuvrir(c.ean)}>
                   <span className="collection-alt-card-art">
                     <PhotoWiki source="collection" ean={c.ean} version={c.photo_version} taille={20} />
                   </span>
@@ -184,7 +165,7 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
               ))}
             </div>
           ) : (
-            <p className="collection-alt-empty"><PackageSearch size={34} />{canettesAffichees.length ? 'Aucune canette ne correspond à ces critères.' : 'Ta collection est encore vide. Scanne ta première canette pour commencer.'}</p>
+            <p className="collection-alt-empty"><PackageSearch size={34} />{canettes.length ? 'Aucune canette ne correspond à ces critères.' : 'Ta collection est encore vide. Scanne ta première canette pour commencer.'}</p>
           )
         ) : rechercheesVues.length ? (
           <div className="collection-alt-grid">
@@ -223,20 +204,6 @@ function Collection({ canettes, surOuvrir, surNonAutorise, visiteur = false }: P
           }}
           surEffacer={effacerFiltres}
           surFermeture={() => setFiltresOuverts(false)}
-        />
-      )}
-      {canetteDemoOuverte && visiteur && (
-        <Verdict
-          ean={canetteDemoOuverte.ean}
-          existante={canetteDemoOuverte}
-          canettes={canettesAffichees}
-          surNonAutorise={surNonAutorise}
-          surEnregistrer={async () => null}
-          surOuvrir={() => {}}
-          surSupprimer={async () => {}}
-          surFermeture={() => setCanetteDemoOuverte(null)}
-          surCollectionChangee={async () => {}}
-          lectureSeule
         />
       )}
       {ficheOuverte && (
