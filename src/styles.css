@@ -2937,6 +2937,12 @@ body:has(nav.nav-bas) header .logo-marque{display:none}
 @media(max-width:420px){.communaute-notifications{padding:11px}.communaute-notifications-entete{align-items:flex-start;flex-direction:column}.communaute-notifications-entete button{align-self:flex-end}}
 
 
+/* Fiche Wiki — bloc recherche assorti aux cartes Description/Informations. */
+.verdict.fiche-wiki .fiche-recherche{display:block}
+.verdict.fiche-wiki .fiche-recherche .fiche-echanges-ligne{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0}
+.verdict.fiche-wiki .fiche-recherche .fiche-echanges-ligne>.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 18px;white-space:normal}
+.verdict.fiche-wiki .fiche-recherche .fiche-echanges-ligne>.fiche-signaler-rond{flex:0 0 30px}
+
 /* Fiche Wiki — signalement discret, intégré à la ligne « Je la cherche ». */
 .fiche-echanges-ligne{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0}
 .fiche-echanges-ligne .btn{justify-self:start;min-width:0}
