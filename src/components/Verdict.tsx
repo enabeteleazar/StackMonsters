@@ -233,56 +233,6 @@ export default function Verdict(p: Props) {
               </div>
             )}
 
-            {!p.lectureSeule && (
-            <div className="actions">
-              <input
-                ref={photoInput}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                aria-label="Choisir une nouvelle photo de la canette"
-                hidden
-                onChange={(e) => {
-                  const input = e.currentTarget
-                  const fichier = input.files?.[0]
-                  input.value = ''
-                  if (fichier) void remplacerPhoto(fichier)
-                }}
-              />
-              {/* La photo du Wiki prime : une photo personnelle ne serait pas affichée. */}
-              {!p.existante!.photo_wiki && (
-                <button
-                  className="btn btn-fantome"
-                  disabled={occupe}
-                  onClick={() => photoInput.current?.click()}
-                >
-                  <ImagePlus size={18} />
-                  {p.existante!.photo_version ? 'Remplacer la photo' : 'Ajouter une photo'}
-                </button>
-              )}
-              {!p.existante!.photo_wiki && (
-                <p className="sous">Ta photo deviendra celle de la fiche du Wiki, visible par tous.</p>
-              )}
-              {erreurPhoto && <p className="sous" role="alert">{erreurPhoto}</p>}
-              <button className="btn btn-fantome" onClick={() => setEdition(true)}>
-                Modifier la fiche
-              </button>
-              <button className="btn btn-fantome" onClick={p.surFermeture}>
-                Scanner la suivante
-              </button>
-              <button
-                className="btn btn-fantome btn-danger"
-                disabled={occupe}
-                onClick={() => {
-                  if (confirm('Retirer définitivement cette canette ?'))
-                    proteger(() => p.surSupprimer(p.ean))
-                }}
-              >
-                Retirer de la collection
-              </button>
-            </div>
-            )}
-
           </>
         )}
       </div>
