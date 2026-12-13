@@ -379,4 +379,26 @@ CREATE INDEX IF NOT EXISTS notifications_communaute_non_lues
 CREATE INDEX IF NOT EXISTS notifications_communaute_destinataire
     ON notifications_communaute (destinataire_id, id DESC);
 """),
+    # Catégories Wiki : alignement des anciennes valeurs sur les libellés canoniques actuels.
+    # Ne modifie que wiki.categorie ; les fiches, codes-barres, photos et collections restent intacts.
+    (33, """
+UPDATE wiki
+SET categorie = CASE categorie
+    WHEN 'Original' THEN 'Monster Original'
+    WHEN 'Ultra' THEN 'Monster Ultra'
+    WHEN 'Juiced' THEN 'Juiced/Punch Monster'
+    WHEN 'Reserve' THEN 'Monster Reserve'
+    WHEN 'Special' THEN 'Special / Limited'
+    WHEN 'Java' THEN 'Java Monster (Coffee)'
+    WHEN 'Rehab' THEN 'Rehab Monster (Tea)'
+    WHEN 'Nitro' THEN 'Monster Nitro'
+    WHEN 'Water' THEN 'Tour Water'
+    WHEN 'Core' THEN 'Monster Energy (Core)'
+    ELSE categorie
+END
+WHERE categorie IN (
+    'Original', 'Ultra', 'Juiced', 'Reserve', 'Special',
+    'Java', 'Rehab', 'Nitro', 'Water', 'Core'
+);
+"""),
 ]
