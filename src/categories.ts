@@ -34,7 +34,7 @@ export const CATEGORIES = [
 ] as const;
 
 /** Autres mots qui désignent une catégorie dans un nom de canette (« Juice Monster » → Juiced). */
-const SYNONYMES: Record<string, (typeof CATEGORIES)[number]> = { juice: 'Juiced' }
+const SYNONYMES: Record<string, (typeof CATEGORIES)[number]> = { juice: 'Juiced/Punch Monster' }
 
 /** Minuscules sans accents (NFD) : « États-Unis » → « etats-unis ». Partagée par la recherche et les filtres. */
 export const sansAccents = (texte: string) => texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
