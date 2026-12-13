@@ -651,7 +651,7 @@ def test_restauration_dans_un_compte_existant(env, monkeypatch, tmp_path):
     c.put("/api/cans", json=canette("2000000000022", nom="Hors sauvegarde"), headers=ha)
     c.put("/api/cans", json=canette(nom="Avant", photo=PNG_1PX), headers=ha)
     fiche_sauvee = {
-        "ean": "2000000000015", "nom": "Mango", "volume": "500 ml", "categorie": "Juiced",
+        "ean": "2000000000015", "nom": "Mango", "volume": "500 ml", "categorie": "Juiced/Punch Monster",
         "flavor": "Mango", "status": "Active", "region": "Global", "etat": "Pleine", "nb": 4, "notes": "Rare",
         "photo": None, "ajout": "2025-01-01T00:00:00.000Z",
     }
@@ -2039,7 +2039,7 @@ def test_fiche_champs_controles(env, monkeypatch):
     ha, hb = connecter(c, codes, A), connecter(c, codes, B)
     c.put("/api/cans", json=canette(nom="Mango"), headers=hb)
     url = "/api/wiki/2000000000015"
-    base = {"nom": "Mango Loco", "categorie": "Juiced", "region": "Europe", "flavor": "Mangue", "variante": "Zero Sugar"}
+    base = {"nom": "Mango Loco", "categorie": "Juiced/Punch Monster", "region": "Europe", "flavor": "Mangue", "variante": "Zero Sugar"}
     r = c.put(url, json={**base, "volume": "500"}, headers=ha)
     assert r.status_code == 200 and r.json()["volume"] == "500 ml" and r.json()["a_reprendre"] == []
     f = fiche(c, hb, "2000000000015")
