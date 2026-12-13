@@ -198,7 +198,6 @@ export default function FicheWiki({
     <div ref={zoneFiche} className="verdict fiche-wiki" role="dialog" aria-modal="true" aria-label={fiche.nom || 'Fiche de canette'}>
       <div ref={cadrePhoto} className="photo-hero photo-hero-plein photo-etirable">
         <PhotoWiki ean={fiche.ean} version={fiche.photo} taille={34} legende="Pas de photo" />
-        {fiche.status === 'Nouveauté' && <span className="bandeau-nouveaute">Nouveauté</span>}
         {/* Même badge que la fiche de collection : la canette est dans la collection du compte. */}
         {fiche.je_possede && !edition && (
           <span className="badge badge-possede badge-etat">
@@ -268,10 +267,7 @@ export default function FicheWiki({
                 {(
                   [
                     ['Catégorie', fiche.categorie],
-                    ['Pays', fiche.region],
                     ['Volume', fiche.volume],
-                    ['Variante', fiche.variante],
-                    ['Status', fiche.status],
                   ] as const
                 ).map(([libelle, valeur]) => (
                   <div key={libelle}>
