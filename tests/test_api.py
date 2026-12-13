@@ -667,7 +667,7 @@ def test_restauration_dans_un_compte_existant(env, monkeypatch, tmp_path):
     assert (r["nom"], r["etat"], r["nb"], r["notes"], r["ajout"]) == (
         "Avant", "Pleine", 4, "Rare", "2025-01-01T00:00:00.000Z",
     )
-    assert r["categorie"] == "Juiced" and r["flavor"] == "Mango"
+    assert r["categorie"] == "Juiced/Punch Monster" and r["flavor"] == "Mango"
     assert r["photo_version"]  # une sauvegarde sans photo n'efface pas la photo existante
     assert cans["LOCAL-RESTO"]["photo_version"]
     assert fiche(c, hb, "LOCAL-RESTO")["photo"] is None  # restaurée : elle a sa fiche, sans photo publiée
