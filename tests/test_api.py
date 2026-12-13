@@ -1524,7 +1524,7 @@ def test_wiki_changement_de_code_barres_suit_les_collections_sans_doublon(env, m
     assert fiche(c, hb, "2000000000022")["nom"] == "Mango"
     assert c.get("/api/cans/2000000000015", headers=hb).status_code == 404
     r = c.get("/api/cans/2000000000022", headers=hb).json()
-    assert r["categorie"] == "Ultra" and r["photo_version"]
+    assert r["categorie"] == "Monster Ultra" and r["photo_version"]
 
     c.put("/api/cans", json=canette(nom="Ancien code"), headers=ha)  # l'ancien code ne recrée pas de fiche
     assert fiche(c, hb, "2000000000015") is None
