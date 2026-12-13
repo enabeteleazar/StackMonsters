@@ -581,29 +581,6 @@ function Formulaire({
             ))}
           </select>
         </div>
-        <div>
-          <label htmlFor="w-region">Pays</label>
-          <select
-            id="w-region"
-            value={f.region}
-            onChange={(e) => champ('region', e.target.value)}
-          >
-            <option value="">Non renseignée</option>
-            {REGIONS.map((region) => (
-              <option key={region} value={region}>{region}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="w-description">Description</label>
-          <textarea
-            id="w-description"
-            rows={7}
-            value={f.description}
-            maxLength={4000}
-            onChange={(e) => champ('description', e.target.value)}
-          />
-        </div>
       </div>
       {erreur && (
         <p className="sous" role="alert">
