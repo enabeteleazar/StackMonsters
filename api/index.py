@@ -159,8 +159,40 @@ DEBUT_MOT_RE = re.compile(r"(^|[\s\-/.(\[])(\w)")
 
 # Fiches normalisées (issue #5, voir « Champs d'une fiche » dans le README). Mêmes listes que src/categories.ts
 # (un test vérifie qu'elles restent identiques).
-CATEGORIES = ("Original", "Ultra", "Juiced", "Reserve", "Special", "Java", "Killer Brew", "Rehab", "Nitro", "Water",
-              "Asia")
+CATEGORIES = (
+    "Monster Original",
+    "Monster Energy (Core)",
+    "Juiced/Punch Monster",
+    "Monster Ultra",
+    "Celebrity Collab",
+    "Java Monster (Coffee)",
+    "Monster Nitro",
+    "Monster Reserve",
+    "Nasty Beast Hard Tea (6%)",
+    "Rehab Monster (Tea)",
+    "Beast Tea Hard Tea (6%)",
+    "Blind Lemon Hard 6% Lemonade",
+    "The Beast Unleashed (6%)",
+    "The Beast Perfect 10",
+    "Caffè Monster (Glass Bottle)",
+    "Espresso Monster",
+    "X-Presso / Espresso",
+    "Dragon Iced Tea",
+    "Dragon Tea",
+    "Extra Strength / Nitrous",
+    "Hitman / Shooter",
+    "Hydro / Super Sport / Hydro Sport",
+    "Super Fuel",
+    "MAXX",
+    "Monster Energy (Flavors)",
+    "Muscle Monster (Protein Shake)",
+    "Mutant",
+    "Limited Edition (Regional)",
+    "Special / Limited",
+    "Tour Water",
+    "Killer Brew",
+    "Asia",
+)
 REGIONS = ("Global", "US", "Canada", "Europe", "Europe/Aus", "US/Global", "Japan")
 VARIANTES = ("Standard", "Zero Sugar", "Shot", "Édition limitée", "Collaboration")
 SAVEUR_MAX = 60
