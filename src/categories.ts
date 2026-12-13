@@ -34,7 +34,13 @@ export const CATEGORIES = [
 ] as const;
 
 /** Autres mots qui désignent une catégorie dans un nom de canette (« Juice Monster » → Juiced). */
-const SYNONYMES: Record<string, (typeof CATEGORIES)[number]> = { juice: 'Juiced/Punch Monster' }
+const SYNONYMES: Record<string, (typeof CATEGORIES)[number]> = {
+  juice: 'Juiced/Punch Monster',
+  juiced: 'Juiced/Punch Monster',
+  ultra: 'Monster Ultra',
+  rehab: 'Rehab Monster (Tea)',
+  java: 'Java Monster (Coffee)',
+}
 
 /** Minuscules sans accents (NFD) : « États-Unis » → « etats-unis ». Partagée par la recherche et les filtres. */
 export const sansAccents = (texte: string) => texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -45,16 +51,24 @@ export const sansAccents = (texte: string) => texte.normalize('NFD').replace(/[\
  * citées, la première dans le nom l'emporte. Une catégorie de plusieurs mots (« Killer Brew ») doit être citée
  * en entier, dans l'ordre. Chaîne vide si aucune n'est citée.
  */
+
 export function categorieDuNom(nom: string): string {
   const mots = sansAccents(nom).split(/[^a-z0-9]+/).filter(Boolean)
+
   for (let i = 0; i < mots.length; i++) {
     const trouvee =
-      CATEGORIES.find((c) => {
-        const motsCategorie = sansAccents(c).split(' ')
-        return motsCategorie.every((m, j) => mots[i + j] === m)
-      }) ?? SYNONYMES[mots[i]]
+      SYNONYMES[mots[i]] ??
+      CATEGORIES.find((categorie) => {
+        const motsCategorie = sansAccents(categorie)
+          .split(/[^a-z0-9]+/)
+          .filter(Boolean)
+
+        return motsCategorie.every((mot, j) => mots[i + j] === mot)
+      })
+
     if (trouvee) return trouvee
   }
+
   return ''
 }
 
