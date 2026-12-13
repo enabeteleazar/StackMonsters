@@ -412,7 +412,7 @@ et la provenance approximative (référent/source UTM) ; ils sont conservés 25 
 `localStorage.setItem('sm_ignore', '1')` permet de désactiver le suivi dans un navigateur.
 
 ## Migrations de la base
-L'API ne modifie jamais le schéma : les migrations sont listées dans `MIGRATIONS` (`api/index.py`), dans
+L'API ne modifie jamais le schéma : les migrations sont listées dans `MIGRATIONS` (`api/_sm/migrations.py`), dans
 l'ordre, et appliquées une seule fois par `DATABASE_URL=… python scripts/migrer_schema.py`. **À lancer sur
 chaque base avant de déployer une version qui ajoute une migration** : sinon l'API répond 503. Ne jamais
 modifier une migration déjà déployée, en ajouter une nouvelle, et ne jamais réattribuer un numéro, même
