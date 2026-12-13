@@ -3,14 +3,14 @@ import { categorieDuNom, varianteDuNom, volumeEnMl } from './categories'
 
 describe('categorieDuNom', () => {
   it('repère une catégorie citée dans le nom, sans tenir compte de la casse', () => {
-    expect(categorieDuNom('Monster Energy Ultra White')).toBe('Ultra')
-    expect(categorieDuNom('monster rehab peach tea')).toBe('Rehab')
-    expect(categorieDuNom('Java Monster Salted Caramel')).toBe('Java')
+    expect(categorieDuNom('Monster Energy Ultra White')).toBe('Monster Ultra')
+    expect(categorieDuNom('monster rehab peach tea')).toBe('Rehab Monster (Tea)')
+    expect(categorieDuNom('Java Monster Salted Caramel')).toBe('Java Monster (Coffee)')
   })
 
   it('reconnaît « Juice » comme la catégorie Juiced', () => {
-    expect(categorieDuNom('Juice Monster Mango Loco')).toBe('Juiced')
-    expect(categorieDuNom('Monster Juiced Pipeline Punch')).toBe('Juiced')
+    expect(categorieDuNom('Juice Monster Mango Loco')).toBe('Juiced/Punch Monster')
+    expect(categorieDuNom('Monster Juiced Pipeline Punch')).toBe('Juiced/Punch Monster')
   })
 
   it('reconnaît une catégorie de plusieurs mots, citée en entier', () => {
@@ -26,7 +26,7 @@ describe('categorieDuNom', () => {
   })
 
   it('garde la première catégorie citée', () => {
-    expect(categorieDuNom('Monster Ultra Reserve')).toBe('Ultra')
+    expect(categorieDuNom('Monster Ultra Reserve')).toBe('Monster Ultra')
   })
 
   it('renvoie une chaîne vide sans catégorie dans le nom', () => {
