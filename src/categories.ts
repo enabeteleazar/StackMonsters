@@ -1,5 +1,6 @@
 export const CATEGORIES = [
   'Original',
+  'Core',
   'Ultra',
   'Juiced',
   'Reserve',
@@ -40,7 +41,7 @@ export function categorieDuNom(nom: string): string {
 
 export const REGIONS = ['Global', 'US', 'Canada', 'Europe', 'Europe/Aus', 'US/Global', 'Japan'] as const
 
-/** Variante d'une référence (valeurs contrôlées, mêmes que VARIANTES dans api/index.py). */
+/** Variante d'une référence (valeurs contrôlées : mêmes que VARIANTES dans api/index.py). */
 export const VARIANTES = ['Standard', 'Zero Sugar', 'Shot', 'Édition limitée', 'Collaboration'] as const
 
 /** Volumes les plus courants, en ml ; « Autre » permet de saisir un nombre. */
