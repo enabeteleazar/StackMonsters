@@ -328,4 +328,23 @@ CREATE TABLE IF NOT EXISTS wiki_fusions (
     annulee TEXT);
 CREATE INDEX IF NOT EXISTS wiki_fusions_absorbee ON wiki_fusions (absorbee) WHERE annulee IS NULL;
 """),
+    # Catégories du Wiki alignées sur la liste canonique de src/categories.ts.
+    # Les anciennes valeurs sont renommées sans toucher aux fiches, photos, codes ni collections.
+    (27, """
+UPDATE wiki
+SET categorie = CASE categorie
+    WHEN 'Original' THEN 'Monster Original'
+    WHEN 'Ultra' THEN 'Monster Ultra'
+    WHEN 'Juiced' THEN 'Juiced/Punch Monster'
+    WHEN 'Reserve' THEN 'Monster Reserve'
+    WHEN 'Special' THEN 'Special / Limited'
+    WHEN 'Java' THEN 'Java Monster (Coffee)'
+    WHEN 'Rehab' THEN 'Rehab Monster (Tea)'
+    WHEN 'Nitro' THEN 'Monster Nitro'
+    WHEN 'Water' THEN 'Tour Water'
+    ELSE categorie
+END
+WHERE categorie IN ('Original', 'Ultra', 'Juiced', 'Reserve', 'Special', 'Java', 'Rehab', 'Nitro', 'Water');
+"""),
+
 ]
