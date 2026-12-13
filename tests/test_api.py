@@ -77,7 +77,7 @@ def test_ajout_canette_enregistre_les_champs_descriptifs_wiki(env):
     c, codes = env
     h = connecter(c, codes, A)
     champs = {
-        "categorie": "Ultra", "flavor": "Mango", "status": "Active", "region": "Global",
+        "categorie": "Monster Ultra", "flavor": "Mango", "status": "Active", "region": "Global",
         "etat": "Pleine", "nb": 2, "notes": "Collection spéciale",
     }
 
@@ -85,12 +85,12 @@ def test_ajout_canette_enregistre_les_champs_descriptifs_wiki(env):
     assert r.status_code == 200
     assert {cle: r.json()[cle] for cle in champs} == champs
     assert {cle: fiche(c, h, "2000000000015")[cle] for cle in ("categorie", "flavor", "status", "region")} == {
-        "categorie": "Ultra", "flavor": "Mango", "status": "Active", "region": "Global",
+        "categorie": "Monster Ultra", "flavor": "Mango", "status": "Active", "region": "Global",
     }
 
-    c.put("/api/cans", json=canette(categorie="Juiced", flavor="Autre", status="Stop"), headers=h)
+    c.put("/api/cans", json=canette(categorie="Juiced/Punch Monster", flavor="Autre", status="Stop"), headers=h)
     assert {cle: fiche(c, h, "2000000000015")[cle] for cle in ("categorie", "flavor", "status", "region")} == {
-        "categorie": "Ultra", "flavor": "Mango", "status": "Active", "region": "Global",
+        "categorie": "Monster Ultra", "flavor": "Mango", "status": "Active", "region": "Global",
     }
     assert c.put("/api/cans", json=canette(status="Discontinued"), headers=h).status_code == 422
 
@@ -653,7 +653,7 @@ def test_restauration_dans_un_compte_existant(env, monkeypatch, tmp_path):
     c.put("/api/cans", json=canette("2000000000022", nom="Hors sauvegarde"), headers=ha)
     c.put("/api/cans", json=canette(nom="Avant", photo=PNG_1PX), headers=ha)
     fiche_sauvee = {
-        "ean": "2000000000015", "nom": "Mango", "volume": "500 ml", "categorie": "Juiced",
+        "ean": "2000000000015", "nom": "Mango", "volume": "500 ml", "categorie": "Juiced/Punch Monster",
         "flavor": "Mango", "status": "Active", "region": "Global", "etat": "Pleine", "nb": 4, "notes": "Rare",
         "photo": None, "ajout": "2025-01-01T00:00:00.000Z",
     }
@@ -669,7 +669,7 @@ def test_restauration_dans_un_compte_existant(env, monkeypatch, tmp_path):
     assert (r["nom"], r["etat"], r["nb"], r["notes"], r["ajout"]) == (
         "Avant", "Pleine", 4, "Rare", "2025-01-01T00:00:00.000Z",
     )
-    assert r["categorie"] == "Juiced" and r["flavor"] == "Mango"
+    assert r["categorie"] == "Juiced/Punch Monster" and r["flavor"] == "Mango"
     assert r["photo_version"]  # une sauvegarde sans photo n'efface pas la photo existante
     assert cans["LOCAL-RESTO"]["photo_version"]
     assert fiche(c, hb, "LOCAL-RESTO")["photo"] is None  # restaurée : elle a sa fiche, sans photo publiée
@@ -1421,7 +1421,7 @@ def test_canette_sans_code_barres_recoit_un_code_tire_du_nom(env):
     ha, hb = connecter(c, codes, A), connecter(c, codes, B)
     code = ix.convert.nom_en_13_chiffres("Test Sans Code")
     try:
-        r = c.put("/api/cans", json=canette("LOCAL-TEST", nom="test  sans code", categorie="Ultra"), headers=ha)
+        r = c.put("/api/cans", json=canette("LOCAL-TEST", nom="test  sans code", categorie="Monster Ultra"), headers=ha)
         assert r.status_code == 200
         assert (r.json()["ean"], r.json()["nom"]) == (code, "Test Sans Code")
         assert fiche(c, hb, code)["categorie"] == "Ultra"
@@ -1491,7 +1491,7 @@ def test_wiki_modification_reservee_au_proprietaire(env, monkeypatch):
 
     corps = {
         "nom": "Monster Mango Loco", "volume": "500 ml",
-        "categorie": "Ultra", "flavor": "Mango Tropical", "status": "Active", "region": "Global",
+        "categorie": "Monster Ultra", "flavor": "Mango Tropical", "status": "Active", "region": "Global",
         "description": "Boisson énergisante.",
     }
     assert c.put("/api/wiki/2000000000015", json=corps, headers=hb).status_code == 403
@@ -1514,9 +1514,9 @@ def test_wiki_changement_de_code_barres_suit_les_collections_sans_doublon(env, m
     c, codes = env
     monkeypatch.setenv("OWNER_EMAIL", A)
     ha, hb = connecter(c, codes, A), connecter(c, codes, B)
-    c.put("/api/cans", json=canette(nom="Mango", categorie="Ultra", photo=PNG_1PX), headers=hb)
+    c.put("/api/cans", json=canette(nom="Mango", categorie="Monster Ultra", photo=PNG_1PX), headers=hb)
 
-    corps = {"ean": "2000000000022", "nom": "Mango", "categorie": "Ultra", "volume": "500 ml"}
+    corps = {"ean": "2000000000022", "nom": "Mango", "categorie": "Monster Ultra", "volume": "500 ml"}
     assert c.put("/api/wiki/2000000000015", json=corps, headers=hb).status_code == 403
     assert c.put("/api/wiki/2000000000015", json=corps, headers=ha).status_code == 200
 
@@ -1879,10 +1879,10 @@ def _rechercher(c, h, **params):
 def test_recherche_catalogue_par_nom_saveur_pays_gamme_et_code(env, monkeypatch):
     c, codes = env
     ha, hb = connecter(c, codes, A), connecter(c, codes, B)
-    c.put("/api/cans", json=canette("2000000000015", nom="Mango Loco", flavor="Mangue Passion", categorie="Juiced",
+    c.put("/api/cans", json=canette("2000000000015", nom="Mango Loco", flavor="Mangue Passion", categorie="Juiced/Punch Monster",
                                      region="Europe", notes="note très privée", nb=7), headers=ha)
-    c.put("/api/cans", json=canette("2000000000022", nom="Ultra Rosà", categorie="Ultra", region="US"), headers=ha)
-    c.put("/api/cans", json=canette("2000000000039", nom="Pipeline Punch", categorie="Juiced", region="US"), headers=ha)
+    c.put("/api/cans", json=canette("2000000000022", nom="Ultra Rosà", categorie="Monster Ultra", region="US"), headers=ha)
+    c.put("/api/cans", json=canette("2000000000039", nom="Pipeline Punch", categorie="Juiced/Punch Monster", region="US"), headers=ha)
 
     assert c.get("/api/wiki/recherche").status_code == 401
     noms = lambda r: [f["nom"] for f in r["fiches"]]
@@ -1892,8 +1892,8 @@ def test_recherche_catalogue_par_nom_saveur_pays_gamme_et_code(env, monkeypatch)
     assert noms(_rechercher(c, hb, q="passion")) == ["Mango Loco"]  # par la saveur
     assert noms(_rechercher(c, hb, q="2000000000022")) == ["Ultra Rosà"]  # par le code-barres
     assert noms(_rechercher(c, hb, q="juiced us")) == ["Pipeline Punch"]  # chaque mot doit correspondre
-    assert noms(_rechercher(c, hb, categorie="Juiced", tri="nom")) == ["Mango Loco", "Pipeline Punch"]
-    assert noms(_rechercher(c, hb, region="US", categorie="Ultra")) == ["Ultra Rosà"]
+    assert noms(_rechercher(c, hb, categorie="Juiced/Punch Monster", tri="nom")) == ["Mango Loco", "Pipeline Punch"]
+    assert noms(_rechercher(c, hb, region="US", categorie="Monster Ultra")) == ["Ultra Rosà"]
     c.put("/api/cans", json=canette("2000000000046", nom="Sans Gamme"), headers=ha)
     monkeypatch.setenv("OWNER_EMAIL", A)
     sans = noms(_rechercher(c, ha, sans_categorie="true", par_page=60))
@@ -2052,7 +2052,7 @@ def test_fiche_champs_controles(env, monkeypatch):
     ha, hb = connecter(c, codes, A), connecter(c, codes, B)
     c.put("/api/cans", json=canette(nom="Mango"), headers=hb)
     url = "/api/wiki/2000000000015"
-    base = {"nom": "Mango Loco", "categorie": "Juiced", "region": "Europe", "flavor": "Mangue", "variante": "Zero Sugar"}
+    base = {"nom": "Mango Loco", "categorie": "Juiced/Punch Monster", "region": "Europe", "flavor": "Mangue", "variante": "Zero Sugar"}
     r = c.put(url, json={**base, "volume": "500"}, headers=ha)
     assert r.status_code == 200 and r.json()["volume"] == "500 ml" and r.json()["a_reprendre"] == []
     f = fiche(c, hb, "2000000000015")
