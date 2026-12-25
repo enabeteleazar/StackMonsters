@@ -189,7 +189,7 @@
   object-fit:contain;
   filter:drop-shadow(0 7px 6px rgba(0,0,0,.55));
 }
-.wiki-canette .photo-wiki .ph-vide{visibility:hidden}
+.wiki-canette .photo-wiki .ph-vide{display:none}
 .wiki-canette .canette-simulee{
   width:clamp(23px,74%,48px);
   height:91%;
@@ -645,7 +645,7 @@
   filter:drop-shadow(0 6px 5px rgba(0,0,0,.42));
 }
 .wiki-canette .photo-wiki .ph-vide{visibility:hidden}
-.wiki-canette .canette-simulee{display:none}
+.wiki-canette .canette-simulee{display:flex}
 @media(max-width:700px){
   .wiki-categorie{margin-bottom:20px}
   .wiki-categorie>h2{margin-bottom:8px;font-size:14px}
