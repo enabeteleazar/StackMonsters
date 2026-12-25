@@ -1311,3 +1311,14 @@ a.accueil-co-secondaire{text-decoration:none}
 .nv-repli .nv-rubrique:first-of-type .reglages-titre{margin-top:6px}
 .nv-note{margin:0 0 10px;padding:14px 16px;font-size:13.5px;line-height:1.5;color:var(--alu);border-style:dashed}
 @media (prefers-reduced-motion:reduce){.nv-repli summary svg{transition:none}}
+
+
+/* Collection : accès direct au catalogue complet depuis la page des canettes possédées. */
+.collec-wiki-lien{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 13px;
+  border:1px solid rgba(158,232,24,.42);border-radius:999px;background:rgba(158,232,24,.08);color:var(--acide);
+  font:600 11px var(--display);letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;cursor:pointer}
+.collec-wiki-lien:hover,.collec-wiki-lien:focus-visible{background:rgba(158,232,24,.16);border-color:var(--acide)}
+/* Wiki : les canettes non possédées restent visibles dans le catalogue, mais leur photo est volontairement atténuée. */
+.wiki-carte.est-non-possede .wiki-photo .photo-wiki img{filter:grayscale(.82) brightness(.42);opacity:.78}
+.wiki-carte.est-non-possede .wiki-photo .ph-vide{opacity:.55}
+.wiki-carte.est-possede .wiki-photo .photo-wiki img{filter:none;opacity:1}
