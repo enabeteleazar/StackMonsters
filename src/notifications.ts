@@ -6,9 +6,10 @@ export function notificationsPossibles(): boolean {
 }
 
 /** Clé publique VAPID (base64url) → octets attendus par pushManager.subscribe. */
-function octets(cle: string): Uint8Array {
+function octets(cle: string): ArrayBuffer {
   const b64 = (cle + '='.repeat((4 - (cle.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/')
-  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+  // Uint8Array.from alloue un ArrayBuffer autonome, accepté par l'API Web Push même avec les types DOM récents.
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer as ArrayBuffer
 }
 
 function versBase64Url(tampon: ArrayBuffer | null): string {
