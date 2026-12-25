@@ -230,7 +230,7 @@ function Wiki({ surNonAutorise }: Props) {
               )}
               <div className="wiki-grille">
                 {fiches.map((f) => (
-                  <button key={f.ean} className="carte-wiki wiki-carte" onClick={() => setOuverte(f.ean)}>
+                  <button key={f.ean} className={`carte-wiki wiki-carte ${f.je_possede ? "est-possede" : "est-non-possede"}`} onClick={() => setOuverte(f.ean)}>
                     <span className="wiki-photo">
                       <PhotoWiki ean={f.ean} version={f.photo} />
                       {f.status === 'Nouveauté' && <span className="bandeau-nouveaute">Nouveauté</span>}
