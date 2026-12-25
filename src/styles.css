@@ -1322,3 +1322,7 @@ a.accueil-co-secondaire{text-decoration:none}
 .wiki-carte.est-non-possede .wiki-photo .photo-wiki img{filter:grayscale(.82) brightness(.42);opacity:.78}
 .wiki-carte.est-non-possede .wiki-photo .ph-vide{opacity:.55}
 .wiki-carte.est-possede .wiki-photo .photo-wiki img{filter:none;opacity:1}
+
+/* L'en-tête Collection peut passer sur deux lignes sur les petits écrans sans masquer l'accès au Wiki. */
+.collec .wiki-tete{flex-wrap:wrap;align-items:center}
+.collec-wiki-lien{margin-left:auto;flex:0 0 auto}
