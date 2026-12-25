@@ -445,7 +445,7 @@ export default function App() {
             surOuvrir={ouvrirFiche}
           />
         )}
-        {vue === 'collec' && <Collection canettes={canettes} surOuvrir={ouvrirFiche} surNonAutorise={verrouiller} />}
+        {vue === 'collec' && <Collection canettes={canettes} surOuvrir={ouvrirFiche} surNonAutorise={verrouiller} surWiki={() => setVue('wiki')} />}
         {vue === 'wiki' && <Wiki surNonAutorise={verrouiller} />}
         {vue === 'reglages' && (
           <Settings
