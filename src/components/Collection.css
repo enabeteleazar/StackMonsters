@@ -441,3 +441,34 @@
     gap:8px;
   }
 }
+
+
+/* Collection : galerie du catalogue partagé, proche de la référence Collector Overview. */
+.collection-catalogue .wiki-categorie { margin-bottom: 15px; }
+.collection-catalogue .wiki-categorie > h2 { margin-bottom: 5px; }
+.collection-catalogue .wiki-categorie-compteur { color: #7df33b; }
+.collection-catalogue .wiki-canette {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  transition: opacity .18s ease, filter .18s ease, transform .18s ease;
+}
+.collection-catalogue .wiki-canette.is-a-decouvrir {
+  opacity: .30;
+  filter: grayscale(.82) brightness(.62);
+}
+.collection-catalogue .wiki-canette.is-possédée {
+  opacity: 1;
+  filter: none;
+}
+.collection-catalogue .wiki-canette .photo-wiki { overflow: visible; }
+.collection-catalogue .wiki-canette .photo-wiki img {
+  object-fit: contain;
+  filter: drop-shadow(0 8px 7px rgba(0,0,0,.5));
+}
+@media (hover:hover) {
+  .collection-catalogue .wiki-canette:hover {
+    transform: translateY(-3px);
+    filter: drop-shadow(0 5px 7px rgba(125,243,59,.18));
+  }
+}
