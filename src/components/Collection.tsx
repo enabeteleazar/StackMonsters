@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Heart, PackageSearch, Search, SearchCheck, SlidersHorizontal, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import type { Canette, FicheWiki as Fiche } from '../types'
-import { sansAccents } from '../categories'
+import { CATEGORIES, sansAccents } from '../categories'
 import FicheWiki from './FicheWiki'
 import FiltresWiki, { libelleGamme } from './FiltresWiki'
 import PhotoWiki from './PhotoWiki'
@@ -41,10 +41,34 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   const [filtresOuverts, setFiltresOuverts] = useState(false)
   const [rechercheOuverte, setRechercheOuverte] = useState(false)
   const [onglet, setOnglet] = useState<Onglet>('possedees')
+  const [catalogue, setCatalogue] = useState<Fiche[] | null>(null)
+  const [erreurCatalogue, setErreurCatalogue] = useState(false)
   const [recherchees, setRecherchees] = useState<Fiche[] | null>(null)
   const chargementRechercheesLance = useRef(false)
   const [erreurRecherchees, setErreurRecherchees] = useState(false)
   const [ouverte, setOuverte] = useState<string | null>(null)
+
+  // Le catalogue du Wiki est partagé : seules les fiches publiques sont chargées.
+  // Les photos sont ensuite demandées séparément et à la demande via PhotoWiki.
+  const chargerCatalogue = useCallback(async () => {
+    try {
+      const toutes: Fiche[] = []
+      for (let page = 1; ; page++) {
+        const r = await api.wikiRecherche({ tri: 'nom', page, par_page: 60 })
+        toutes.push(...r.fiches)
+        if (page >= r.pages) break
+      }
+      setCatalogue(toutes)
+      setErreurCatalogue(false)
+    } catch (e) {
+      if (e instanceof NonAutorise) surNonAutorise()
+      else setErreurCatalogue(true)
+    }
+  }, [surNonAutorise])
+
+  useEffect(() => {
+    void chargerCatalogue()
+  }, [chargerCatalogue])
 
   const chargerRecherchees = useCallback(async () => {
     try {
@@ -69,22 +93,47 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   }, [chargerRecherchees])
 
   const fermer = useCallback(() => setOuverte(null), [])
-  const ficheOuverte = ouverte ? (recherchees?.find((f) => f.ean === ouverte) ?? null) : null
+  const ficheOuverte = ouverte
+    ? (recherchees?.find((f) => f.ean === ouverte) ?? catalogue?.find((f) => f.ean === ouverte) ?? null)
+    : null
   const cherchees = useMemo(
     () => recherchees?.filter((f) => f.je_cherche !== false || f.ean === ouverte) ?? null,
     [recherchees, ouverte],
   )
-  const mots = useMemo(() => sansAccents(q).split(/\\s+/).filter(Boolean), [q])
+  const mots = useMemo(() => sansAccents(q).split(/\s+/).filter(Boolean), [q])
+
+  const catalogueFiltre = useMemo(() => {
+    const filtrees = (catalogue ?? []).filter((f) => correspond(f, mots, gamme, region, variante))
+    return tri === 'nom' ? [...filtrees].sort((a, b) => a.nom.localeCompare(b.nom)) : filtrees
+  }, [catalogue, mots, gamme, region, variante, tri])
 
   const rechercheesVues = useMemo(() => {
     const filtrees = (cherchees ?? []).filter((f) => correspond(f, mots, gamme, region, variante))
     return tri === 'nom' ? [...filtrees].sort((a, b) => a.nom.localeCompare(b.nom)) : filtrees
   }, [cherchees, mots, gamme, region, variante, tri])
 
-  const vues = useMemo(() => {
-    const filtrees = canettes.filter((c) => correspond(c, mots, gamme, region, variante))
-    return filtrees.sort((a, b) => (tri === 'nom' ? a.nom.localeCompare(b.nom) : b.ajout.localeCompare(a.ajout)))
-  }, [canettes, mots, gamme, region, variante, tri])
+  const possedees = useMemo(() => new Set(canettes.map((c) => c.ean)), [canettes])
+  const totalCatalogue = catalogue?.length ?? 0
+  const totalPossedees = catalogue?.filter((f) => possedees.has(f.ean)).length ?? canettes.length
+  const progression = totalCatalogue ? Math.round((totalPossedees / totalCatalogue) * 100) : 0
+
+  const groupes = useMemo(() => {
+    const parCategorie = new Map<string, Fiche[]>()
+    for (const f of catalogueFiltre) {
+      const categorie = f.categorie || 'Sans catégorie'
+      const groupe = parCategorie.get(categorie) ?? []
+      groupe.push(f)
+      parCategorie.set(categorie, groupe)
+    }
+    const ordre = [
+      ...CATEGORIES.filter((c) => parCategorie.has(c)),
+      ...[...parCategorie.keys()].filter((c) => !CATEGORIES.includes(c as (typeof CATEGORIES)[number])).sort((a, b) => a.localeCompare(b)),
+    ]
+    return ordre.map((categorie) => {
+      const fiches = parCategorie.get(categorie) ?? []
+      return { categorie, fiches, possedees: fiches.filter((f) => possedees.has(f.ean)).length }
+    })
+  }, [catalogueFiltre, possedees])
 
   const effacerFiltres = () => {
     setGamme('')
@@ -95,17 +144,18 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   }
   const filtresActifs = !!(mots.length || gamme || region || variante || tri !== 'recent')
   const filtresSelectionnes = !!(gamme || region || variante || tri !== 'recent')
-  const affichees = onglet === 'possedees' ? vues : rechercheesVues
+  const affichees = onglet === 'possedees' ? catalogueFiltre : rechercheesVues
+
   return (
     <section className="collec collection-alt">
       <div className="collection-alt-inner">
         <section className="collection-alt-hero">
           <div className="collection-alt-hero-copy">
             <h1>Ma <em>collection.</em></h1>
-            <p>{onglet === 'recherchees' ? 'Les canettes que tu souhaites retrouver.' : 'Toutes tes canettes réunies au même endroit.'}</p>
+            <p>{onglet === 'recherchees' ? 'Les canettes que tu souhaites retrouver.' : 'Toutes les références du catalogue, possédées ou à découvrir.'}</p>
             <div className="collection-alt-total">
-              <strong>{onglet === 'recherchees' ? (cherchees?.length ?? '—') : canettes.length}</strong>
-              <span>{onglet === 'recherchees' ? 'CANETTES SOUHAITÉES' : 'CANETTES COLLECTIONNÉES'}</span>
+              <strong>{onglet === 'recherchees' ? (cherchees?.length ?? '—') : (catalogue ? `${totalPossedees}/${totalCatalogue}` : '—')}</strong>
+              <span>{onglet === 'recherchees' ? 'CANETTES SOUHAITÉES' : `${progression}% DE LA COLLECTION`}</span>
             </div>
           </div>
           <img className="collection-alt-hero-mark" src="/images/logo-badge.svg" alt="" />
@@ -135,10 +185,8 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
         )}
 
         <div className="collection-alt-results-head">
-          <div>
-            <h2>{onglet === 'possedees' ? 'Tes canettes' : 'Ta liste de recherche'}</h2>
-          </div>
-          <span>{affichees.length} résultat{affichees.length > 1 ? 's' : ''}</span>
+          <div><h2>{onglet === 'possedees' ? 'Catalogue par catégorie' : 'Ta liste de recherche'}</h2></div>
+          <span>{catalogue === null && onglet === 'possedees' ? 'CHARGEMENT…' : `${affichees.length} RÉF.`}</span>
         </div>
 
         {filtresActifs && (
@@ -154,18 +202,38 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
         )}
 
         {onglet === 'possedees' ? (
-          vues.length ? (
-            <div className="collection-alt-grid">
-              {vues.map((c) => (
-                <button className="collection-alt-card" key={c.ean} onClick={() => surOuvrir(c.ean)}>
-                  <span className="collection-alt-card-art">
-                    <PhotoWiki source="collection" ean={c.ean} version={c.photo_version} taille={20} />
-                  </span>
-                </button>
+          catalogue === null ? (
+            <p className="collection-alt-empty"><PackageSearch size={34} />{erreurCatalogue ? 'Catalogue indisponible. Vérifie la connexion puis réessaie.' : 'Chargement du catalogue partagé…'}</p>
+          ) : groupes.length ? (
+            <div className="wiki-categories collection-catalogue">
+              {groupes.map((groupe) => (
+                <section className="wiki-categorie" key={groupe.categorie}>
+                  <h2>
+                    <span>{groupe.categorie}</span>
+                    <span className="wiki-categorie-compteur">{groupe.possedees}/{groupe.fiches.length}</span>
+                  </h2>
+                  <div className="wiki-categorie-canettes">
+                    {groupe.fiches.map((f) => {
+                      const possedee = possedees.has(f.ean)
+                      return (
+                        <button
+                          key={f.ean}
+                          type="button"
+                          className={`wiki-canette${possedee ? ' est-possédée' : ' est-a-decouvrir'}`}
+                          onClick={() => possedee ? surOuvrir(f.ean) : setOuverte(f.ean)}
+                          aria-label={`${f.nom || 'Canette sans nom'} — ${possedee ? 'dans ta collection' : 'à découvrir'}`}
+                          title={f.nom}
+                        >
+                          <PhotoWiki ean={f.ean} version={f.photo} />
+                        </button>
+                      )
+                    })}
+                  </div>
+                </section>
               ))}
             </div>
           ) : (
-            <p className="collection-alt-empty"><PackageSearch size={34} />{canettes.length ? 'Aucune canette ne correspond à ces critères.' : 'Ta collection est encore vide. Scanne ta première canette pour commencer.'}</p>
+            <p className="collection-alt-empty"><PackageSearch size={34} />Aucune canette ne correspond à ces critères.</p>
           )
         ) : rechercheesVues.length ? (
           <div className="collection-alt-grid">
@@ -212,9 +280,10 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
           libelleRetour="Retour à la collection"
           surFermeture={fermer}
           surNonAutorise={surNonAutorise}
-          surEnregistree={(eanOriginal, maj) =>
+          surEnregistree={(eanOriginal, maj) => {
             setRecherchees((liste) => liste?.map((f) => (f.ean === eanOriginal ? { ...f, ...maj } : f)) ?? null)
-          }
+            setCatalogue((liste) => liste?.map((f) => (f.ean === eanOriginal ? { ...f, ...maj } : f)) ?? null)
+          }}
         />
       )}
     </section>
