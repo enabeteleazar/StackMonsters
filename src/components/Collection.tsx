@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronRight, PackageSearch, SearchCheck } from 'lucide-react'
+import { BookOpen, ChevronRight, PackageSearch, SearchCheck } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import type { Canette, FicheWiki as Fiche } from '../types'
 import { sansAccents } from '../categories'
@@ -12,6 +12,7 @@ type Props = {
   canettes: Canette[]
   surOuvrir: (ean: string) => void
   surNonAutorise: () => void
+  surWiki: () => void
 }
 
 type Onglet = 'possedees' | 'recherchees'
@@ -36,7 +37,7 @@ function correspond(c: Filtrable, mots: string[], gamme: string, region: string,
 }
 
 /** Collection du compte, en liste (photo à gauche, nom à droite), dans l'univers de la landing page. */
-function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
+function Collection({ canettes, surOuvrir, surNonAutorise, surWiki }: Props) {
   const [q, setQ] = useState('')
   const [tri, setTri] = useState<Tri>('recent')
   const [gamme, setGamme] = useState('')
@@ -119,6 +120,10 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
           <p className="collec-compte">
             <b>{canettes.length}</b> canette{canettes.length > 1 ? 's' : ''}
           </p>
+          <button className="collec-wiki-lien" type="button" onClick={surWiki}>
+            <BookOpen size={16} aria-hidden="true" />
+            Voir le Wiki
+          </button>
         </div>
 
         <div className="collec-tri collec-onglets" role="tablist" aria-label="Partie de la collection">
