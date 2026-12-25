@@ -453,11 +453,11 @@
   background: transparent;
   transition: opacity .18s ease, filter .18s ease, transform .18s ease;
 }
-.collection-catalogue .wiki-canette.is-a-decouvrir {
+.collection-catalogue .wiki-canette.est-a-decouvrir {
   opacity: .30;
   filter: grayscale(.82) brightness(.62);
 }
-.collection-catalogue .wiki-canette.is-possédée {
+.collection-catalogue .wiki-canette.est-possédée {
   opacity: 1;
   filter: none;
 }
