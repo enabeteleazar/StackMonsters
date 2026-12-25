@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BookOpen, Home, LayoutGrid, MessagesSquare, ScanLine, Settings2 } from 'lucide-react'
+import './app-vitrine.css'
+import { BookOpen, Home, LayoutGrid, ScanLine, Settings2 } from 'lucide-react'
 import { avecDelai, reessayer } from './delai'
 import { api, ErreurAPI, jeton, NonAutorise, renouvelerJeton } from './api'
 import AccueilPublic from './components/AccueilPublic'
@@ -9,7 +10,7 @@ import InvitationInstallation from './components/InvitationInstallation'
 import Camera from './components/Camera'
 import { preparerSon } from './scanner'
 import Collection from './components/Collection'
-import Dashboard from './components/Dashboard'
+import Communaute from './components/Communaute'
 import ResultatScan from './components/ResultatScan'
 import { viderPhotos } from './components/PhotoWiki'
 import Settings from './components/Settings'
@@ -40,7 +41,6 @@ type EtatAcces = 'verification' | 'accueil' | 'connexion' | 'prive' | 'suppressi
 
 export default function App() {
   const [canettes, setCanettes] = useState<Canette[]>([])
-  const [nomUtilisateur, setNomUtilisateur] = useState('')
   const [emailUtilisateur, setEmailUtilisateur] = useState('')
   const [vue, setVue] = useState<Vue>('accueil')
   // Page Nouveautés : statut d'administrateur connu des réglages (réponse du serveur), pour la rubrique Coulisses.
@@ -61,6 +61,7 @@ export default function App() {
   const [etatAcces, setEtatAcces] = useState<EtatAcces>(() =>
     jeton.lire() ? 'verification' : 'accueil',
   )
+  const [modeAcces, setModeAcces] = useState<'inscription' | 'connexion'>('inscription')
   const [refuse, setRefuse] = useState(false)
   // Date de l'effacement définitif d'un compte en attente de suppression (#3), renvoyée par le serveur.
   const [suppressionPrevueLe, setSuppressionPrevueLe] = useState<string | null>(null)
@@ -97,7 +98,6 @@ export default function App() {
     if (sessionExistante) jeton.effacer()
     viderPhotos()
     setRefuse(sessionExistante)
-    setNomUtilisateur('')
     setEmailUtilisateur('')
     setSuppressionPrevueLe(null)
     setEtatAcces('accueil')
@@ -164,7 +164,6 @@ export default function App() {
 
   const apresConnexion = useCallback((email: string, prevueLe: string | null = null) => {
     setEmailUtilisateur(email)
-    setNomUtilisateur(email.split('@', 1)[0])
     setRefuse(false)
     setServiceIndisponible(false)
     if (prevueLe) {
@@ -194,7 +193,6 @@ export default function App() {
         if (!active) return
         void renouvelerJeton()
         setEmailUtilisateur(utilisateur.email)
-        setNomUtilisateur(utilisateur.email.split('@', 1)[0])
         if (utilisateur.suppression_prevue_le) {
           setSuppressionPrevueLe(utilisateur.suppression_prevue_le)
           setEtatAcces('suppression')
@@ -289,7 +287,8 @@ export default function App() {
     }
   }, [etatAcces, chargerEchanges])
 
-  const ouvrirConnexion = () => {
+  const ouvrirAcces = (mode: 'inscription' | 'connexion') => {
+    setModeAcces(mode)
     setServiceIndisponible(false)
     setInfoAccueil(null)
     setEtatAcces('connexion')
@@ -331,10 +330,6 @@ export default function App() {
     }
   }
 
-  const ajouterSansCode = useCallback(() => {
-    setDepuisScan(false)
-    setEan('LOCAL-' + Date.now().toString(36).toUpperCase())
-  }, [])
   const ouvrirScan = (code: string) => {
     setDepuisScan(true)
     setEan(code)
@@ -353,33 +348,23 @@ export default function App() {
 
   if (etatAcces === 'verification') {
     return (
-      <>
-        <header>
-          <div className="logo">
-            <span className="accueil-public-marque">
-              <img src="/favicon.svg" alt="" />
-            </span>
-            <div className="logo-marque">
-              Stack<em>Monsters</em>
-            </div>
-          </div>
-        </header>
-        <main className="attente-session" aria-live="polite">
-          Vérification de la session…
-        </main>
-      </>
+      <main className="attente-session" aria-live="polite">
+        Vérification de la session…
+      </main>
     )
   }
 
   if (etatAcces === 'accueil') {
     return (
       <AccueilPublic
-        surConnexion={ouvrirConnexion}
+        surInscription={() => ouvrirAcces('inscription')}
+        surConnexion={() => ouvrirAcces('connexion')}
         serviceIndisponible={serviceIndisponible}
         information={infoAccueil}
       />
     )
   }
+
 
   if (etatAcces === 'suppression' && suppressionPrevueLe) {
     return (
@@ -401,6 +386,7 @@ export default function App() {
   if (etatAcces === 'connexion') {
     return (
       <Acces
+        mode={modeAcces}
         refuse={refuse}
         surValider={apresConnexion}
         surRetour={() => setEtatAcces('accueil')}
@@ -410,42 +396,17 @@ export default function App() {
 
   return (
     <>
-      <header>
-        <div className="logo">
-          <span className="accueil-public-marque">
-            <img src="/favicon.svg" alt="" />
-          </span>
-          <div className="logo-marque">
-            Stack<em>Monsters</em>
-          </div>
-        </div>
-        {/* Échanges : notifications et messagerie, avec la pastille des éléments à traiter ou non lus. */}
-        <button
-          className="entete-echanges"
-          aria-current={vue === 'echanges'}
-          aria-label={echanges?.non_lus ? `Échanges, ${echanges.non_lus} nouveau${echanges.non_lus > 1 ? 'x' : ''}` : 'Échanges'}
-          onClick={() => {
-            setVue('echanges')
-            void chargerEchanges()
-          }}
-        >
-          <MessagesSquare size={21} />
-          {!!echanges?.non_lus && <b>{echanges.non_lus > 9 ? '9+' : echanges.non_lus}</b>}
-        </button>
-      </header>
-
       <main className={vue === 'collec' || vue === 'wiki' ? 'large' : ''}>
         <HorsLigne />
-        {vue === 'accueil' && (
-          <Dashboard
+        {vue === 'accueil' && <Communaute surNonAutorise={verrouiller} />}
+        {vue === 'collec' && (
+          <Collection
             canettes={canettes}
-            nomUtilisateur={nomUtilisateur}
-            surScanner={ouvrirCamera}
-            surAjouter={ajouterSansCode}
             surOuvrir={ouvrirFiche}
+            surNonAutorise={verrouiller}
+            surWiki={() => setVue('wiki')}
           />
         )}
-        {vue === 'collec' && <Collection canettes={canettes} surOuvrir={ouvrirFiche} surNonAutorise={verrouiller} surWiki={() => setVue('wiki')} />}
         {vue === 'wiki' && <Wiki surNonAutorise={verrouiller} />}
         {vue === 'reglages' && (
           <Settings
@@ -461,6 +422,7 @@ export default function App() {
             }}
             nbCanettes={canettes.length}
             surPreferencesChangees={recharger}
+            surNotifications={() => setVue('echanges')}
             surCollectionVidee={(retirees) => {
               viderPhotos()
               void recharger()
@@ -482,6 +444,7 @@ export default function App() {
               surMessage={toast}
               surCollectionChangee={recharger}
               surNonAutorise={verrouiller}
+              surRetour={() => setVue('reglages')}
             />
           </Ecran>
         )}
@@ -496,7 +459,7 @@ export default function App() {
       <nav className="nav-bas">
         <button aria-current={vue === 'accueil'} onClick={() => setVue('accueil')}>
           <Home size={19} />
-          Accueil
+          Communauté
         </button>
         <button
           aria-current={vue === 'collec'}
@@ -579,10 +542,6 @@ export default function App() {
           existante={existante}
           surCollectionChangee={recharger}
           surFicheComplete={() => setDepuisScan(false)}
-          surScanner={() => {
-            setEan(null)
-            ouvrirCamera()
-          }}
           surTermine={(m) => {
             toast(m)
             setEan(null)

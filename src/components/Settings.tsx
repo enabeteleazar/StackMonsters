@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Bell, Cpu, Database, Eraser, Lock, Radio, Repeat2, ShieldCheck, Sparkles, UserCog, Trash2, UserRound } from 'lucide-react'
+import { ArrowLeft, Bell, ChevronRight, Cpu, Database, Eraser, Lock, Radio, Repeat2, ShieldCheck, Sparkles, UserCog, Trash2, UserRound, Users } from 'lucide-react'
 import { api, ErreurAPI, jeton, NonAutorise } from '../api'
 import { CONTACT, URL_ADMINISTRATION } from '../config'
 import { consentement, definirConsentement, EVENEMENT_CONSENTEMENT } from '../suivi'
-import { moteurNatif } from '../scanner'
 import { activerNotifications, desactiverNotifications, notificationsActives, notificationsPossibles } from '../notifications'
 import LienInstagram from './LienInstagram'
 import { oublierDonneesLocales } from '../notificationsVues'
 import { dateSuppression, dateSuppressionSiDemandee, DELAI_SUPPRESSION_JOURS } from '../suppression'
+
+// Le navigateur utilise BarcodeDetector lorsqu'il est disponible, sinon le lecteur ZXing.
+const moteurNatif = () => typeof window !== 'undefined' && 'BarcodeDetector' in window
 
 type Props = {
   emailUtilisateur: string
@@ -22,14 +24,18 @@ type Props = {
   surPreferencesChangees: () => Promise<void>
   /** Suppression demandée (m2) : date d'effacement (JJ/MM/AAAA), annoncée sur l'accueil public après la déconnexion. */
   surSuppressionDemandee?: (date: string) => void
+  /** Ouvre le centre des notifications et des échanges. */
+  surNotifications?: () => void
 }
 
 
 export default function Settings({
   emailUtilisateur, joignable, surVerrouiller, surNouveautes, nbCanettes, surCollectionVidee, surPreferencesChangees,
   surSuppressionDemandee,
+  surNotifications,
 }: Props) {
   const [sante, setSante] = useState<{ status: string; version: string; references: number } | null>(null)
+  const [categorieActive, setCategorieActive] = useState<'compte' | 'collection' | 'communaute' | 'notifications' | 'confidentialite' | null>(null)
 
   // Statut de propriétaire (OWNER_EMAIL), donné par le serveur (/auth/moi) : sinon le bouton reste caché.
   // null tant que le serveur n'a pas répondu : le bouton de suppression n'apparaît qu'une fois la réponse connue
@@ -102,6 +108,8 @@ export default function Settings({
   // Partage des doubles (réglage du compte) : null tant que le serveur n'a pas répondu.
   const [partage, setPartage] = useState<boolean | null>(null)
   const [partageOccupe, setPartageOccupe] = useState(false)
+  const [nomPublic, setNomPublic] = useState('')
+  const [communauteOccupe, setCommunauteOccupe] = useState(false)
   // Une seule requête (P-F-02) : /auth/moi donne le partage des doubles, le statut de propriétaire, la version du
   // service et le nombre de canettes (avant : /auth/moi, /health et /stats). Sans réponse (hors ligne…) : on ne
   // sait pas, rien n'est affiché.
@@ -110,6 +118,7 @@ export default function Settings({
       .moi()
       .then((m) => {
         setPartage(m.partage_doubles ?? true)
+        setNomPublic(m.nom_public ?? '')
         setProprietaire(m.proprietaire ?? null)
         setSante(m.version !== undefined && m.references !== undefined
           ? { status: 'ok', version: m.version, references: m.references }
@@ -134,6 +143,23 @@ export default function Settings({
       else setErreurCompte('Réglage non modifié, réessaie avec le réseau.')
     } finally {
       setPartageOccupe(false)
+    }
+  }
+
+  const [communauteEnregistre, setCommunauteEnregistre] = useState(false)
+  const enregistrerPreferencesCommunaute = async () => {
+    setErreurCompte(null)
+    setCommunauteOccupe(true)
+    setCommunauteEnregistre(false)
+    try {
+      const r = await api.reglerCommunaute(true, nomPublic.trim())
+      setNomPublic(r.nom_public)
+      setCommunauteEnregistre(true)
+    } catch (e) {
+      if (e instanceof NonAutorise) surVerrouiller()
+      else setErreurCompte('Préférences de communauté non enregistrées. Réessaie.')
+    } finally {
+      setCommunauteOccupe(false)
     }
   }
 
@@ -174,13 +200,32 @@ export default function Settings({
       <span className="lueur-page" aria-hidden="true" />
 
       <div className="collec-contenu">
-        <div className="collec-tete">
-          <h1 className="collec-titre">
-            Mes <b>réglages.</b>
-          </h1>
-        </div>
-        <span className="accueil-public-trait" aria-hidden="true" />
+        <section className="collection-alt-hero reglages-hero">
+          <div className="collection-alt-hero-copy">
+            <span className="collection-alt-eyebrow">{categorieActive ? 'PERSONNALISATION' : 'TON ESPACE PERSONNEL'}</span>
+            <h1>{categorieActive ? <>{({compte:'Compte et',collection:'Ma',communaute:'La',notifications:'Tes',confidentialite:'Ta'})[categorieActive]} <em>{({compte:'application',collection:'collection',communaute:'communauté',notifications:'notifications',confidentialite:'confidentialité'})[categorieActive]}.</em></> : <>Mes <em>réglages.</em></>}</h1>
+            <p>{categorieActive ? 'Gère tes préférences StackMonsters.' : 'Personnalise ton expérience de collectionneur.'}</p>
+          </div>
+          <img className="collection-alt-hero-mark" src="/images/logo-badge.svg" alt="" />
+        </section>
+        {categorieActive && <button type="button" className="reglages-retour" onClick={() => setCategorieActive(null)}><ArrowLeft size={18} /> Tous les réglages</button>}
+        {!categorieActive && (
+          <div className="reglages-categories">
+            <div className="reglages-compte reglages-compte-entete">
+              <span className="reglages-avatar"><UserRound size={24} /></span>
+              <div className="reglages-compte-texte"><span className="reglages-etiquette">Compte</span><b>{emailUtilisateur || '—'}</b></div>
+            </div>
+            <button type="button" className="reglages-categorie" onClick={() => setCategorieActive('compte')}><span className="reglages-categorie-icone"><UserRound size={20} /></span><span className="reglages-categorie-texte"><b>Compte et application</b><small>Informations, version et sécurité du compte</small></span><ChevronRight size={19} /></button>
+            <button type="button" className="reglages-categorie" onClick={() => setCategorieActive('collection')}><span className="reglages-categorie-icone"><Repeat2 size={20} /></span><span className="reglages-categorie-texte"><b>Ma collection</b><small>Partage des doubles et gestion de la collection</small></span><ChevronRight size={19} /></button>
+            <button type="button" className="reglages-categorie" onClick={() => setCategorieActive('communaute')}><span className="reglages-categorie-icone"><Users size={20} /></span><span className="reglages-categorie-texte"><b>Communauté</b><small>Pseudonyme et partage des photos</small></span><ChevronRight size={19} /></button>
+            <button type="button" className="reglages-categorie" onClick={() => setCategorieActive('notifications')}><span className="reglages-categorie-icone"><Bell size={20} /></span><span className="reglages-categorie-texte"><b>Notifications</b><small>Alertes et centre de notifications</small></span><ChevronRight size={19} /></button>
+            <button type="button" className="reglages-categorie" onClick={() => setCategorieActive('confidentialite')}><span className="reglages-categorie-icone"><ShieldCheck size={20} /></span><span className="reglages-categorie-texte"><b>Confidentialité</b><small>Données personnelles et préférences</small></span><ChevronRight size={19} /></button>
+          </div>
+        )}
+        {categorieActive && <div className="reglages-page-categorie">
 
+{categorieActive === 'compte' && (
+          <>
         {/* Compte : adresse du compte connecté, en tête. */}
         <div className="reglages-carte reglages-compte">
           <span className="reglages-avatar" aria-hidden="true">
@@ -236,8 +281,10 @@ export default function Settings({
           )}
         </div>
 
-        <h2 className="reglages-titre">Compte et confidentialité</h2>
-        <div className="reglages-actions">
+            </>
+        )}
+      {categorieActive === 'collection' && (
+          <>
           {/* Seul réglage du partage : activé, toutes les canettes en 2 exemplaires ou plus comptent comme doubles. */}
           <button
             className={`accueil-co-secondaire reglages-bascule${partage ? ' actif' : ''}`}
@@ -250,6 +297,10 @@ export default function Settings({
             Partage des doubles
             <span className="reglages-bascule-etat">{partage === null ? '…' : partage ? 'Activé' : 'Désactivé'}</span>
           </button>
+          </>
+        )}
+        {categorieActive === 'notifications' && (
+          <>
           {/* Notifications système : sur iPhone, seulement dans l'appli installée (sinon le bouton n'apparaît pas). */}
           {possibles && (
             <button
@@ -264,6 +315,34 @@ export default function Settings({
               <span className="reglages-bascule-etat">{notifs === null ? '…' : notifs ? 'Activées' : 'Désactivées'}</span>
             </button>
           )}
+          <div className="reglages-carte reglages-centre-notifs">
+            <h2 className="reglages-titre">Centre de notifications</h2>
+            <p className="reglages-aide">Retrouve les messages de StackMonsters, les alertes liées aux échanges et tes conversations.</p>
+            <button type="button" className="accueil-co-secondaire" onClick={surNotifications}><Bell size={18} /> Ouvrir mes notifications <ChevronRight size={18} /></button>
+          </div>
+          </>
+        )}
+        {categorieActive === 'communaute' && (
+          <>
+          <div className="reglages-communaute">
+            <div className="reglages-communaute-titre">
+              <Users size={18} />
+              <b>Communauté</b>
+            </div>
+            <label className="reglages-champ">
+              Pseudonyme affiché
+              <input value={nomPublic} maxLength={40} placeholder="Ton pseudo (40 caractères max)" onChange={(e) => { setNomPublic(e.target.value); setCommunauteEnregistre(false) }} />
+            </label>
+            <p className="reglages-aide">Le partage des photos est toujours activé : chaque photo ajoutée à ta collection est publiée automatiquement dans le fil Communauté, avec ton pseudonyme et sa date d’ajout.</p>
+            <button className="accueil-co-secondaire reglages-enregistrer" disabled={communauteOccupe} onClick={() => void enregistrerPreferencesCommunaute()}>
+              {communauteOccupe ? 'Enregistrement…' : 'Enregistrer les préférences'}
+            </button>
+            {communauteEnregistre && <span className="reglages-succes">Préférences enregistrées.</span>}
+          </div>
+          </>
+        )}
+        {categorieActive === 'confidentialite' && (
+          <>
           <button className="accueil-co-secondaire" onClick={() => { window.location.hash = 'confidentialite' }}>
             <ShieldCheck size={18} />
             Confidentialité
@@ -274,6 +353,11 @@ export default function Settings({
               {mesure === 'oui' ? 'Refuser la mesure d’audience' : 'Accepter la mesure d’audience'}
             </button>
           )}
+          </>
+        )}
+        {categorieActive === 'compte' && (
+          <>
+          <div className="reglages-actions">
           <span className="reglages-espace" aria-hidden="true" />
           {/* Réservé au propriétaire : masqué pour les comptes ordinaires. */}
           {proprietaire === true && !vidage && (
@@ -407,6 +491,9 @@ export default function Settings({
             </div>
           </form>
         )}
+          </>
+        )}
+                </div>}
         {erreurCompte && <p className="reglages-alerte" role="alert">{erreurCompte}</p>}
 
         <LienInstagram />

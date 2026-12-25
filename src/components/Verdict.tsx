@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, Camera as CameraIcon, CheckCircle2, ImageOff, ImagePlus, Repeat2, SearchCheck, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, AlertTriangle, Camera as CameraIcon, CheckCircle2, ImageOff, Repeat2, SearchCheck, Sparkles, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import { CATEGORIES, categorieDuNom, libelleStatut, REGIONS, STATUTS_COLLECTION, varianteDuNom } from '../categories'
 import { ChampSaveur, ChampVariante, ChampVolume } from './ChampsFiche'
@@ -24,18 +24,17 @@ type Props = {
   surFermeture: () => void
   /** Après un changement fait ici sans passer par le formulaire (doubles proposés…) : recharger la collection. */
   surCollectionChangee: () => Promise<void>
+  lectureSeule?: boolean
 }
 
 export default function Verdict(p: Props) {
-  const [edition, setEdition] = useState(!p.existante)
+  const [edition, setEdition] = useState(p.lectureSeule ? false : !p.existante)
   // Création décidée à l'ouverture (SM-036) : si la canette arrive entre-temps dans la liste, le formulaire
   // reste une création et le serveur refuse d'écraser la ligne existante.
   const [creation, setCreation] = useState(!p.existante)
   const [dejaPossedee, setDejaPossedee] = useState<string | null>(null)
   const [occupe, setOccupe] = useState(false)
-  const [erreurPhoto, setErreurPhoto] = useState<string | null>(null)
   const [eanAffiche, setEanAffiche] = useState(p.ean)
-  const photoInput = useRef<HTMLInputElement>(null)
 
   const connue = !creation && !!p.existante
   const titre = connue ? p.existante!.nom || 'Déjà dans la collection' : 'Nouvelle canette'
@@ -44,21 +43,6 @@ export default function Verdict(p: Props) {
     setOccupe(true)
     try {
       await action()
-    } finally {
-      setOccupe(false)
-    }
-  }
-
-  const remplacerPhoto = async (fichier: File) => {
-    setErreurPhoto(null)
-    setOccupe(true)
-    try {
-      const photo = await reduirePhoto(fichier)
-      await p.surEnregistrer({ ...p.existante!, photo })
-    } catch (erreur) {
-      setErreurPhoto(
-        erreur instanceof Error ? `Photo non modifiée : ${erreur.message}` : 'Photo non modifiée.',
-      )
     } finally {
       setOccupe(false)
     }
@@ -107,6 +91,13 @@ export default function Verdict(p: Props) {
       )}
 
       <div className="verdict-scroll">
+        {connue && (
+          <div className="fiche-wiki-entete">
+            <button type="button" className="fiche-wiki-retour" onClick={p.surFermeture}>
+              <ArrowLeft size={21} /> Retour à la collection
+            </button>
+          </div>
+        )}
         <div className="bandeau-info">
           {/* Un code LOCAL- n'est qu'un identifiant technique : il n'est jamais montré. */}
           {!eanAffiche.startsWith('LOCAL-') && <div className="ean">{eanAffiche}</div>}
@@ -153,37 +144,54 @@ export default function Verdict(p: Props) {
           />
         ) : (
           <>
-            {/* Même présentation que la fiche du Wiki : la saveur, puis un bloc « Informations » (une par ligne),
-                complété par ce qui est propre à ta collection (état, quantité). La description n'est pas affichée. */}
-            <div className="fiche-saveur">
-              <span className="etiquette">Saveur</span>
-              <b>{p.existante!.flavor || '—'}</b>
-            </div>
             <div className="fiche-infos">
-              <span className="etiquette">Informations</span>
               <dl>
                 {(
                   [
                     ['Catégorie', p.existante!.categorie],
-                    ['Pays', p.existante!.region],
-                    ['Volume', p.existante!.volume],
+                    ['Pays d’origine', p.existante!.region],
+                    ['Contenance', p.existante!.volume],
                     ['Variante', p.existante!.variante],
-                    ['Status', p.existante!.status],
-                    ['État', p.existante!.etat],
-                    ['Quantité', String(p.existante!.nb)],
+                    ['Statut', p.existante!.status],
                   ] as const
                 ).map(([libelle, valeur]) => (
                   <div key={libelle}>
                     <dt>{libelle}</dt>
-                    <dd>{valeur || '—'}</dd>
+                    <dd>{valeur || 'Non renseigné'}</dd>
                   </div>
                 ))}
               </dl>
             </div>
+
+            <section className="fiche-description" aria-label="Description">
+              <span className="etiquette">Description</span>
+              <p>{p.existante!.description?.trim() || 'Aucune description renseignée pour cette canette.'}</p>
+            </section>
+
+            <section className="fiche-collection-resume" aria-label="Ma collection">
+              <span className="etiquette">Ma collection</span>
+              <div className="fiche-collection-stats">
+                <div>
+                  <small>Mes exemplaires</small>
+                  <strong>{p.existante!.nb}</strong>
+                  <span>{p.existante!.nb > 1 ? 'canettes possédées' : 'canette possédée'}</span>
+                </div>
+                <div>
+                  <small>Mes doublons</small>
+                  <strong>{Math.max(0, p.existante!.nb - 1)}</strong>
+                  <span>{p.existante!.nb > 1 ? (p.existante!.nb - 1 > 1 ? 'exemplaires en double' : 'exemplaire en double') : 'aucun doublon'}</span>
+                </div>
+              </div>
+              <div className="fiche-collection-etat">
+                <span>État de ma canette</span>
+                <strong>{p.existante!.etat || 'Non renseigné'}</strong>
+              </div>
+            </section>
+
             {/* Partage des doubles désactivé dans les Réglages : pas de bloc Échanges. */}
             {p.existante!.partage_doubles !== false && (p.existante!.nb >= 2 || !!p.existante!.recherches) && (
               <div className="fiche-echanges" role="region" aria-label="Échanges">
-                <span className="etiquette">Échanges</span>
+                <span className="etiquette">Mes échanges</span>
                 {!!p.existante!.recherches && (
                   <p>
                     <SearchCheck size={17} aria-hidden="true" />
@@ -191,7 +199,6 @@ export default function Verdict(p: Props) {
                     {p.existante!.recherches > 1 ? 'nt' : ''}
                   </p>
                 )}
-                {/* Le partage se règle pour toute la collection, dans les Réglages : aucun bouton par canette. */}
                 {p.existante!.nb >= 2 ? (
                   <p>
                     <Repeat2 size={17} aria-hidden="true" />
@@ -202,7 +209,6 @@ export default function Verdict(p: Props) {
                 )}
               </div>
             )}
-            {/* Notes personnelles : masquées quand elles répètent la description du Wiki. */}
             {p.existante!.notes && p.existante!.notes.trim() !== (p.existante!.description ?? '').trim() && (
               <div className="fiche-saveur fiche-notes">
                 <span className="etiquette">Mes notes</span>
@@ -210,53 +216,6 @@ export default function Verdict(p: Props) {
               </div>
             )}
 
-            <div className="actions">
-              <input
-                ref={photoInput}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                aria-label="Choisir une nouvelle photo de la canette"
-                hidden
-                onChange={(e) => {
-                  const input = e.currentTarget
-                  const fichier = input.files?.[0]
-                  input.value = ''
-                  if (fichier) void remplacerPhoto(fichier)
-                }}
-              />
-              {/* La photo du Wiki prime : une photo personnelle ne serait pas affichée. */}
-              {!p.existante!.photo_wiki && (
-                <button
-                  className="btn btn-fantome"
-                  disabled={occupe}
-                  onClick={() => photoInput.current?.click()}
-                >
-                  <ImagePlus size={18} />
-                  {p.existante!.photo_version ? 'Remplacer la photo' : 'Ajouter une photo'}
-                </button>
-              )}
-              {!p.existante!.photo_wiki && (
-                <p className="sous">Ta photo deviendra celle de la fiche du Wiki, visible par tous.</p>
-              )}
-              {erreurPhoto && <p className="sous" role="alert">{erreurPhoto}</p>}
-              <button className="btn btn-fantome" onClick={() => setEdition(true)}>
-                Modifier la fiche
-              </button>
-              <button className="btn btn-fantome" onClick={p.surFermeture}>
-                Scanner la suivante
-              </button>
-              <button
-                className="btn btn-fantome btn-danger"
-                disabled={occupe}
-                onClick={() => {
-                  if (confirm('Retirer définitivement cette canette ?'))
-                    proteger(() => p.surSupprimer(p.ean))
-                }}
-              >
-                Retirer de la collection
-              </button>
-            </div>
           </>
         )}
       </div>
@@ -453,8 +412,11 @@ function Formulaire({
                 champ('variante', detectee)
               }
             }}
-            onBlur={() => setNomQuitte(true)}
             {...(nouvelle ? listeNom.champ : {})}
+            onBlur={() => {
+              if (nouvelle) listeNom.champ.onBlur()
+              setNomQuitte(true)
+            }}
           />
           {nouvelle && (
             <SuggestionsNom

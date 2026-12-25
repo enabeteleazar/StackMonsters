@@ -530,6 +530,37 @@ def test_deux_fusions_simultanees_de_la_meme_fiche(f):
         assert cx.execute("SELECT COUNT(*) n FROM wiki_fusions").fetchone()["n"] == 2
 
 
+def test_likes_et_notifications_de_la_communaute_suivent_la_ligne_puis_reviennent_a_l_annulation(f):
+    """Un J'aime ou une notification désigne la ligne de collection de l'auteur par son code : la fusion le remet sous
+    le code de A (sans doublon), l'annulation le rend à son code d'origine."""
+    c, codes, ho = f
+    connecter(c, codes, A)
+    connecter(c, codes, B)
+    _fiche(GA, nom="Mango Loco")
+    _fiche(AB, nom="Mango Loco (doublon)")
+    _ligne(A, AB, nb=1, photo=PNG_1PX)
+    with ix.base() as cx:
+        a = cx.execute("SELECT id FROM users WHERE email = %s", (A,)).fetchone()["id"]
+        b = cx.execute("SELECT id FROM users WHERE email = %s", (B,)).fetchone()["id"]
+        cx.execute("INSERT INTO communaute_likes (user_id, auteur_id, ean, cree) VALUES (%s, %s, %s, 'x')", (b, a, AB))
+        cx.execute("INSERT INTO notifications_communaute (destinataire_id, acteur_id, acteur_pseudo, type, ean, cree) "
+                   "VALUES (%s, %s, 'B', 'like', %s, 'x')", (a, b, AB))
+
+    r = _fusionner(c, ho)
+    assert r.status_code == 201, r.text
+    with ix.base() as cx:
+        assert [x["ean"] for x in cx.execute("SELECT ean FROM communaute_likes WHERE auteur_id = %s", (a,))] == [GA]
+        assert [x["ean"] for x in cx.execute("SELECT ean FROM notifications_communaute WHERE destinataire_id = %s", (a,))] == [GA]
+
+    assert _annuler(c, ho, r.json()["id"]).status_code in (200, 201)
+    with ix.base() as cx:
+        assert [x["ean"] for x in cx.execute("SELECT ean FROM communaute_likes WHERE auteur_id = %s", (a,))] == [AB]
+        assert [x["ean"] for x in cx.execute("SELECT ean FROM notifications_communaute WHERE destinataire_id = %s", (a,))] == [AB]
+    with ix.base() as cx:
+        cx.execute("DELETE FROM communaute_likes WHERE auteur_id = %s", (a,))
+        cx.execute("DELETE FROM notifications_communaute WHERE destinataire_id = %s", (a,))
+
+
 # ------------------------------------------------------------------------------------------------ inventaire
 
 def test_inventaire_des_tables_a_jour():
@@ -543,6 +574,8 @@ def test_inventaire_des_tables_a_jour():
                 ("wiki_exclus", "vers"), ("wiki_signalements", "fiche"), ("wiki_moderations", "fiche"),
                 ("recherches", "fiche"), ("echanges", "fiche"), ("collection", "ean"), ("wiki_fusions", "gardee"),
                 ("wiki_fusions", "absorbee"),
+                # Communauté : désignent la ligne de collection de l'auteur ; suivent la ligne dans fusionner().
+                ("communaute_likes", "ean"), ("notifications_communaute", "ean"),
                 # Sans lien avec le Wiki : table historique (une seule collection) et copie figée de la migration 14.
                 ("canettes", "ean"), ("sauvegarde_migration_14", "ean")}
     assert colonnes == traitees

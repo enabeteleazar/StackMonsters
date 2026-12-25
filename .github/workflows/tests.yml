@@ -1,15 +1,14 @@
 name: tests
 
-# PRÉPARÉ, NON ACTIVÉ (0.7.3, I-37) : lancement manuel seulement (Actions → tests → Run workflow).
-# Activation (décision d'Eleazar, coût en minutes d'Actions) : décommenter « push » et « pull_request » ci-dessous.
+# ACTIVÉ le 11/12/2026 sur demande d'Eleazar (push main, develop, release/*, et pull requests).
 on:
   workflow_dispatch:
-  # push:
-  #   branches:
-  #     - main
-  #     - develop
-  #     - 'release/**'
-  # pull_request:
+  push:
+    branches:
+      - main
+      - develop
+      - 'release/**'
+  pull_request:
 
 permissions:
   contents: read

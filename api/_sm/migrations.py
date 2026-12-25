@@ -328,9 +328,60 @@ CREATE TABLE IF NOT EXISTS wiki_fusions (
     annulee TEXT);
 CREATE INDEX IF NOT EXISTS wiki_fusions_absorbee ON wiki_fusions (absorbee) WHERE annulee IS NULL;
 """),
-    # Catégories du Wiki alignées sur la liste canonique de src/categories.ts.
-    # Les anciennes valeurs sont renommées sans toucher aux fiches, photos, codes ni collections.
+    # Communauté : publication explicite des photos personnelles et pseudonyme public. Désactivé par défaut.
     (27, """
+ALTER TABLE users ADD COLUMN IF NOT EXISTS partage_photos BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS nom_public TEXT NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS collection_communaute ON collection (ajout DESC)
+    WHERE photo IS NOT NULL;
+"""),
+    # Communauté : partage activé par défaut pour tous les comptes, existants et futurs.
+    # Les membres gardent la possibilité de le désactiver à tout moment dans Réglages.
+    (28, """
+ALTER TABLE users ALTER COLUMN partage_photos SET DEFAULT true;
+UPDATE users SET partage_photos = true;
+UPDATE users SET nom_public = 'Collectionneur ' || id::text WHERE btrim(nom_public) = '';
+"""),
+    # Communauté : J'aime sur les photos partagées.
+    (29, """
+CREATE TABLE IF NOT EXISTS communaute_likes (
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    auteur_id BIGINT NOT NULL,
+    ean TEXT NOT NULL,
+    cree TEXT NOT NULL,
+    PRIMARY KEY (user_id, auteur_id, ean)
+);
+CREATE INDEX IF NOT EXISTS communaute_likes_publication ON communaute_likes (auteur_id, ean);
+"""),
+    # Pays où le membre a ajouté physiquement sa canette, distinct du pays/région de la fiche Wiki.
+    (30, """
+ALTER TABLE collection ADD COLUMN IF NOT EXISTS pays_ajout TEXT NOT NULL DEFAULT '';
+"""),
+    # Communauté : partage automatique et permanent de toutes les photos publiées.
+    (31, """
+ALTER TABLE users ALTER COLUMN partage_photos SET DEFAULT true;
+UPDATE users SET partage_photos = true;
+"""),
+    # Notifications sociales : historique persistant et état lu/non lu par destinataire.
+    (32, """
+CREATE TABLE IF NOT EXISTS notifications_communaute (
+    id BIGSERIAL PRIMARY KEY,
+    destinataire_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    acteur_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    acteur_pseudo TEXT NOT NULL,
+    type TEXT NOT NULL,
+    ean TEXT NOT NULL,
+    lu BOOLEAN NOT NULL DEFAULT false,
+    cree TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS notifications_communaute_non_lues
+    ON notifications_communaute (destinataire_id, id DESC) WHERE lu = false;
+CREATE INDEX IF NOT EXISTS notifications_communaute_destinataire
+    ON notifications_communaute (destinataire_id, id DESC);
+"""),
+    # Catégories Wiki : alignement des anciennes valeurs sur les libellés canoniques actuels.
+    # Ne modifie que wiki.categorie ; les fiches, codes-barres, photos et collections restent intacts.
+    (33, """
 UPDATE wiki
 SET categorie = CASE categorie
     WHEN 'Original' THEN 'Monster Original'
@@ -342,9 +393,12 @@ SET categorie = CASE categorie
     WHEN 'Rehab' THEN 'Rehab Monster (Tea)'
     WHEN 'Nitro' THEN 'Monster Nitro'
     WHEN 'Water' THEN 'Tour Water'
+    WHEN 'Core' THEN 'Monster Energy (Core)'
     ELSE categorie
 END
-WHERE categorie IN ('Original', 'Ultra', 'Juiced', 'Reserve', 'Special', 'Java', 'Rehab', 'Nitro', 'Water');
+WHERE categorie IN (
+    'Original', 'Ultra', 'Juiced', 'Reserve', 'Special',
+    'Java', 'Rehab', 'Nitro', 'Water', 'Core'
+);
 """),
-
 ]

@@ -279,7 +279,7 @@ def fusionner(cx: psycopg.Connection, gardee: str, absorbee: str, maintenant: st
         colonnes = ", ".join(f"{k} = %s" for k in plan["champs"])
         cx.execute(f"UPDATE wiki SET {colonnes}, maj = %s WHERE ean = %s", (*plan["champs"].values(), maintenant, a))
     # 5. Collection : une ligne par membre, sous A.
-    instantane_collection = []
+    instantane_collection, likes_avant, notifs_avant = [], [], []
     for c in plan["collection"]:
         g, ap = c["gardee"], c["apres"]
         for x in c["autres"]:
@@ -292,6 +292,24 @@ def fusionner(cx: psycopg.Connection, gardee: str, absorbee: str, maintenant: st
         )
         instantane_collection.append({"user_id": c["user_id"], "avant": [g, *c["autres"]], "ean": ap["ean"],
                                       "empreinte": _empreinte_ligne(cx, c["user_id"], ap["ean"])})
+        # Les J'aime et notifications de la communauté désignent la ligne de collection de l'auteur par son code :
+        # ils suivent la ligne vers sa nouvelle adresse (instantané gardé pour l'annulation).
+        anciens = sorted({x["ean"] for x in [g, *c["autres"]]} - {ap["ean"]})
+        if anciens:
+            likes_avant.extend(r["j"] for r in cx.execute(
+                "SELECT to_jsonb(l) AS j FROM communaute_likes l WHERE auteur_id = %s AND ean = ANY(%s)",
+                (c["user_id"], anciens)))
+            cx.execute(  # le membre avait déjà aimé la publication sous le nouveau code : pas de doublon
+                "DELETE FROM communaute_likes l WHERE auteur_id = %s AND ean = ANY(%s) AND EXISTS ("
+                "SELECT 1 FROM communaute_likes n WHERE n.user_id = l.user_id AND n.auteur_id = l.auteur_id AND n.ean = %s)",
+                (c["user_id"], anciens, ap["ean"]))
+            cx.execute("UPDATE communaute_likes SET ean = %s WHERE auteur_id = %s AND ean = ANY(%s)",
+                       (ap["ean"], c["user_id"], anciens))
+            notifs_avant.extend({"id": r["id"], "ean": r["ean"], "destinataire_id": c["user_id"]} for r in cx.execute(
+                "SELECT id, ean FROM notifications_communaute WHERE destinataire_id = %s AND ean = ANY(%s)",
+                (c["user_id"], anciens)))
+            cx.execute("UPDATE notifications_communaute SET ean = %s WHERE destinataire_id = %s AND ean = ANY(%s)",
+                       (ap["ean"], c["user_id"], anciens))
 
     res = resume(plan)
     instantane = {
@@ -302,7 +320,7 @@ def fusionner(cx: psycopg.Connection, gardee: str, absorbee: str, maintenant: st
         "signalements": plan["signalements"], "moderations": plan["moderations"],
         "recherches_deplacees": plan["recherches_deplacees"], "recherches_supprimees": plan["recherches_supprimees"],
         "echanges_deplaces": [e["id"] for e in plan["echanges_deplaces"]], "echanges_supprimes": supprimes,
-        "collection": instantane_collection,
+        "collection": instantane_collection, "likes": likes_avant, "notifications": notifs_avant,
     }
     j = cx.execute(
         "INSERT INTO wiki_fusions (gardee, absorbee, resume, instantane, cree) VALUES (%s, %s, %s, %s, %s) RETURNING id",
@@ -377,6 +395,20 @@ def annuler(cx: psycopg.Connection, fusion_id: int, maintenant: str) -> dict:
         cx.execute("DELETE FROM collection WHERE user_id = %s AND ean = %s", (c["user_id"], c["ean"]))
         for x in c["avant"]:
             cx.execute("INSERT INTO collection SELECT * FROM jsonb_populate_record(NULL::collection, %s)", (Jsonb(x),))
+    # 2 bis. J'aime et notifications de la communauté : retour sous leurs anciens codes (les fusions d'avant cette
+    # clé de l'instantané n'en ont pas : rien à remettre).
+    nouveau_code = {c["user_id"]: c["ean"] for c in s["collection"]}
+    for l in s.get("likes", []):
+        nouveau = nouveau_code.get(l["auteur_id"])
+        if nouveau:
+            cx.execute("DELETE FROM communaute_likes WHERE user_id = %s AND auteur_id = %s AND ean = %s",
+                       (l["user_id"], l["auteur_id"], nouveau))
+            cx.execute("INSERT INTO communaute_likes SELECT * FROM jsonb_populate_record(NULL::communaute_likes, %s) "
+                       "WHERE EXISTS (SELECT 1 FROM users WHERE id = %s) ON CONFLICT DO NOTHING", (Jsonb(l), l["user_id"]))
+    for n in s.get("notifications", []):
+        nouveau = nouveau_code.get(n["destinataire_id"])
+        if nouveau:
+            cx.execute("UPDATE notifications_communaute SET ean = %s WHERE id = %s AND ean = %s", (n["ean"], n["id"], nouveau))
     # 3. Signalements, modérations, échanges, recherches.
     cx.execute("UPDATE wiki_signalements SET fiche = %s WHERE fiche = %s AND id = ANY(%s)", (b, a, s["signalements"]))
     cx.execute("UPDATE wiki_moderations SET fiche = %s WHERE fiche = %s AND id = ANY(%s)", (b, a, s["moderations"]))

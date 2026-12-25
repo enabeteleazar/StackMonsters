@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Bell, Check, CheckCheck, ChevronRight, Flag, Lock, Megaphone, MessagesSquare, Repeat2, Send, X } from 'lucide-react'
+import { ArrowLeft, Bell, Check, CheckCheck, ChevronRight, Flag, Lock, Megaphone, MessagesSquare, Send, X } from 'lucide-react'
 import { api, ErreurAPI, NonAutorise } from '../api'
 import { MOTIFS_SIGNALEMENT_MEMBRE, type ConversationEchange, type EtatEchanges, type MessageEchange, type NotificationEchange } from '../types'
 import PhotoWiki from './PhotoWiki'
@@ -14,6 +14,7 @@ type Props = {
   /** Après un échange validé par les deux : la collection a changé (-1 ou +1). */
   surCollectionChangee: () => Promise<void>
   surNonAutorise: () => void
+  surRetour?: () => void
 }
 
 type Onglet = 'notifications' | 'messagerie'
@@ -29,7 +30,7 @@ const RELECTURE_MS = 5000
  * Échanges entre collectionneurs : notifications de mise en relation (Échange ou Annuler) et messagerie interne,
  * ouverte quand les deux ont choisi « Échange ».
  */
-export default function Echanges({ etat, erreur, surRecharger, surMessage, surCollectionChangee, surNonAutorise }: Props) {
+export default function Echanges({ etat, erreur, surRecharger, surMessage, surCollectionChangee, surNonAutorise, surRetour }: Props) {
   const aTraiter = etat?.notifications.filter((n) => n.action).length ?? 0
   const nonLus = etat?.conversations.reduce((t, c) => t + c.non_lus + (c.a_valider ? 1 : 0), 0) ?? 0
   const [onglet, setOnglet] = useState<Onglet>(() => (!aTraiter && nonLus ? 'messagerie' : 'notifications'))
@@ -65,10 +66,13 @@ export default function Echanges({ etat, erreur, surRecharger, surMessage, surCo
       <span className="lueur-page" aria-hidden="true" />
 
       <div className="collec-contenu">
-        <div className="wiki-tete">
-          <h1 className="collec-titre">
-            Mes <b>échanges.</b>
-          </h1>
+        <div className="wiki-tete echanges-entete">
+          <div>{surRetour && <button type="button" className="reglages-retour" onClick={surRetour}><ArrowLeft size={18} /> Retour aux réglages</button>}<span className="reglages-etiquette">ESPACE PERSONNEL</span><h1 className="collec-titre">Mes <b>notifications.</b></h1><p className="echanges-intro">Les nouvelles, les demandes et le suivi de tes échanges.</p></div>
+        </div>
+        <div className="echanges-resume">
+          <div><span>{aTraiter}</span><small>À traiter</small></div>
+          <div><span>{nonLus}</span><small>Non lus</small></div>
+          <div><span>{etat?.annonces.length ?? 0}</span><small>Messages service</small></div>
         </div>
 
         <div className="collec-tri collec-onglets" role="tablist" aria-label="Échanges">
@@ -100,9 +104,8 @@ export default function Echanges({ etat, erreur, surRecharger, surMessage, surCo
                         <Megaphone size={20} />
                       </span>
                       <div className="echange-notif-corps">
-                        <p className="annonce-notif-titre">
-                          {a.titre || 'Message de StackMonsters'} · {jourCourt(a.cree)}
-                        </p>
+                        <div className="echange-notif-meta"><span className="echange-notif-type">MESSAGE DU SERVICE</span><time>{jourCourt(a.cree)}</time></div>
+                        <p className="annonce-notif-titre">{a.titre || 'Message de StackMonsters'}</p>
                         <p className="annonce-notif-texte">{a.texte}</p>
                       </div>
                     </li>
@@ -112,7 +115,8 @@ export default function Echanges({ etat, erreur, surRecharger, surMessage, surCo
                         <PhotoWiki ean={n.fiche.ean} version={n.fiche.photo} taille={20} />
                       </span>
                       <div className="echange-notif-corps">
-                        <p>{texteNotification(n)}</p>
+                        <div className="echange-notif-meta"><span className={n.action ? "echange-notif-type a-faire" : "echange-notif-type"}>{n.action ? 'ACTION REQUISE' : 'SUIVI D’ÉCHANGE'}</span><time>{new Date(n.maj).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</time></div>
+                        <p className="echange-notif-message">{texteNotification(n)}</p>
                         <div className="echange-notif-actions">
                           {n.action && (
                             <button className="btn btn-primaire" disabled={occupe === n.id} onClick={() => void repondre(n, true)}>
@@ -129,10 +133,7 @@ export default function Echanges({ etat, erreur, surRecharger, surMessage, surCo
                 )}
             </ul>
           ) : (
-            <p className="collec-vide">
-              <Repeat2 size={34} />
-              Aucune notification.
-            </p>
+            <div className="echanges-vide"><span><Bell size={25} /></span><b>Tu es à jour.</b><p>Aucune notification pour le moment. Les nouveaux messages et demandes apparaîtront ici.</p></div>
           )
         ) : etat.conversations.length ? (
           <ul className="collec-liste">

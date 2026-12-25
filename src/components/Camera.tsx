@@ -100,20 +100,14 @@ export default function Camera({ surCode, surFermeture, surErreur }: Props) {
     // Tout toucher dans l'écran relance le son si Safari l'a interrompu en ouvrant la caméra (voir preparerSon).
     <div className="camera" onPointerDown={() => preparerSon()}>
       <video ref={video} playsInline muted autoPlay />
-      <header className="camera-entete">
-        <div className="logo">
-          <span className="accueil-public-marque">
-            <img src="/favicon.svg" alt="" />
-          </span>
-          <div className="logo-marque">
-            Stack<em>Monsters</em>
-          </div>
-        </div>
-      </header>
       <div className="viseur">
-        <p className="camera-titre">
-          Scanne ta <b>canette.</b>
-        </p>
+        <div className="camera-intro">
+          <span className="camera-surtitre">IDENTIFICATION</span>
+          <p className="camera-titre">
+            Scanne ta <b>canette.</b>
+          </p>
+          <p className="camera-consigne">Place le code-barres dans le cadre</p>
+        </div>
         <div className="fenetre">
           {/* Coins lumineux du cadre de visée. */}
           <span className="coin coin-hg" />
@@ -164,14 +158,14 @@ export default function Camera({ surCode, surFermeture, surErreur }: Props) {
         }}
       >
         <span className="camera-manuel-titre">
-          {indisponible ? 'Caméra indisponible : saisis le code' : 'Code illisible ? Saisis-le'}
+          {indisponible ? 'Caméra indisponible' : 'Saisie manuelle'}
         </span>
         <div className="camera-manuel-ligne">
           <input
             value={saisie}
             name="code-manuel"
             inputMode="numeric"
-            placeholder="13 chiffres"
+            placeholder="Code-barres (8 à 13 chiffres)"
             aria-label="Code saisi à la main"
             onChange={(e) => setSaisie(e.target.value)}
           />
