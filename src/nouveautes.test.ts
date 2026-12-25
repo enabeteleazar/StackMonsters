@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { lireChangelog, nombreElements, NOUVEAUTES, pourLecteur, typeRubrique, type Nouveautes } from './nouveautes'
 
@@ -9,7 +8,7 @@ const version = (n: Nouveautes, numero: string) => n.versions.find((v) => v.nume
 
 describe('Nouveautés : lecture de CHANGELOG.md', () => {
   it('le bundle embarque CHANGELOG.md tel quel (aucune double saisie)', () => {
-    const fichier = readFileSync(resolve(__dirname, '../CHANGELOG.md'), 'utf8')
+    const fichier = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8')
     expect(NOUVEAUTES).toEqual(lireChangelog(fichier))
   })
 

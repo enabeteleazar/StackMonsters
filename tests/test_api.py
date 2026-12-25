@@ -61,8 +61,10 @@ def test_sans_session_tout_est_refuse(env):
 def test_connexion_et_collection(env):
     c, codes = env
     h = connecter(c, codes, A)
-    assert c.get("/api/auth/moi", headers=h).json() == {
-        "email": A, "partage_doubles": True, "suppression_prevue_le": None,
+    moi = c.get("/api/auth/moi", headers=h).json()
+    assert moi.pop("nom_public").startswith("Collectionneur ")  # pseudonyme neutre généré à l'inscription
+    assert moi == {
+        "email": A, "partage_doubles": True, "partage_photos": True, "suppression_prevue_le": None,
         "proprietaire": False, "version": ix.VERSION, "references": 0,
     }
     assert c.put("/api/cans", json=canette(), headers=h).status_code == 200
@@ -1342,6 +1344,17 @@ def test_wiki_exige_une_session(env):
     assert c.get("/api/wiki").status_code == 401
     assert c.get("/api/wiki/2000000000015/photo").status_code == 401
     assert c.put("/api/wiki/2000000000015", json={"description": "x"}).status_code == 401
+
+
+def test_wiki_et_communaute_ne_sont_plus_publics(env):
+    """Les routes publiques (catalogue, photos de membres) ont été retirées : tout exige une session."""
+    c, codes = env
+    h = connecter(c, codes, B)
+    c.put("/api/cans", json=canette(nom="Mango", photo=PNG_1PX), headers=h)
+    for chemin in ("/api/public/wiki/recherche", "/api/public/wiki/2000000000015/photo", "/api/public/communaute"):
+        assert c.get(chemin).status_code in (401, 404), chemin
+    assert c.get("/api/communaute").status_code == 401
+    assert c.get("/api/wiki/recherche").status_code == 401
 
 
 def test_wiki_recoit_les_canettes_ajoutees_sans_donnees_de_collection(env):

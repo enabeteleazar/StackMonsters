@@ -3,7 +3,7 @@ import * as stockage from './stockage'
 import { API_URL, CLE_JETON } from './config'
 import type {
   Canette, EtatEchanges, FicheWiki, MessageEchange, MiseEnRelation, ModifFicheWiki, PropositionWiki, ReponseWiki,
-  ResultatRechercheWiki, TriWiki,
+  ResultatRechercheWiki, TriWiki, PublicationCommunaute, NotificationCommunaute,
 } from './types'
 
 /** Levée quand le service répond 401 : jeton absent ou refusé. */
@@ -95,6 +95,17 @@ async function requete<T>(chemin: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   liste: () => requete<Canette[]>('/cans'),
+  communaute: () => requete<PublicationCommunaute[]>('/communaute'),
+  etatLikeCommunaute: (userId: number, ean: string) =>
+    requete<{ aime: boolean }>(`/communaute/${userId}/${encodeURIComponent(ean)}/like`),
+  basculerLikeCommunaute: (userId: number, ean: string) =>
+    requete<{ aime: boolean; aime_count: number }>(`/communaute/${userId}/${encodeURIComponent(ean)}/like`, { method: 'POST' }),
+  notificationsCommunaute: () =>
+    requete<{ notifications: NotificationCommunaute[]; non_lues: number }>('/communaute/notifications'),
+  marquerNotificationsCommunauteLues: () =>
+    requete<{ non_lues: number }>('/communaute/notifications/lues', { method: 'POST' }),
+  communautePhoto: (userId: number, ean: string, version: string) => photoCommunauteLocale(userId, ean, version),
+  communautePhotoBlob: (userId: number, ean: string, version: string) => photoCommunauteBlob(userId, ean, version),
   /** Échanges : notifications de mise en relation et conversations ouvertes (repère aussi les nouvelles paires). */
   echanges: () => requete<EtatEchanges>('/echanges'),
   /** « Échange » : demande (chercheur) ou acceptation (possesseur). */
@@ -130,6 +141,12 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(attendu === undefined ? { delta } : { delta, attendu }),
     }),
+  /** Ajoute un exemplaire sans écraser les autres données ; la photo personnelle est facultative. */
+  ajouterExemplaire: (ean: string, a: { attendu: number; ajout: string; pays_ajout: string; photo?: string }) =>
+    requete<Canette>(`/cans/${encodeURIComponent(ean)}/ajout`, {
+      method: 'PATCH',
+      body: JSON.stringify(a),
+    }),
   lire: (ean: string) => requete<Canette>(`/cans/${encodeURIComponent(ean)}`),
   /** Retire toutes les canettes de la collection ; renvoie leur nombre. */
   viderCollection: () =>
@@ -148,6 +165,8 @@ export const api = {
     requete<{
       email: string
       partage_doubles?: boolean
+      partage_photos?: boolean
+      nom_public?: string
       suppression_prevue_le?: string | null
       /** P-F-02 : ce que les Réglages affichent, sans /health ni /stats. */
       proprietaire?: boolean
@@ -157,6 +176,8 @@ export const api = {
   /** Réglage du compte : partager ou non ses doubles (interrupteur général). */
   reglerPartageDoubles: (actif: boolean) =>
     requete<{ partage_doubles: boolean }>('/auth/partage-doubles', { method: 'PATCH', body: JSON.stringify({ echange: actif }) }),
+  reglerCommunaute: (partage_photos: boolean, nom_public: string) =>
+    requete<{ partage_photos: boolean; nom_public: string }>('/auth/communaute', { method: 'PATCH', body: JSON.stringify({ partage_photos, nom_public }) }),
   deconnexion: () => requete<void>('/auth/deconnexion', { method: 'POST' }),
   /** Révoque toutes les sessions du compte (tous les appareils), celle-ci comprise. */
   deconnexionPartout: () => requete<void>('/auth/deconnexion-partout', { method: 'POST' }),
@@ -254,3 +275,16 @@ const photoLocale = async (espace: 'wiki' | 'cans', ean: string, version: string
 
 const photoEnDataUrl = async (espace: 'wiki' | 'cans', ean: string, version: string): Promise<string> =>
   blobEnDataUrl(await photoBlob(espace, ean, version))
+
+
+async function photoCommunauteBlob(userId: number, ean: string, version: string): Promise<Blob> {
+  const r = await fetch(`${API_URL}/communaute/${userId}/${encodeURIComponent(ean)}/photo?v=${encodeURIComponent(version)}`, { cache: 'no-store', headers: { Authorization: `Bearer ${jeton.lire()}` } })
+  if (r.status === 401) throw new NonAutorise()
+  if (!r.ok) throw new ErreurAPI(r.status, 'photo indisponible')
+  return r.blob()
+}
+
+async function photoCommunauteLocale(userId: number, ean: string, version: string): Promise<string> {
+  return URL.createObjectURL(await photoCommunauteBlob(userId, ean, version))
+}
+

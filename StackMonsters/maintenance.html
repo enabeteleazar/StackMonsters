@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#050603" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>StackMonsters — Maintenance</title>
+  </head>
+  <body>
+    <!-- Page affichée à la place de l'appli quand STATUS_APP=MAINTENANCE (voir vite.config.ts), dans l'univers de
+         l'accueil public. Polices et styles : src/main.js. -->
+    <div class="maintenance">
+      <header class="accueil-public-entete">
+        <div class="logo">
+          <span class="accueil-public-marque"><img src="/favicon.svg" alt="" /></span>
+          <div class="logo-marque">Stack<em>Monsters</em></div>
+        </div>
+      </header>
+
+      <main class="maintenance-contenu">
+        <section class="maintenance-hero">
+          <div class="maintenance-texte">
+            <p class="maintenance-surtitre">Mise à niveau en cours</p>
+            <h1 class="accueil-public-description">Retour imminent,<br /><b>plus puissant.</b></h1>
+            <span class="accueil-public-trait" aria-hidden="true"></span>
+            <p class="maintenance-intro">
+              StackMonsters se met à niveau. Ta collection est en sécurité&nbsp;: elle t’attend au retour.
+            </p>
+          </div>
+        </section>
+      </main>
+
+      <footer class="accueil-public-pied">
+        <p class="accueil-public-signature">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />
+          </svg>
+          <b>StackMonsters</b>
+          <span>— Ta collection Monster, au même endroit.</span>
+        </p>
+        <p class="accueil-public-independance">
+          StackMonsters est un projet indépendant, non affilié à Monster Energy et non édité par la marque.
+        </p>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -31,50 +31,54 @@ export const CATEGORIES = [
   'Tour Water',
   'Killer Brew',
   'Asia',
-] as const;
+] as const
 
-/** Autres mots qui désignent une catégorie dans un nom de canette (« Juice Monster » → Juiced). */
-const SYNONYMES: Record<string, (typeof CATEGORIES)[number]> = {
+/** Autres mots qui désignent une catégorie dans un nom de canette. */
+const SYNONYMES: Record<string, string> = {
   juice: 'Juiced/Punch Monster',
   juiced: 'Juiced/Punch Monster',
   ultra: 'Monster Ultra',
   rehab: 'Rehab Monster (Tea)',
   java: 'Java Monster (Coffee)',
+  'killer brew': 'Killer Brew',
 }
 
-/** Minuscules sans accents (NFD) : « États-Unis » → « etats-unis ». Partagée par la recherche et les filtres. */
-export const sansAccents = (texte: string) => texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+/** Normalise les accents et la casse pour les recherches. */
+export function sansAccents(texte: string): string {
+  return texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+}
 
-/**
- * Catégorie mentionnée dans le nom d'une canette, en mot entier, sans tenir compte des majuscules ni des accents :
- * « Monster Energy Ultra White » → Ultra, « Juice Monster Mango Loco » → Juiced. Si plusieurs catégories sont
- * citées, la première dans le nom l'emporte. Une catégorie de plusieurs mots (« Killer Brew ») doit être citée
- * en entier, dans l'ordre. Chaîne vide si aucune n'est citée.
- */
-
+/** Détecte la première catégorie reconnue dans le nom d'une canette. */
 export function categorieDuNom(nom: string): string {
-  const mots = sansAccents(nom).split(/[^a-z0-9]+/).filter(Boolean)
+  const texte = sansAccents(nom).replace(/-/g, ' ')
+  if (!texte.trim()) return ''
 
-  for (let i = 0; i < mots.length; i++) {
-    const trouvee =
-      SYNONYMES[mots[i]] ??
-      CATEGORIES.find((categorie) => {
-        const motsCategorie = sansAccents(categorie)
-          .split(/[^a-z0-9]+/)
-          .filter(Boolean)
+  const correspondances: { categorie: string; position: number }[] = []
 
-        return motsCategorie.every((mot, j) => mots[i + j] === mot)
-      })
+  for (const [synonyme, categorie] of Object.entries(SYNONYMES)) {
+    let position = texte.indexOf(synonyme)
 
-    if (trouvee) return trouvee
+    while (position !== -1) {
+      const avant = position === 0 ? '' : texte[position - 1]
+      const apres = texte[position + synonyme.length] ?? ''
+      const caractereMot = /[a-z0-9]/
+
+      if (!caractereMot.test(avant) && !caractereMot.test(apres)) {
+        correspondances.push({ categorie, position })
+        break
+      }
+
+      position = texte.indexOf(synonyme, position + 1)
+    }
   }
 
-  return ''
+  correspondances.sort((a, b) => a.position - b.position)
+  return correspondances[0]?.categorie ?? ''
 }
 
 export const REGIONS = ['Global', 'US', 'Canada', 'Europe', 'Europe/Aus', 'US/Global', 'Japan'] as const
 
-/** Variante d'une référence (valeurs contrôlées : mêmes que VARIANTES dans api/index.py). */
+/** Variante d'une référence (valeurs contrôlées, mêmes que VARIANTES dans api/index.py). */
 export const VARIANTES = ['Standard', 'Zero Sugar', 'Shot', 'Édition limitée', 'Collaboration'] as const
 
 /** Volumes les plus courants, en ml ; « Autre » permet de saisir un nombre. */

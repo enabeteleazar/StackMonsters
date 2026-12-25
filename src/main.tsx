@@ -4,30 +4,31 @@ import '@fontsource/oswald/latin-400.css'
 import '@fontsource/oswald/latin-500.css'
 import '@fontsource/oswald/latin-600.css'
 import '@fontsource/oswald/latin-700.css'
-import '@fontsource/bebas-neue/latin-400.css'
 import App from './App'
+import SiteVitrine from './components/SiteVitrine'
 import Consentement from './components/Consentement'
 import SeulementMobile from './components/SeulementMobile'
 import './styles.css'
 import { initSuivi } from './suivi'
 
+const estPwaInstallee = window.matchMedia('(display-mode: standalone)').matches ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true
+const afficherApplication = window.location.pathname === '/app' || window.location.pathname === '/app/' ||
+  (window.location.pathname === '/' && estPwaInstallee)
+
+// Cette classe ne concerne que l'application : la vitrine publique reste affichée sur ordinateur.
+document.documentElement.classList.toggle('application-mobile', afficherApplication)
+
 createRoot(document.getElementById('racine')!).render(
   <StrictMode>
-    <App />
+    {afficherApplication ? <App /> : <SiteVitrine />}
     <Consentement />
   </StrictMode>,
 )
 
 // Écran réservé aux ordinateurs (index.html), dans l'univers de l'accueil public.
 const ordinateur = document.getElementById('seulement-mobile')
-if (ordinateur) createRoot(ordinateur).render(<SeulementMobile />)
-
-// Sur ordinateur, la politique de confidentialité (lien du pied de page) reste lisible : elle seule
-// remplace l'écran « Site développé pour mobile » (voir styles.css).
-const suivreConfidentialite = () =>
-  document.documentElement.classList.toggle('voir-confidentialite', window.location.hash === '#confidentialite')
-suivreConfidentialite()
-window.addEventListener('hashchange', suivreConfidentialite)
+if (ordinateur && afficherApplication) createRoot(ordinateur).render(<SeulementMobile />)
 
 initSuivi()
 

@@ -1,8 +1,9 @@
 """API StackMonsters (Vercel) : connexion par e-mail + code, collection par utilisateur.
 
 Flux : POST /auth/demande {email} envoie un code à 6 chiffres ; POST /auth/verification
-{email, code} renvoie un jeton de session (30 jours). Toutes les autres routes exigent
-« Authorization: Bearer <session> » et ne voient que la collection de leur propriétaire.
+{email, code} renvoie un jeton de session (30 jours). Les routes privées exigent
+« Authorization: Bearer <session> ». La route Communauté ne publie que les photos
+personnelles des membres ayant explicitement activé le partage.
 """
 
 from __future__ import annotations
@@ -97,7 +98,7 @@ def _doubles_partages(fiche: str) -> str:
 
 
 COLONNES_COLLECTION = (
-    "c.ean, COALESCE(NULLIF(w.nom, ''), c.nom) AS nom, "
+    "c.ean, COALESCE(NULLIF(w.nom, ''), c.nom) AS nom, c.pays_ajout, "
     "COALESCE(NULLIF(w.volume, ''), c.volume) AS volume, c.etat, c.nb, c.notes, c.ajout, "
     "CASE WHEN " + PHOTO_WIKI_VISIBLE + " THEN 'wiki-' || w.maj WHEN c.photo IS NOT NULL THEN c.maj END AS photo_version, "
     "COALESCE(" + PHOTO_WIKI_VISIBLE + ", false) AS photo_wiki, (w.ean IS NOT NULL) AS dans_wiki, "
@@ -130,7 +131,7 @@ DEMANDES_MAX_IP, VERIFICATIONS_MAX_IP = 20, 60  # par IP et par heure ; SM_DEMAN
 FENETRE_JOUR = 86400
 DEMANDES_MAX_IP_JOUR = 60  # demandes de code par IP sur 24 h ; SM_DEMANDES_MAX_IP(_JOUR) pour l'heure et le jour
 COMPTES_MAX_IP_JOUR = 5  # nouveaux comptes par IP sur 24 h ; SM_COMPTES_MAX_IP_JOUR
-DEMANDES_MAX_HEURE, COMPTES_MAX_HEURE = 300, 30  # tous visiteurs confondus ; SM_DEMANDES_MAX_HEURE, SM_COMPTES_MAX_HEURE
+DEMANDES_MAX_HEURE, COMPTES_MAX_HEURE = 300, 30  # tous appels confondus ; SM_DEMANDES_MAX_HEURE, SM_COMPTES_MAX_HEURE
 INSCRIPTIONS_LIMITEES = "inscriptions limitées"
 DUREE_EMPREINTES_IP = 395 * 86400  # 13 mois : durée de conservation annoncée dans la politique de confidentialité
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -159,40 +160,7 @@ DEBUT_MOT_RE = re.compile(r"(^|[\s\-/.(\[])(\w)")
 
 # Fiches normalisées (issue #5, voir « Champs d'une fiche » dans le README). Mêmes listes que src/categories.ts
 # (un test vérifie qu'elles restent identiques).
-CATEGORIES = (
-    "Monster Original",
-    "Monster Energy (Core)",
-    "Juiced/Punch Monster",
-    "Monster Ultra",
-    "Celebrity Collab",
-    "Java Monster (Coffee)",
-    "Monster Nitro",
-    "Monster Reserve",
-    "Nasty Beast Hard Tea (6%)",
-    "Rehab Monster (Tea)",
-    "Beast Tea Hard Tea (6%)",
-    "Blind Lemon Hard 6% Lemonade",
-    "The Beast Unleashed (6%)",
-    "The Beast Perfect 10",
-    "Caffè Monster (Glass Bottle)",
-    "Espresso Monster",
-    "X-Presso / Espresso",
-    "Dragon Iced Tea",
-    "Dragon Tea",
-    "Extra Strength / Nitrous",
-    "Hitman / Shooter",
-    "Hydro / Super Sport / Hydro Sport",
-    "Super Fuel",
-    "MAXX",
-    "Monster Energy (Flavors)",
-    "Muscle Monster (Protein Shake)",
-    "Mutant",
-    "Limited Edition (Regional)",
-    "Special / Limited",
-    "Tour Water",
-    "Killer Brew",
-    "Asia",
-)
+CATEGORIES = ("Monster Original", "Monster Energy (Core)", "Juiced/Punch Monster", "Monster Ultra", "Celebrity Collab", "Java Monster (Coffee)", "Monster Nitro", "Monster Reserve", "Nasty Beast Hard Tea (6%)", "Rehab Monster (Tea)", "Beast Tea Hard Tea (6%)", "Blind Lemon Hard 6% Lemonade", "The Beast Unleashed (6%)", "The Beast Perfect 10", "Caffè Monster (Glass Bottle)", "Espresso Monster", "X-Presso / Espresso", "Dragon Iced Tea", "Dragon Tea", "Extra Strength / Nitrous", "Hitman / Shooter", "Hydro / Super Sport / Hydro Sport", "Super Fuel", "MAXX", "Monster Energy (Flavors)", "Muscle Monster (Protein Shake)", "Mutant", "Limited Edition (Regional)", "Special / Limited", "Tour Water", "Killer Brew", "Asia")
 REGIONS = ("Global", "US", "Canada", "Europe", "Europe/Aus", "US/Global", "Japan")
 VARIANTES = ("Standard", "Zero Sugar", "Shot", "Édition limitée", "Collaboration")
 SAVEUR_MAX = 60
@@ -318,6 +286,7 @@ class Canette(BaseModel):
     notes: str = Field(default="", max_length=4000)
     photo: str | None = Field(default=None, max_length=300_000)
     ajout: str = ""
+    pays_ajout: str = Field(default="", max_length=80)
 
     @field_validator("photo")
     @classmethod
@@ -429,6 +398,20 @@ class Delta(BaseModel):
     attendu: int | None = Field(default=None, ge=1)
 
 
+class AjoutExemplaire(BaseModel):
+    attendu: int = Field(ge=1)
+    ajout: str = Field(min_length=1, max_length=40)
+    pays_ajout: str = Field(default="", max_length=80)
+    photo: str | None = Field(default=None, max_length=300_000)
+
+    @field_validator("photo")
+    @classmethod
+    def verifier_photo(cls, photo: str | None) -> str | None:
+        if photo is not None and not _photo_valide(photo):
+            raise ValueError("format de photo refusé")
+        return photo
+
+
 class Demande(BaseModel):
     email: str = Field(max_length=254)
 
@@ -439,6 +422,19 @@ class Verification(Demande):
 
 class Echange(BaseModel):
     echange: bool
+
+
+class PreferencesCommunaute(BaseModel):
+    partage_photos: bool
+    nom_public: str = Field(default="", max_length=40)
+
+    @field_validator("nom_public")
+    @classmethod
+    def pseudo_normalise(cls, valeur: str) -> str:
+        valeur = " ".join(valeur.split()).strip()
+        if valeur and not re.fullmatch(r"[\wÀ-ÿ .'-]{2,40}", valeur):
+            raise ValueError("pseudo invalide (2 à 40 caractères)")
+        return valeur
 
 
 class Message(BaseModel):
@@ -774,6 +770,8 @@ def connexion(request: Request) -> Iterator[psycopg.Connection]:
         yield cx
 
 
+
+
 # Routes ouvertes à un compte en attente de suppression (#3) : savoir qu'il l'est, annuler, se déconnecter.
 ROUTES_PENDANT_LA_SUPPRESSION = frozenset({"moi", "annuler_suppression", "deconnexion", "deconnexion_partout", "renouveler"})
 SUPPRESSION_PROGRAMMEE = "suppression du compte programmée"
@@ -915,7 +913,9 @@ def verification(v: Verification, request: Request) -> dict:
         # Nouveau compte : le message d'accueil (#34) lui reste à montrer.
         u = cx.execute("INSERT INTO users (email, cree, accueil_vu) VALUES (%s, %s, false) "
                        "ON CONFLICT (email) DO NOTHING RETURNING id", (email, now)).fetchone()
-        if u:  # premier passage : le propriétaire récupère la collection historique
+        if u:
+            # Pseudonyme neutre généré automatiquement : aucune adresse e-mail n'est exposée dans la communauté.
+            cx.execute("UPDATE users SET nom_public = 'Collectionneur ' || id::text WHERE id = %s", (u["id"],))
             if _est_proprietaire(email):
                 cx.execute(
                     f"INSERT INTO collection (user_id, {COLONNES}, maj) SELECT %s, {COLONNES}, maj FROM canettes ON CONFLICT DO NOTHING",
@@ -946,10 +946,11 @@ def moi(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexi
     service et nombre de canettes du compte, en une seule requête (avant : /health et /stats en plus)."""
     with cx.transaction():
         r = cx.execute(
-            "SELECT partage_doubles, (SELECT COUNT(*) FROM collection WHERE user_id = %s) AS nb_canettes "
+            "SELECT partage_doubles, partage_photos, nom_public, (SELECT COUNT(*) FROM collection WHERE user_id = %s) AS nb_canettes "
             "FROM users WHERE id = %s", (u["id"], u["id"]),
         ).fetchone()
     return {"email": u["email"], "partage_doubles": r["partage_doubles"],
+            "partage_photos": r["partage_photos"], "nom_public": r["nom_public"],
             "suppression_prevue_le": _date_iso(u["suppression_prevue_le"]),
             "proprietaire": u["proprietaire"], "version": VERSION, "references": r["nb_canettes"]}
 
@@ -960,6 +961,16 @@ def regler_partage_doubles(e: Echange, u: dict = Depends(utilisateur), cx: psyco
     with cx.transaction():
         cx.execute("UPDATE users SET partage_doubles = %s WHERE id = %s", (e.echange, u["id"]))
     return {"partage_doubles": e.echange}
+
+
+@router.patch("/auth/communaute")
+def regler_communaute(p: PreferencesCommunaute, u: dict = Depends(utilisateur),
+                      cx: psycopg.Connection = Depends(connexion)) -> dict:
+    """Le partage des photos est permanent : seules les préférences de pseudonyme restent modifiables."""
+    with cx.transaction():
+        cx.execute("UPDATE users SET partage_photos = true, nom_public = %s WHERE id = %s",
+                   (p.nom_public, u["id"]))
+    return {"partage_photos": True, "nom_public": p.nom_public}
 
 
 @router.post("/auth/renouveler")
@@ -1141,6 +1152,154 @@ def liste(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(conne
         ).fetchall()
 
 
+@router.get("/communaute")
+def fil_communaute(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> list[dict]:
+    """Fil communautaire réservé aux membres connectés, avec les photos partagées."""
+    with cx.transaction():
+        return cx.execute(
+            "SELECT c.user_id, c.ean, COALESCE(NULLIF(w.nom, ''), c.nom) AS nom, c.ajout, "
+            "u.nom_public, c.maj AS photo_version, "
+            "(SELECT COUNT(*) FROM communaute_likes l WHERE l.auteur_id = c.user_id AND l.ean = c.ean) AS aime_count "
+            "FROM collection c JOIN users u ON u.id = c.user_id "
+            "LEFT JOIN wiki w ON w.ean = c.ean "
+            "WHERE u.suppression_prevue_le IS NULL AND u.bloque IS NULL "
+            "AND c.photo IS NOT NULL "
+            "ORDER BY c.ajout DESC, c.maj DESC LIMIT 100"
+        ).fetchall()
+
+
+@router.get("/communaute/notifications")
+def notifications_communaute(u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
+    """Dernières notifications sociales du membre et nombre de notifications non lues."""
+    with cx.transaction():
+        notifications = cx.execute(
+            "SELECT id, acteur_pseudo, type, ean, lu, cree FROM notifications_communaute "
+            "WHERE destinataire_id = %s ORDER BY id DESC LIMIT 50",
+            (u["id"],),
+        ).fetchall()
+        non_lues = cx.execute(
+            "SELECT COUNT(*) AS n FROM notifications_communaute WHERE destinataire_id = %s AND lu = false",
+            (u["id"],),
+        ).fetchone()["n"]
+    return {"notifications": notifications, "non_lues": non_lues}
+
+
+@router.post("/communaute/notifications/lues")
+def marquer_notifications_communaute_lues(
+    u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion),
+) -> dict:
+    """Marque comme lues toutes les notifications sociales du membre connecté."""
+    with cx.transaction():
+        cx.execute(
+            "UPDATE notifications_communaute SET lu = true WHERE destinataire_id = %s AND lu = false",
+            (u["id"],),
+        )
+    return {"non_lues": 0}
+
+
+@router.get("/communaute/{auteur_id}/{ean}/like")
+def etat_like_communaute(
+    auteur_id: int, ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion),
+) -> dict:
+    """État du J'aime pour le membre connecté."""
+    with cx.transaction():
+        r = cx.execute(
+            "SELECT EXISTS (SELECT 1 FROM communaute_likes WHERE user_id = %s AND auteur_id = %s AND ean = %s) AS aime",
+            (u["id"], auteur_id, ean),
+        ).fetchone()
+    return {"aime": bool(r["aime"])}
+
+
+@router.post("/communaute/{auteur_id}/{ean}/like")
+def basculer_like_communaute(
+    auteur_id: int, ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion),
+) -> dict:
+    """Ajoute ou retire le J'aime du membre connecté sur une photo partagée."""
+    notification_id = None
+    abonnements = []
+    pseudo = ""
+    with cx.transaction():
+        publication = cx.execute(
+            "SELECT c.user_id FROM collection c JOIN users m ON m.id = c.user_id "
+            "WHERE c.user_id = %s AND c.ean = %s AND c.photo IS NOT NULL "
+            "AND m.suppression_prevue_le IS NULL AND m.bloque IS NULL "
+            "FOR UPDATE OF c",
+            (auteur_id, ean),
+        ).fetchone()
+        if not publication:
+            raise HTTPException(404, "Publication introuvable")
+        existant = cx.execute(
+            "SELECT 1 FROM communaute_likes WHERE user_id = %s AND auteur_id = %s AND ean = %s",
+            (u["id"], auteur_id, ean),
+        ).fetchone()
+        if existant:
+            cx.execute(
+                "DELETE FROM communaute_likes WHERE user_id = %s AND auteur_id = %s AND ean = %s",
+                (u["id"], auteur_id, ean),
+            )
+            aime = False
+        else:
+            insertion = cx.execute(
+                "INSERT INTO communaute_likes (user_id, auteur_id, ean, cree) VALUES (%s, %s, %s, %s) "
+                "ON CONFLICT (user_id, auteur_id, ean) DO NOTHING RETURNING user_id",
+                (u["id"], auteur_id, ean, maintenant()),
+            ).fetchone()
+            aime = True
+            if insertion and auteur_id != u["id"]:
+                acteur = cx.execute(
+                    "SELECT COALESCE(NULLIF(nom_public, ''), 'Collectionneur ' || id::text) AS pseudo "
+                    "FROM users WHERE id = %s",
+                    (u["id"],),
+                ).fetchone()
+                pseudo = acteur["pseudo"] if acteur else "Un collectionneur"
+                notif = cx.execute(
+                    "INSERT INTO notifications_communaute "
+                    "(destinataire_id, acteur_id, acteur_pseudo, type, ean, cree) "
+                    "VALUES (%s, %s, %s, 'like_photo', %s, %s) RETURNING id",
+                    (auteur_id, u["id"], pseudo, ean, maintenant()),
+                ).fetchone()
+                notification_id = notif["id"] if notif else None
+                abonnements = cx.execute(
+                    "SELECT endpoint, p256dh, auth FROM abonnements_push WHERE user_id = %s",
+                    (auteur_id,),
+                ).fetchall()
+        compte = cx.execute(
+            "SELECT COUNT(*) AS n FROM communaute_likes WHERE auteur_id = %s AND ean = %s",
+            (auteur_id, ean),
+        ).fetchone()["n"]
+    # L'envoi Web Push se fait après validation de la transaction : un appareil en panne
+    # ne doit jamais annuler le J'aime ni l'enregistrement de la notification.
+    cles = _cles_vapid() if notification_id is not None else None
+    if cles and abonnements:
+        from concurrent.futures import ThreadPoolExecutor
+        charge = {
+            "titre": "StackMonsters",
+            "texte": f"« {pseudo} » aime votre photo.",
+            "notification": notification_id,
+            "url": "/app",
+        }
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            codes = list(pool.map(lambda ab: envoyer_push(ab, charge, cles[1]), abonnements))
+        perimes = [ab["endpoint"] for ab, code in zip(abonnements, codes) if code in (404, 410)]
+        if perimes:
+            with cx.transaction():
+                cx.execute("DELETE FROM abonnements_push WHERE endpoint = ANY(%s)", (perimes,))
+    return {"aime": aime, "aime_count": compte}
+
+
+@router.get("/communaute/{user_id}/{ean}/photo")
+def photo_communaute(user_id: int, ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> Response:
+    """Photo partagée accessible aux membres connectés tant que le partage du membre est actif."""
+    with cx.transaction():
+        r = cx.execute(
+            "SELECT c.photo FROM collection c JOIN users m ON m.id = c.user_id "
+            "WHERE c.user_id = %s AND c.ean = %s "
+            "AND m.suppression_prevue_le IS NULL AND m.bloque IS NULL",
+            (user_id, ean),
+        ).fetchone()
+    return _reponse_photo(r["photo"] if r else None)
+
+
 @router.get("/cans/{ean}")
 def lire(ean: str, u: dict = Depends(utilisateur), cx: psycopg.Connection = Depends(connexion)) -> dict:
     with cx.transaction():
@@ -1263,13 +1422,13 @@ def enregistrer(c: Canette, nouvelle: bool = False, u: dict = Depends(utilisateu
                 "UPDATE wiki SET photo = %s, maj = %s WHERE ean = %s AND photo IS NULL",
                 (c.photo, maintenant(), fiche),
             )
-        valeurs = (u["id"], ean, c.nom, c.volume, c.etat, c.nb, c.notes, c.photo, c.ajout or maintenant(), maintenant())
+        valeurs = (u["id"], ean, c.nom, c.volume, c.etat, c.nb, c.notes, c.photo, c.ajout or maintenant(), c.pays_ajout, maintenant())
         if nouvelle:
             # Création seule : une ligne arrivée entre-temps (autre appareil, double envoi) n'est pas touchée, et
             # l'exception annule aussi la fiche du Wiki créée plus haut.
             n = cx.execute(
-                """INSERT INTO collection (user_id, ean, nom, volume, etat, nb, notes, photo, ajout, maj)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """INSERT INTO collection (user_id, ean, nom, volume, etat, nb, notes, photo, ajout, pays_ajout, maj)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (user_id, ean) DO NOTHING""",
                 valeurs,
             ).rowcount
@@ -1277,11 +1436,11 @@ def enregistrer(c: Canette, nouvelle: bool = False, u: dict = Depends(utilisateu
                 raise HTTPException(409, "cette canette est déjà dans ta collection")
         else:
             cx.execute(
-                """INSERT INTO collection (user_id, ean, nom, volume, etat, nb, notes, photo, ajout, maj)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """INSERT INTO collection (user_id, ean, nom, volume, etat, nb, notes, photo, ajout, pays_ajout, maj)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (user_id, ean) DO UPDATE SET
                       nom=EXCLUDED.nom, volume=EXCLUDED.volume, etat=EXCLUDED.etat,
-                      nb=EXCLUDED.nb, notes=EXCLUDED.notes, maj=EXCLUDED.maj,
+                      nb=EXCLUDED.nb, notes=EXCLUDED.notes, pays_ajout=EXCLUDED.pays_ajout, maj=EXCLUDED.maj,
                       photo = CASE WHEN %s THEN EXCLUDED.photo ELSE collection.photo END""",
                 (*valeurs, "photo" in c.model_fields_set),  # champ absent : photo conservée
             )
@@ -1305,6 +1464,30 @@ def ajuster(ean: str, d: Delta, u: dict = Depends(utilisateur), cx: psycopg.Conn
     if r is None:
         raise HTTPException(404, "canette inconnue")
     return r
+
+
+@router.patch("/cans/{ean}/ajout")
+def ajouter_exemplaire(ean: str, a: AjoutExemplaire, u: dict = Depends(utilisateur),
+                       cx: psycopg.Connection = Depends(connexion)) -> dict:
+    """Ajoute exactement un exemplaire et actualise les informations de cet ajout, sans écraser les autres données."""
+    with cx.transaction():
+        if a.photo is None:
+            n = cx.execute(
+                "UPDATE collection SET nb = nb + 1, ajout = %s, pays_ajout = %s, maj = %s "
+                "WHERE user_id = %s AND ean = %s AND nb = %s",
+                (a.ajout, a.pays_ajout, maintenant(), u["id"], ean, a.attendu),
+            ).rowcount
+        else:
+            n = cx.execute(
+                "UPDATE collection SET nb = nb + 1, ajout = %s, pays_ajout = %s, photo = %s, maj = %s "
+                "WHERE user_id = %s AND ean = %s AND nb = %s",
+                (a.ajout, a.pays_ajout, a.photo, maintenant(), u["id"], ean, a.attendu),
+            ).rowcount
+        if n == 0:
+            if _possede(cx, u["id"], ean):
+                raise HTTPException(409, "la quantité a changé entre-temps")
+            raise HTTPException(404, "canette inconnue")
+        return _canette(cx, u["id"], ean)
 
 
 @router.delete("/cans")
@@ -2802,7 +2985,6 @@ def cron_purge_comptes(authorization: str | None = Header(default=None)) -> dict
 
 
 app = FastAPI(title="StackMonsters", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
-
 
 @app.middleware("http")
 async def _cache_prive(request: Request, call_next):

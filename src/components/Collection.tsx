@@ -1,12 +1,12 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronRight, PackageSearch, SearchCheck } from 'lucide-react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Heart, PackageSearch, Search, SearchCheck, SlidersHorizontal, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
 import type { Canette, FicheWiki as Fiche } from '../types'
-import { sansAccents } from '../categories'
+import { CATEGORIES, sansAccents } from '../categories'
 import FicheWiki from './FicheWiki'
-import BarreFiltres, { type Pastille } from './BarreFiltres'
 import FiltresWiki, { libelleGamme } from './FiltresWiki'
 import PhotoWiki from './PhotoWiki'
+import './Collection.css'
 
 type Props = {
   canettes: Canette[]
@@ -15,7 +15,6 @@ type Props = {
 }
 
 type Onglet = 'possedees' | 'recherchees'
-
 type Tri = 'recent' | 'nom'
 
 const TRIS: { valeur: Tri; libelle: string }[] = [
@@ -23,10 +22,8 @@ const TRIS: { valeur: Tri; libelle: string }[] = [
   { valeur: 'nom', libelle: 'A → Z' },
 ]
 
-/** Champs communs aux canettes possédées et aux fiches recherchées, pour la recherche et les filtres. */
 type Filtrable = { nom: string; ean: string; flavor?: string; categorie: string; region: string; variante?: string }
 
-/** Chaque mot saisi doit apparaître dans le nom, la saveur, le pays, la gamme ou le code-barres (sans accents). */
 function correspond(c: Filtrable, mots: string[], gamme: string, region: string, variante: string) {
   if (gamme && c.categorie !== gamme) return false
   if (region && c.region !== region) return false
@@ -35,7 +32,6 @@ function correspond(c: Filtrable, mots: string[], gamme: string, region: string,
   return mots.every((m) => texte.includes(m))
 }
 
-/** Collection du compte, en liste (photo à gauche, nom à droite), dans l'univers de la landing page. */
 function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   const [q, setQ] = useState('')
   const [tri, setTri] = useState<Tri>('recent')
@@ -43,11 +39,36 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   const [region, setRegion] = useState('')
   const [variante, setVariante] = useState('')
   const [filtresOuverts, setFiltresOuverts] = useState(false)
+  const [rechercheOuverte, setRechercheOuverte] = useState(false)
   const [onglet, setOnglet] = useState<Onglet>('possedees')
-  // Canettes marquées « Je la cherche » (fiches du Wiki) ; null : pas encore chargées ou injoignables.
+  const [catalogue, setCatalogue] = useState<Fiche[] | null>(null)
+  const [erreurCatalogue, setErreurCatalogue] = useState(false)
   const [recherchees, setRecherchees] = useState<Fiche[] | null>(null)
+  const chargementRechercheesLance = useRef(false)
   const [erreurRecherchees, setErreurRecherchees] = useState(false)
   const [ouverte, setOuverte] = useState<string | null>(null)
+
+  // Le catalogue du Wiki est partagé : seules les fiches publiques sont chargées.
+  // Les photos sont ensuite demandées séparément et à la demande via PhotoWiki.
+  const chargerCatalogue = useCallback(async () => {
+    try {
+      const toutes: Fiche[] = []
+      for (let page = 1; ; page++) {
+        const r = await api.wikiRecherche({ tri: 'nom', page, par_page: 60 })
+        toutes.push(...r.fiches)
+        if (page >= r.pages) break
+      }
+      setCatalogue(toutes)
+      setErreurCatalogue(false)
+    } catch (e) {
+      if (e instanceof NonAutorise) surNonAutorise()
+      else setErreurCatalogue(true)
+    }
+  }, [surNonAutorise])
+
+  useEffect(() => {
+    void chargerCatalogue()
+  }, [chargerCatalogue])
 
   const chargerRecherchees = useCallback(async () => {
     try {
@@ -65,137 +86,170 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
     }
   }, [surNonAutorise])
 
-  // Rechargées quand la collection change : une canette ajoutée n'est plus recherchée.
   useEffect(() => {
+    if (chargementRechercheesLance.current) return
+    chargementRechercheesLance.current = true
     void chargerRecherchees()
-  }, [chargerRecherchees, canettes.length])
+  }, [chargerRecherchees])
 
   const fermer = useCallback(() => setOuverte(null), [])
-  const ficheOuverte = ouverte ? (recherchees?.find((f) => f.ean === ouverte) ?? null) : null
-  // Une canette décochée « Je la cherche » reste affichée tant que sa fiche est ouverte, puis quitte la liste
-  // (même si la réponse du serveur arrive après la fermeture).
+  const ficheOuverte = ouverte
+    ? (recherchees?.find((f) => f.ean === ouverte) ?? catalogue?.find((f) => f.ean === ouverte) ?? null)
+    : null
   const cherchees = useMemo(
     () => recherchees?.filter((f) => f.je_cherche !== false || f.ean === ouverte) ?? null,
     [recherchees, ouverte],
   )
-
   const mots = useMemo(() => sansAccents(q).split(/\s+/).filter(Boolean), [q])
+
+  const catalogueFiltre = useMemo(() => {
+    const filtrees = (catalogue ?? []).filter((f) => correspond(f, mots, gamme, region, variante))
+    return tri === 'nom' ? [...filtrees].sort((a, b) => a.nom.localeCompare(b.nom)) : filtrees
+  }, [catalogue, mots, gamme, region, variante, tri])
 
   const rechercheesVues = useMemo(() => {
     const filtrees = (cherchees ?? []).filter((f) => correspond(f, mots, gamme, region, variante))
     return tri === 'nom' ? [...filtrees].sort((a, b) => a.nom.localeCompare(b.nom)) : filtrees
   }, [cherchees, mots, gamme, region, variante, tri])
 
-  const vues = useMemo(() => {
-    const filtrees = canettes.filter((c) => correspond(c, mots, gamme, region, variante))
-    return filtrees.sort((a, b) => (tri === 'nom' ? a.nom.localeCompare(b.nom) : b.ajout.localeCompare(a.ajout)))
-  }, [canettes, mots, gamme, region, variante, tri])
+  const possedees = useMemo(() => new Set(canettes.map((c) => c.ean)), [canettes])
+  const totalCatalogue = catalogue?.length ?? 0
+  const totalPossedees = catalogue?.filter((f) => possedees.has(f.ean)).length ?? canettes.length
+  const progression = totalCatalogue ? Math.round((totalPossedees / totalCatalogue) * 100) : 0
 
-  const pastilles = [
-    gamme && { cle: 'gamme', libelle: libelleGamme(gamme), retirer: () => setGamme('') },
-    region && { cle: 'region', libelle: region, retirer: () => setRegion('') },
-    variante && { cle: 'variante', libelle: variante, retirer: () => setVariante('') },
-    tri !== 'recent' && { cle: 'tri', libelle: TRIS.find((t) => t.valeur === tri)?.libelle ?? tri, retirer: () => setTri('recent') },
-  ].filter((p): p is Pastille => !!p)
+  const groupes = useMemo(() => {
+    const parCategorie = new Map<string, Fiche[]>()
+    for (const f of catalogueFiltre) {
+      const categorie = f.categorie || 'Sans catégorie'
+      const groupe = parCategorie.get(categorie) ?? []
+      groupe.push(f)
+      parCategorie.set(categorie, groupe)
+    }
+    const ordre = [
+      ...CATEGORIES.filter((c) => parCategorie.has(c)),
+      ...[...parCategorie.keys()].filter((c) => !CATEGORIES.includes(c as (typeof CATEGORIES)[number])).sort((a, b) => a.localeCompare(b)),
+    ]
+    return ordre.map((categorie) => {
+      const fiches = parCategorie.get(categorie) ?? []
+      return { categorie, fiches, possedees: fiches.filter((f) => possedees.has(f.ean)).length }
+    })
+  }, [catalogueFiltre, possedees])
+
   const effacerFiltres = () => {
     setGamme('')
     setRegion('')
     setVariante('')
     setTri('recent')
+    setQ('')
   }
-  const filtresActifs = !!(mots.length || gamme || region || variante)
-  const affichees = onglet === 'possedees' ? vues : rechercheesVues
+  const filtresActifs = !!(mots.length || gamme || region || variante || tri !== 'recent')
+  const filtresSelectionnes = !!(gamme || region || variante || tri !== 'recent')
+  const affichees = onglet === 'possedees' ? catalogueFiltre : rechercheesVues
 
   return (
-    <section className="collec">
-      <span className="lueur-page" aria-hidden="true" />
+    <section className="collec collection-alt">
+      <div className="collection-alt-inner">
+        <section className="collection-alt-hero">
+          <div className="collection-alt-hero-copy">
+            <h1>Ma <em>collection.</em></h1>
+            <p>{onglet === 'recherchees' ? 'Les canettes que tu souhaites retrouver.' : 'Toutes les références du catalogue, possédées ou à découvrir.'}</p>
+            <div className="collection-alt-total">
+              <strong>{onglet === 'recherchees' ? (cherchees?.length ?? '—') : (catalogue ? `${totalPossedees}/${totalCatalogue}` : '—')}</strong>
+              <span>{onglet === 'recherchees' ? 'CANETTES SOUHAITÉES' : `${progression}% DE LA COLLECTION`}</span>
+            </div>
+          </div>
+          <img className="collection-alt-hero-mark" src="/images/logo-badge.svg" alt="" />
+          <div className="collection-alt-actions" aria-label="Actions de collection">
+            <button type="button" className={onglet === 'recherchees' ? 'is-active' : ''} aria-label="Afficher mes souhaits" title="Souhaits" onClick={() => setOnglet(onglet === 'recherchees' ? 'possedees' : 'recherchees')}>
+              <Heart size={20} />
+              {cherchees && cherchees.length > 0 && <i>{cherchees.length}</i>}
+            </button>
+            <button type="button" className={rechercheOuverte ? 'is-active' : ''} aria-label="Ouvrir la recherche" title="Recherche" onClick={() => setRechercheOuverte(!rechercheOuverte)}>
+              <Search size={20} />
+            </button>
+            <button type="button" className={filtresOuverts ? 'is-active' : ''} aria-label="Ouvrir les filtres" aria-pressed={filtresOuverts} title="Filtres" onClick={() => setFiltresOuverts(true)}>
+              <SlidersHorizontal size={20} />
+              {filtresSelectionnes && <i aria-label="Filtres sélectionnés" />}
+            </button>
+          </div>
+        </section>
 
-      <div className="collec-contenu">
-        {/* En-tête compact, comme le Wiki : titre et nombre de canettes sur une ligne. */}
-        <div className="wiki-tete">
-          <h1 className="collec-titre">
-            Ma collection <b>Monster.</b>
-          </h1>
-          <p className="collec-compte">
-            <b>{canettes.length}</b> canette{canettes.length > 1 ? 's' : ''}
-          </p>
+        {rechercheOuverte && (
+          <div className="collection-alt-tools">
+            <label className="collection-alt-search">
+              <Search size={19} aria-hidden="true" />
+              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher une canette..." aria-label="Rechercher une canette" />
+              {q && <button type="button" aria-label="Effacer la recherche" onClick={() => setQ('')}><X size={17} /></button>}
+            </label>
+          </div>
+        )}
+
+        <div className="collection-alt-results-head">
+          <div><h2>{onglet === 'possedees' ? 'Catalogue par catégorie' : 'Ta liste de recherche'}</h2></div>
+          <span>{catalogue === null && onglet === 'possedees' ? 'CHARGEMENT…' : `${affichees.length} RÉF.`}</span>
         </div>
 
-        <div className="collec-tri collec-onglets" role="tablist" aria-label="Partie de la collection">
-          <button role="tab" aria-selected={onglet === 'possedees'} onClick={() => setOnglet('possedees')}>
-            Possédées · {canettes.length}
-          </button>
-          <button role="tab" aria-selected={onglet === 'recherchees'} onClick={() => setOnglet('recherchees')}>
-            <SearchCheck size={16} aria-hidden="true" />
-            Recherchées{cherchees ? ` · ${cherchees.length}` : ''}
-          </button>
-        </div>
-
-        <BarreFiltres
-          q={q}
-          surSaisie={setQ}
-          nom="recherche"
-          libelle="Chercher un nom"
-          pastilles={pastilles}
-          surOuvrirFiltres={() => setFiltresOuverts(true)}
-          surEffacer={effacerFiltres}
-        />
         {filtresActifs && (
-          <p className="wiki-resultats" aria-live="polite">
-            {affichees.length} résultat{affichees.length > 1 ? 's' : ''}
-          </p>
+          <div className="collection-alt-active-filters">
+            <span>Filtres actifs</span>
+            {gamme && <button onClick={() => setGamme('')}>{libelleGamme(gamme)} <X size={13} /></button>}
+            {region && <button onClick={() => setRegion('')}>{region} <X size={13} /></button>}
+            {variante && <button onClick={() => setVariante('')}>{variante} <X size={13} /></button>}
+            {tri !== 'recent' && <button onClick={() => setTri('recent')}>A → Z <X size={13} /></button>}
+            {mots.length > 0 && <button onClick={() => setQ('')}>Recherche <X size={13} /></button>}
+            <button className="collection-alt-clear" onClick={effacerFiltres}>Tout effacer</button>
+          </div>
         )}
 
         {onglet === 'possedees' ? (
-          vues.length ? (
-            <ul className="collec-liste">
-              {vues.map((c) => (
-                <li key={c.ean}>
-                  <button className="collec-ligne" onClick={() => surOuvrir(c.ean)}>
-                    <span className="collec-photo">
-                      <PhotoWiki source="collection" ean={c.ean} version={c.photo_version} taille={20} />
-                    </span>
-                    <span className="collec-nom">{c.nom || 'Sans nom'}</span>
-                    <ChevronRight size={20} className="collec-chevron" />
-                  </button>
-                </li>
+          catalogue === null ? (
+            <p className="collection-alt-empty"><PackageSearch size={34} />{erreurCatalogue ? 'Catalogue indisponible. Vérifie la connexion puis réessaie.' : 'Chargement du catalogue partagé…'}</p>
+          ) : groupes.length ? (
+            <div className="wiki-categories collection-catalogue">
+              {groupes.map((groupe) => (
+                <section className="wiki-categorie" key={groupe.categorie}>
+                  <h2>
+                    <span>{groupe.categorie}</span>
+                    <span className="wiki-categorie-compteur">{groupe.possedees}/{groupe.fiches.length}</span>
+                  </h2>
+                  <div className="wiki-categorie-canettes">
+                    {groupe.fiches.map((f) => {
+                      const possedee = possedees.has(f.ean)
+                      return (
+                        <button
+                          key={f.ean}
+                          type="button"
+                          className={`wiki-canette${possedee ? ' is-owned' : ' is-missing'}`}
+                          onClick={() => possedee ? surOuvrir(f.ean) : setOuverte(f.ean)}
+                          aria-label={`${f.nom || 'Canette sans nom'} — ${possedee ? 'dans ta collection' : 'à découvrir'}`}
+                          title={f.nom}
+                        >
+                          <PhotoWiki ean={f.ean} version={f.photo} />
+                        </button>
+                      )
+                    })}
+                  </div>
+                </section>
               ))}
-            </ul>
+            </div>
           ) : (
-            <p className="collec-vide">
-              <PackageSearch size={34} />
-              {canettes.length
-                ? 'Aucune canette ne correspond à ces critères.'
-                : 'Rien ici pour l’instant. Scanne ta première canette.'}
-            </p>
+            <p className="collection-alt-empty"><PackageSearch size={34} />Aucune canette ne correspond à ces critères.</p>
           )
         ) : rechercheesVues.length ? (
-          <ul className="collec-liste">
+          <div className="collection-alt-grid">
             {rechercheesVues.map((f) => (
-              <li key={f.ean}>
-                <button className="collec-ligne" onClick={() => setOuverte(f.ean)}>
-                  <span className="collec-photo">
-                    <PhotoWiki ean={f.ean} version={f.photo} taille={20} />
-                  </span>
-                  <span className="collec-nom">{f.nom || 'Sans nom'}</span>
-                  <ChevronRight size={20} className="collec-chevron" />
-                </button>
-              </li>
+              <button className="collection-alt-card" key={f.ean} onClick={() => setOuverte(f.ean)}>
+                <span className="collection-alt-card-art">
+                  <PhotoWiki ean={f.ean} version={f.photo} taille={20} />
+                </span>
+              </button>
             ))}
-          </ul>
+          </div>
         ) : (
-          <p className="collec-vide">
-            <SearchCheck size={34} />
-            {erreurRecherchees && recherchees === null
-              ? 'Liste des canettes recherchées indisponible hors ligne.'
-              : cherchees === null
-                ? 'Chargement…'
-                : cherchees.length
-                  ? 'Aucune canette ne correspond à ces critères.'
-                  : 'Aucune canette recherchée. Dans le Wiki, ouvre une fiche et touche « Je la cherche ».'}
-          </p>
+          <p className="collection-alt-empty"><SearchCheck size={34} />{erreurRecherchees && recherchees === null ? 'Liste des canettes recherchées indisponible hors ligne.' : cherchees === null ? 'Chargement…' : cherchees.length ? 'Aucune canette ne correspond à ces critères.' : 'Aucune canette recherchée. Dans le Wiki, ouvre une fiche et touche « Je la cherche ».'}</p>
         )}
       </div>
+
       {filtresOuverts && (
         <FiltresWiki
           gamme={gamme}
@@ -223,15 +277,12 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
       {ficheOuverte && (
         <FicheWiki
           fiche={ficheOuverte}
-          peutEditer={false}
+          libelleRetour="Retour à la collection"
           surFermeture={fermer}
           surNonAutorise={surNonAutorise}
-          surEnregistree={(eanOriginal, maj) =>
+          surEnregistree={(eanOriginal, maj) => {
             setRecherchees((liste) => liste?.map((f) => (f.ean === eanOriginal ? { ...f, ...maj } : f)) ?? null)
-          }
-          surSupprimee={(ean) => {
-            setRecherchees((liste) => liste?.filter((f) => f.ean !== ean) ?? null)
-            setOuverte(null)
+            setCatalogue((liste) => liste?.map((f) => (f.ean === eanOriginal ? { ...f, ...maj } : f)) ?? null)
           }}
         />
       )}
@@ -239,6 +290,4 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
   )
 }
 
-// Mémorisée (P-F-11) : les rendus de App (message temporaire, relectures) ne la recalculent plus si ses props
-// n'ont pas changé.
 export default memo(Collection)

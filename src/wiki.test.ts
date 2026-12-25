@@ -48,7 +48,7 @@ describe('fichesCorrespondantes', () => {
 })
 
 describe('options du catalogue', () => {
-  it('contient les catégories, les 7 régions et les statuts proposés', () => {
+  it('contient les 32 catégories et les 7 régions proposées', () => {
     expect(CATEGORIES).toEqual([
       'Monster Original',
       'Monster Energy (Core)',

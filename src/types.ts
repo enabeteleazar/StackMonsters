@@ -26,6 +26,8 @@ export type Canette = {
   /** Description de la fiche du Wiki (lecture seule depuis la collection). */
   description?: string
   ajout: string
+  /** Pays dans lequel le membre a ajouté la canette à sa collection. */
+  pays_ajout: string
 }
 
 export const CANETTE_VIDE = (ean: string): Canette => ({
@@ -42,6 +44,7 @@ export const CANETTE_VIDE = (ean: string): Canette => ({
   photo: null,
   photo_version: null,
   ajout: new Date().toISOString(),
+  pays_ajout: '',
 })
 
 export const ETATS = ['Pleine', 'Vide', 'Ouverte proprement', 'Cabossée'] as const
@@ -175,3 +178,25 @@ export type EtatEchanges = {
 
 export type MessageEchange = { id: number; de_moi: boolean; texte: string; cree: string }
 
+
+
+/** Publication photo volontaire dans le fil Communauté. */
+export type PublicationCommunaute = {
+  user_id: number
+  ean: string
+  nom: string
+  ajout: string
+  nom_public: string
+  photo_version: string
+  aime_count: number
+}
+
+/** Notification reçue lorsqu'un collectionneur aime une photo. */
+export type NotificationCommunaute = {
+  id: number
+  acteur_pseudo: string
+  type: string
+  ean: string
+  lu: boolean
+  cree: string
+}
