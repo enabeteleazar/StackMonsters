@@ -833,7 +833,7 @@ def test_vider_sa_collection_seulement(env):
     c, codes = env
     ha, hb = connecter(c, codes, A), connecter(c, codes, B)
     c.put("/api/cans", json=canette("2000000000015", nom="Mango", photo=PNG_1PX, notes="privé"), headers=ha)
-    c.put("/api/cans", json=canette("2000000000022", nom="Ultra"), headers=ha)
+    c.put("/api/cans", json=canette("2000000000022", nom="Monster Ultra"), headers=ha)
     c.put("/api/cans", json=canette("2000000000015", nom="Mango"), headers=hb)
     vider = lambda h, corps: c.request("DELETE", "/api/cans", json=corps, headers=h)
     assert vider({}, {"confirmation": "vider"}).status_code == 401
@@ -845,7 +845,7 @@ def test_vider_sa_collection_seulement(env):
     assert c.get("/api/cans", headers=ha).json() == []
     assert c.get("/api/auth/moi", headers=ha).status_code == 200  # le compte reste
     assert [x["nom"] for x in c.get("/api/cans", headers=hb).json()] == ["Mango"]  # l'autre collection aussi
-    assert fiche(c, hb, "2000000000022")["nom"] == "Ultra"  # le Wiki ne change pas
+    assert fiche(c, hb, "2000000000022")["nom"] == "Monster Ultra"  # le Wiki ne change pas
     assert vider(ha, {"confirmation": "vider"}).json() == {"retirees": 0}
 
 
@@ -1010,7 +1010,7 @@ def test_compte_en_attente_invisible_des_autres_et_echanges_en_cours_annules(env
     ha, hb, eid = _conversation_ouverte(c, codes)  # A a Mango en double, B le cherche : conversation ouverte
     c.post(f"/api/echanges/{eid}/messages", json={"texte": "Samedi ?"}, headers=hb)
     hc = connecter(c, codes, C)
-    c.put("/api/cans", json=canette("2000000000022", nom="Ultra"), headers=hc)
+    c.put("/api/cans", json=canette("2000000000022", nom="Monster Ultra"), headers=hc)
     c.post("/api/wiki/2000000000022/recherche", headers=ha)  # A cherche Ultra
     assert fiche(c, hc, "2000000000015")["doubles"] == 1 and fiche(c, hc, "2000000000022")["recherches"] == 1
     assert supprimer(c, ha, A).status_code == 200
@@ -1041,7 +1041,7 @@ def test_annuler_la_suppression_restaure_le_compte(env):
     for h in (ha, hb):
         assert c.post(f"/api/echanges/{eid}/valider", headers=h).status_code == 200  # échange terminé
     hc = connecter(c, codes, C)
-    c.put("/api/cans", json=canette("2000000000022", nom="Ultra", nb=2), headers=hc)
+    c.put("/api/cans", json=canette("2000000000022", nom="Monster Ultra", nb=2), headers=hc)
     c.post("/api/wiki/2000000000022/recherche", headers=ha)
     en_cours = _echanges(c, ha)["notifications"][0]["id"]  # A cherche Ultra, C l'a en double : mise en relation
     collection = c.get("/api/cans", headers=ha).json()
@@ -1424,7 +1424,7 @@ def test_canette_sans_code_barres_recoit_un_code_tire_du_nom(env):
         r = c.put("/api/cans", json=canette("LOCAL-TEST", nom="test  sans code", categorie="Monster Ultra"), headers=ha)
         assert r.status_code == 200
         assert (r.json()["ean"], r.json()["nom"]) == (code, "Test Sans Code")
-        assert fiche(c, hb, code)["categorie"] == "Ultra"
+        assert fiche(c, hb, code)["categorie"] == "Monster Ultra"
         # Même nom, autre compte : même code, donc la même fiche du Wiki, sans doublon.
         assert c.put("/api/cans", json=canette("LOCAL-AUTRE", nom="Test Sans Code"), headers=hb).json()["ean"] == code
         # Même nom dans la même collection : refusé plutôt qu'écraser la canette existante.
@@ -1501,9 +1501,9 @@ def test_wiki_modification_reservee_au_proprietaire(env, monkeypatch):
     assert r.status_code == 200 and r.json()["description"] == "Boisson énergisante."
     assert "edition" not in r.json()
     assert (r.json()["categorie"], r.json()["flavor"], r.json()["status"], r.json()["region"]) == (
-        "Ultra", "Mango Tropical", "Active", "Global",
+        "Monster Ultra", "Mango Tropical", "Active", "Global",
     )
-    assert c.get("/api/cans/2000000000015", headers=hb).json()["categorie"] == "Ultra"
+    assert c.get("/api/cans/2000000000015", headers=hb).json()["categorie"] == "Monster Ultra"
     assert fiche(c, hb, "2000000000015")["description"] == "Boisson énergisante."
     assert c.put("/api/wiki/TEST-INCONNU", json=corps, headers=ha).status_code == 404
     assert c.put("/api/wiki/2000000000015", json={"description": "x" * 4001}, headers=ha).status_code == 422
@@ -1569,7 +1569,7 @@ def test_wiki_refuse_code_barres_deja_utilise(env, monkeypatch):
     monkeypatch.setenv("OWNER_EMAIL", A)
     ha, hb = connecter(c, codes, A), connecter(c, codes, B)
     c.put("/api/cans", json=canette(ean="2000000000015", nom="Mango"), headers=hb)
-    c.put("/api/cans", json=canette(ean="2000000000022", nom="Ultra"), headers=hb)
+    c.put("/api/cans", json=canette(ean="2000000000022", nom="Monster Ultra"), headers=hb)
 
     corps = {"ean": "2000000000022", "nom": "Mango", "volume": "", "description": ""}
     r = c.put("/api/wiki/2000000000015", json=corps, headers=ha)
@@ -1935,7 +1935,7 @@ def test_recherche_des_fiches_signalees_reservee_au_proprietaire(env, monkeypatc
     monkeypatch.setenv("OWNER_EMAIL", A)
     ha, hb = connecter(c, codes, A), connecter(c, codes, B)
     c.put("/api/cans", json=canette(nom="Mango"), headers=hb)
-    c.put("/api/cans", json=canette("2000000000022", nom="Ultra"), headers=hb)
+    c.put("/api/cans", json=canette("2000000000022", nom="Monster Ultra"), headers=hb)
     c.post("/api/wiki/2000000000015/signalement", json={"motif": "Mauvais nom"}, headers=hb)
 
     r = _rechercher(c, ha, signalees="true")
@@ -1950,7 +1950,7 @@ def test_une_fiche_creee_par_un_membre_est_a_verifier(env, monkeypatch):
     monkeypatch.setenv("OWNER_EMAIL", A)
     ha, hb = connecter(c, codes, A), connecter(c, codes, B)
     c.put("/api/cans", json=canette("2000000000015", nom="Mango"), headers=hb)
-    c.put("/api/cans", json=canette("2000000000022", nom="Ultra"), headers=ha)
+    c.put("/api/cans", json=canette("2000000000022", nom="Monster Ultra"), headers=ha)
     assert "moderation" not in fiche(c, hb, "2000000000015")  # statut réservé au propriétaire
     assert fiche(c, ha, "2000000000015")["moderation"] == "en_attente"
     assert fiche(c, ha, "2000000000022")["moderation"] == "acceptee"  # créée par le propriétaire
@@ -2014,7 +2014,7 @@ def test_moderation_accepter_refuser_et_historique(env, monkeypatch):
     assert r["moderation"] == "acceptee" and [m["decision"] for m in r["moderations"]] == ["refusee", "acceptee"]
     assert "moderations" not in fiche(c, hb, "2000000000015")  # historique réservé au propriétaire
 
-    c.put("/api/cans", json=canette("2000000000022", nom="Ultra"), headers=hb)
+    c.put("/api/cans", json=canette("2000000000022", nom="Monster Ultra"), headers=hb)
     r = _rechercher(c, ha, a_verifier="true", par_page=60)
     eans = [f["ean"] for f in r["fiches"]]
     assert "2000000000022" in eans and "2000000000015" not in eans and r["a_verifier"] == len(eans)
@@ -2071,7 +2071,7 @@ def test_ajout_depuis_la_collection_normalise_sans_bloquer(env):
     # Une ancienne appli encore en cache envoie un volume nu ou illisible : accepté, mis au format si possible.
     assert c.put("/api/cans", json=canette("2000000000015", nom="Mango", volume="500", variante="Shot"),
                  headers=h).status_code == 200
-    assert c.put("/api/cans", json=canette("2000000000022", nom="Ultra", volume="un grand", variante="Géante"),
+    assert c.put("/api/cans", json=canette("2000000000022", nom="Monster Ultra", volume="un grand", variante="Géante"),
                  headers=h).status_code == 200
     f1, f2 = fiche(c, h, "2000000000015"), fiche(c, h, "2000000000022")
     assert (f1["volume"], f1["variante"]) == ("500 ml", "Shot")
@@ -2208,7 +2208,7 @@ def test_filtre_doubles_disponibles(env):
     c, codes = env
     ha = connecter(c, codes, A)
     c.put("/api/cans", json=canette("2000000000015", nom="Mango", nb=2), headers=ha)
-    c.put("/api/cans", json=canette("2000000000022", nom="Ultra", nb=1), headers=ha)
+    c.put("/api/cans", json=canette("2000000000022", nom="Monster Ultra", nb=1), headers=ha)
     assert [f["ean"] for f in _rechercher(c, ha, doubles="true", par_page=60)["fiches"]] == ["2000000000015"]
 
 
@@ -2227,7 +2227,7 @@ def test_recherches_suivent_le_compte_et_la_fiche(env, monkeypatch):
     with ix.base() as cx:
         assert cx.execute("SELECT COUNT(*) AS n FROM recherches").fetchone()["n"] == 0
     # Compte supprimé : ses recherches aussi.
-    c.put("/api/cans", json=canette("2000000000039", nom="Ultra"), headers=ha)
+    c.put("/api/cans", json=canette("2000000000039", nom="Monster Ultra"), headers=ha)
     c.delete("/api/cans/2000000000039", headers=ha)
     c.post("/api/wiki/2000000000039/recherche", headers=hb)
     assert supprimer(c, hb, B).status_code == 200
@@ -2732,7 +2732,7 @@ def test_signaler_ferme_la_conversation_et_bloque_la_paire(env, monkeypatch):
         assert c.post(f"/api/echanges/{eid}/valider", headers=h).status_code == 409
     assert len(c.get(f"/api/echanges/{eid}/messages", headers=ha).json()["messages"]) == 1
     # Plus jamais mis en relation : nouvelle canette cherchée par B, en double chez A.
-    c.put("/api/cans", json=canette("2000000000022", nom="Ultra", nb=2), headers=ha)
+    c.put("/api/cans", json=canette("2000000000022", nom="Monster Ultra", nb=2), headers=ha)
     c.delete("/api/cans/2000000000022", headers=hb)
     c.post("/api/wiki/2000000000022/recherche", headers=hb)
     assert _echanges(c, hb)["notifications"] == []
@@ -3243,7 +3243,7 @@ def test_cans_partage_doubles_lu_une_fois_meme_forme(env):
     c, codes = env
     ha = connecter(c, codes, A)
     c.put("/api/cans", json=canette(nom="Mango"), headers=ha)
-    c.put("/api/cans", json=canette(ean="2000000000022", nom="Ultra"), headers=ha)
+    c.put("/api/cans", json=canette(ean="2000000000022", nom="Monster Ultra"), headers=ha)
     assert {x["partage_doubles"] for x in c.get("/api/cans", headers=ha).json()} == {True}
     c.patch("/api/auth/partage-doubles", json={"echange": False}, headers=ha)
     lignes = c.get("/api/cans", headers=ha).json()
