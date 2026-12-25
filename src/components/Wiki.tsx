@@ -268,9 +268,6 @@ function Wiki({ surNonAutorise }: Props) {
                           <PhotoWiki
                             ean={f.ean}
                             version={f.photo}
-                            simulerSansPhoto
-                            nom={f.nom || 'Monster'}
-                            categorie={f.categorie || 'Original'}
                           />
                         </button>
                       ))}
