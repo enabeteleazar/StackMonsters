@@ -219,7 +219,7 @@ function Collection({ canettes, surOuvrir, surNonAutorise }: Props) {
                         <button
                           key={f.ean}
                           type="button"
-                          className={`wiki-canette${possedee ? ' est-possédée' : ' est-a-decouvrir'}`}
+                          className={`wiki-canette${possedee ? ' is-owned' : ' is-missing'}`}
                           onClick={() => possedee ? surOuvrir(f.ean) : setOuverte(f.ean)}
                           aria-label={`${f.nom || 'Canette sans nom'} — ${possedee ? 'dans ta collection' : 'à découvrir'}`}
                           title={f.nom}
