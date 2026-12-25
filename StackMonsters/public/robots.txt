@@ -1,7 +1,0 @@
-User-agent: *
-Allow: /
-Disallow: /api/
-Disallow: /app
-Disallow: /maintenance.html
-
-Sitemap: https://stackmonsters.fr/sitemap.xml
