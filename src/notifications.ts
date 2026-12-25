@@ -6,9 +6,9 @@ export function notificationsPossibles(): boolean {
 }
 
 /** Clé publique VAPID (base64url) → octets attendus par pushManager.subscribe. */
-function octets(cle: string): Uint8Array {
+function octets(cle: string): ArrayBuffer {
   const b64 = (cle + '='.repeat((4 - (cle.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/')
-  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer as ArrayBuffer
 }
 
 function versBase64Url(tampon: ArrayBuffer | null): string {

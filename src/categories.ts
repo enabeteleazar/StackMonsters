@@ -33,13 +33,47 @@ export const CATEGORIES = [
   'Asia',
 ] as const
 
-/** Autres mots qui désignent une catégorie dans un nom de canette (« Juice Monster » → Juiced). */
-const SYNONYMES: Record<string, (typeof CATEGORIES)[number]> = {
+/** Autres mots qui désignent une catégorie dans un nom de canette. */
+const SYNONYMES: Record<string, string> = {
   juice: 'Juiced/Punch Monster',
   juiced: 'Juiced/Punch Monster',
   ultra: 'Monster Ultra',
   rehab: 'Rehab Monster (Tea)',
   java: 'Java Monster (Coffee)',
+  'killer brew': 'Killer Brew',
+}
+
+/** Normalise les accents et la casse pour les recherches. */
+export function sansAccents(texte: string): string {
+  return texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+}
+
+/** Détecte la première catégorie reconnue dans le nom d'une canette. */
+export function categorieDuNom(nom: string): string {
+  const texte = sansAccents(nom).replace(/-/g, ' ')
+  if (!texte.trim()) return ''
+
+  const correspondances: { categorie: string; position: number }[] = []
+
+  for (const [synonyme, categorie] of Object.entries(SYNONYMES)) {
+    let position = texte.indexOf(synonyme)
+
+    while (position !== -1) {
+      const avant = position === 0 ? '' : texte[position - 1]
+      const apres = texte[position + synonyme.length] ?? ''
+      const caractereMot = /[a-z0-9]/
+
+      if (!caractereMot.test(avant) && !caractereMot.test(apres)) {
+        correspondances.push({ categorie, position })
+        break
+      }
+
+      position = texte.indexOf(synonyme, position + 1)
+    }
+  }
+
+  correspondances.sort((a, b) => a.position - b.position)
+  return correspondances[0]?.categorie ?? ''
 }
 
 export const REGIONS = ['Global', 'US', 'Canada', 'Europe', 'Europe/Aus', 'US/Global', 'Japan'] as const

@@ -48,10 +48,40 @@ describe('fichesCorrespondantes', () => {
 })
 
 describe('options du catalogue', () => {
-  it('contient les 11 catégories et les 7 régions proposées', () => {
+  it('contient les 32 catégories et les 7 régions proposées', () => {
     expect(CATEGORIES).toEqual([
-      'Original', 'Ultra', 'Juiced', 'Reserve', 'Special',
-      'Java', 'Killer Brew', 'Rehab', 'Nitro', 'Water', 'Asia',
+      'Monster Original',
+      'Monster Energy (Core)',
+      'Juiced/Punch Monster',
+      'Monster Ultra',
+      'Celebrity Collab',
+      'Java Monster (Coffee)',
+      'Monster Nitro',
+      'Monster Reserve',
+      'Nasty Beast Hard Tea (6%)',
+      'Rehab Monster (Tea)',
+      'Beast Tea Hard Tea (6%)',
+      'Blind Lemon Hard 6% Lemonade',
+      'The Beast Unleashed (6%)',
+      'The Beast Perfect 10',
+      'Caffè Monster (Glass Bottle)',
+      'Espresso Monster',
+      'X-Presso / Espresso',
+      'Dragon Iced Tea',
+      'Dragon Tea',
+      'Extra Strength / Nitrous',
+      'Hitman / Shooter',
+      'Hydro / Super Sport / Hydro Sport',
+      'Super Fuel',
+      'MAXX',
+      'Monster Energy (Flavors)',
+      'Muscle Monster (Protein Shake)',
+      'Mutant',
+      'Limited Edition (Regional)',
+      'Special / Limited',
+      'Tour Water',
+      'Killer Brew',
+      'Asia',
     ])
     expect(REGIONS).toEqual(['Global', 'US', 'Canada', 'Europe', 'Europe/Aus', 'US/Global', 'Japan'])
     expect(STATUTS).toEqual(['Active', 'Stop', 'Nouveauté'])
