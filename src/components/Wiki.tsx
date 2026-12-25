@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen, Flag, Loader2, Plus, Search, ShieldQuestion, SlidersHorizontal, WifiOff, X } from 'lucide-react'
 import { api, NonAutorise } from '../api'
-import { CATEGORIES } from '../categories'
+import { CATEGORIES, categorieDuNom } from '../categories'
 import type { FicheWiki as Fiche, ResultatRechercheWiki, TriWiki } from '../types'
 import FicheWiki from './FicheWiki'
 import FiltresWiki, { libelleGamme, NOUVEAUTES, SANS_CATEGORIE, TRIS } from './FiltresWiki'
@@ -134,7 +134,7 @@ function Wiki({ surNonAutorise }: Props) {
   const groupes = (() => {
     const parCategorie = new Map<string, Fiche[]>()
     for (const f of fiches) {
-      const categorie = f.categorie || 'Sans catégorie'
+      const categorie = f.categorie?.trim() || categorieDuNom(f.nom) || 'Monster Original'
       const groupe = parCategorie.get(categorie) ?? []
       groupe.push(f)
       parCategorie.set(categorie, groupe)
